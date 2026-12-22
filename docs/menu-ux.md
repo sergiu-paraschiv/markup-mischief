@@ -305,7 +305,7 @@ Each step is useful without the next one.
 2. **New menus on a plain background.** _Done, see [below](#step-2-as-built)._ With the controls of the GUI library. One-click Continue, log out on the main menu, the messages for unusual situations, Escape and arrow keys. _This is also minimal mode._ The switch on the server belongs here too.
 3. **The map**, still on a plain background, and the trail in the levels. _Done, see [below](#step-3-as-built)._
 4. **The world, without walking.** _Done, see [below](#step-4-as-built)._ The island behind the signs, and the camera.
-5. **The captain walks.**
+5. **The captain walks.** _Done, see [below](#step-5-as-built)._
 6. **Extras:** treasure, balloons, more life in the scenery.
 
 After step 3 the course has everything it needs. If the walks turn out to be annoying, you can stop after step 4.
@@ -330,7 +330,6 @@ After step 3 the course has everything it needs. If the walks turn out to be ann
 - **The view does not use a camera of the renderer.** The island moves instead, with `translation`. One `Island` goes along from scene to scene.
 - **All places are shown equally big.** The size comes from the map, the biggest sign. If a sign gets bigger, change the table `LAYOUTS` in `Island.ts`; a test compares them.
 - **The new menu works at once, while the view still moves.** The old sign is only a picture then. With the crisp font it closes at once, because crisp words cannot be in a picture.
-- The captain disappears at one sign and appears at the next one, until he can walk.
 - Glitter on the water moves, so it is drawn over everything that stands still. It must not touch a palm; a test checks that.
 - The way back is a red button on the corner of the frame. The pack has no red ones, so it is a green one in other colours.
 - With reduced motion the view jumps. It also jumps when coming back from a level.
@@ -338,6 +337,16 @@ After step 3 the course has everything it needs. If the walks turn out to be ann
 - **Slow computers lose the island by themselves.** The game measures for 2 seconds after the start, twice if the first time was slow. Below 25 frames per second the island disappears, and the menu stays where it is. The game remembers that for a week on this computer, then tries again. Choosing "Story" in Settings tries again at once. The limit is not 30, because some devices draw exactly 30 to save their battery.
 - In Chrome without a GPU, at 1366 x 768: 60 frames per second. With the processor slowed down six times, the main menu and Settings still have about 60, and the map 57, or 40 while other programs keep the computer busy. Opening the map takes one longer moment there (0.4 to 0.7 seconds), for its 50 buttons. Slowed down twenty times the main menu has 44, or 10 to 20 on a busy computer.
 - Not tried on a really old computer, or on a real phone or iPad.
+
+### Step 5 as built
+
+- `route.ts` knows the ways and `Captain.ts` walks them, without physics. Every walk takes at most 1.1 seconds; longer ones are sped up.
+- **He can turn around at any time.** In the air he lands first. The two planks in the hatch are places to land too, so he does not have to climb all the way up before he goes back.
+- **The view swings past the hatch** on its way into the ship and out of it. The signs are shown bigger than in the pictures above, so the hatch would not be visible otherwise. For the same reason he falls twice as fast as in the prototype: he stays in view. On upright phones only the start of the drop can be seen. Between the login and Settings there is no swing, because he gets to the hatch too late.
+- **What ends a walk:** any key, or a press next to the buttons. Enter, Space and Escape don't, because they open something else, and he goes there from where he is.
+- No walk with reduced motion, in minimal mode, or after a level.
+- If the places of signs or the hatch change, the tests walk all ways, turn around everywhere, and check that he never goes through rock.
+- The walks cost almost nothing: with the processor slowed down six times, 54 to 60 frames per second on the way, as before. Only opening the map has less, because of its 50 buttons.
 
 ## Decided
 

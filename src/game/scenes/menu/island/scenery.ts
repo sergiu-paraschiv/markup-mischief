@@ -13,9 +13,12 @@ const ROWS = 33;
 export const GROUND = { beach: 17 * TILE, hill: 15 * TILE, hold: 30 * TILE };
 
 /** The way from the beach into the ship */
-const HATCH = { left: 31, right: 32 };
-/** Two small platforms in it */
-const PLANKS = [Math.round(25.7 * TILE), Math.round(21.4 * TILE)];
+export const HATCH = { left: 31, right: 32 };
+export const HATCH_X = 32 * TILE;
+/** The rock of the hill starts here */
+export const HILL_X = 33 * TILE;
+/** Two small platforms in the hatch, the lower one first */
+export const PLANKS = [Math.round(25.7 * TILE), Math.round(21.4 * TILE)];
 /** The room in the ship */
 const HOLD = { left: 19, right: 48, bottom: 29 };
 const SEA_BED = 20;

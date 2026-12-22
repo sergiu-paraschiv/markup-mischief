@@ -1,6 +1,12 @@
 import { GlobalContext, Vector } from '@engine/core';
 import { AnimatedSprite, Node2D, Sprite } from '@engine/elements';
-import { MouseButton, MouseButtonAction, MouseInputEvent } from '@engine/input';
+import {
+  KeyAction,
+  KeyboardInputEvent,
+  MouseButton,
+  MouseButtonAction,
+  MouseInputEvent,
+} from '@engine/input';
 import type { AssetsMap } from '@engine/loaders';
 import { globalRenderCache, TickEvent } from '@engine/renderer';
 import { isUprightPhone, type Rect } from '@game/screen';
@@ -10,12 +16,14 @@ import CharacterSelectionManager, {
   AVAILABLE_CHARACTERS,
 } from '../../../CharacterSelectionManager';
 import { CHARACTER_ASSET_MAP } from '../../../entities/characters/Player1';
-import { createScenery, GROUND, type ScreenKind } from './scenery';
+import Captain, { type WaitingPlace } from './Captain';
+import { HEIGHTS, type Ground } from './route';
+import { createScenery, HATCH, type ScreenKind } from './scenery';
 
 export type Place = 'jetty' | 'beach' | 'hill' | 'settings' | 'profile';
 
 interface PlaceInfo {
-  ground: number;
+  ground: Ground;
   /** The side of the sign where the captain stands. It never moves. */
   edge: number;
   captainOn: 'left' | 'right';
@@ -25,35 +33,35 @@ interface PlaceInfo {
 
 const PLACES: Record<Place, PlaceInfo> = {
   jetty: {
-    ground: GROUND.beach,
+    ground: 'beach',
     edge: 410,
     captainOn: 'right',
     title: 'Login',
     style: 'green',
   },
   beach: {
-    ground: GROUND.beach,
+    ground: 'beach',
     edge: 890,
     captainOn: 'right',
     title: 'Markup Mischief',
     style: 'green',
   },
   hill: {
-    ground: GROUND.hill,
+    ground: 'hill',
     edge: 1160,
     captainOn: 'left',
     title: 'Map',
     style: 'green',
   },
   settings: {
-    ground: GROUND.hold,
+    ground: 'hold',
     edge: 890,
     captainOn: 'right',
     title: 'Settings',
     style: 'yellow',
   },
   profile: {
-    ground: GROUND.hold,
+    ground: 'hold',
     edge: 1160,
     captainOn: 'left',
     title: 'Profile',
@@ -61,6 +69,7 @@ const PLACES: Record<Place, PlaceInfo> = {
   },
 };
 const PLACE_NAMES = Object.keys(PLACES) as Place[];
+const getHeight = (place: Place) => HEIGHTS[PLACES[place].ground];
 
 /** How a kind of screen shows the signs, in pixels of the art */
 interface Layout {
@@ -137,7 +146,10 @@ const OTHERS_LIVE = [
 ] as const;
 const CHARACTER_WIDTH = 24;
 
-const DEPTH = { signs: 5, openSign: 10, characters: 20 };
+const DEPTH = { signs: 5, openSign: 10, characters: 20, captain: 21 };
+
+/** These open something, and he goes there from where he is */
+const CHOOSING_KEYS = ['Enter', ' ', 'Escape'];
 
 const getKind = (): ScreenKind =>
   isUprightPhone() ? 'upright' : isPhone() ? 'sideways' : 'computer';
@@ -238,7 +250,7 @@ const mix = (from: Vector, to: Vector, t: number) =>
 /**
  * All menus are signs on one island. It goes along from scene to scene, and
  * the view glides over it to the place of the next menu, which can be used from
- * the first moment.
+ * the first moment. The captain runs there too.
  */
 export default class Island extends Node2D {
   private kind = getKind();
@@ -252,14 +264,15 @@ export default class Island extends Node2D {
   private posts = new Node2D();
   private leavingPosts: Node2D | undefined;
   private leavingSign: Still | undefined;
-  private captain: AnimatedSprite | undefined;
-  private leavingCaptain: AnimatedSprite | undefined;
+  private captain: Captain | undefined;
 
   /** The part of the island that has to be visible, when the view is there */
   private view: Rect = { x: 0, y: 0, width: 1, height: 1 };
   /** The middle of what is visible now. Not known after a level. */
   private camera: Vector | undefined;
-  private glide: { from: Vector; start: number | undefined } | undefined;
+  private glide:
+    | { from: Vector; swing: number; start: number | undefined }
+    | undefined;
   /**
    * The middle of the screen. It is set when a sign opens and stays there if the
    * sign grows, because the screen is only fitted to new scenes.
@@ -275,6 +288,11 @@ export default class Island extends Node2D {
     this.addChild(this.characters, DEPTH.characters);
     this.on(TickEvent, ({ currentTime }) => this.update(currentTime));
     this.on(MouseInputEvent, event => this.onMouse(event));
+    this.on(KeyboardInputEvent, ({ key, action }) => {
+      if (action === KeyAction.DOWN && !CHOOSING_KEYS.includes(key)) {
+        this.finishWay();
+      }
+    });
   }
 
   /** Opens a sign at a place and lets the view glide there */
@@ -295,23 +313,63 @@ export default class Island extends Node2D {
     this.sign = sign;
     this.addChild(sign, DEPTH.openSign);
     this.placeSign();
-    this.placeCharacters(oldPlace);
+    this.placeCharacters();
+    this.sendCaptain(place);
 
     this.updateClosedSigns(this.leavingSign && oldPlace);
     this.view = this.getView();
     this.frame = this.target;
-    this.moveView();
+    this.moveView(oldPlace);
   }
 
-  private moveView(): void {
+  /** @param oldPlace If the view goes to another place */
+  private moveView(oldPlace = this.place!): void {
     const { camera, target } = this;
     const isThere = camera?.x === target.x && camera?.y === target.y;
     if (camera && !isThere && !wantsNoMotion()) {
-      this.glide = { from: camera, start: undefined };
+      const swing = this.getSwing(oldPlace, camera);
+      this.glide = { from: camera, swing, start: undefined };
       this.look(camera);
     } else {
       this.arrive();
     }
+  }
+
+  /**
+   * How far the view has to go to the side to show how the captain gets through
+   * the hatch. From the jetty he comes there too late for that.
+   */
+  private getSwing(oldPlace: Place, camera: Vector): number {
+    const [from, to] = [oldPlace, this.place!];
+    const isInShip = (place: Place) => PLACES[place].ground === 'hold';
+    if (isInShip(from) === isInShip(to) || [from, to].includes('jetty')) {
+      return 0;
+    }
+    const middle = (camera.x + this.target.x) / 2;
+    const half = this.view.width / 2;
+    const right = (HATCH.right + 1) * TILE - half;
+    const left = HATCH.left * TILE + half;
+    return Math.min(Math.max(middle, right), left) - middle;
+  }
+
+  private sendCaptain(place: Place): void {
+    const target = this.getWaitingPlace(place);
+    if (!this.captain) {
+      this.captain = new Captain(target);
+      this.addChild(this.captain, DEPTH.captain);
+    } else if (this.camera && !wantsNoMotion()) {
+      this.captain.walkTo(target);
+    } else {
+      this.captain.placeAt(target);
+    }
+  }
+
+  /** For those who do not want to watch */
+  private finishWay(): void {
+    if (this.glide) {
+      this.arrive();
+    }
+    this.captain?.finish();
   }
 
   /** Before something else is shown. Coming back starts without a glide. */
@@ -334,10 +392,13 @@ export default class Island extends Node2D {
   public hideScenery(): void {
     this.arrive();
     this.isSceneryHidden = true;
-    this.scenery?.remove();
-    [this.closedSigns, this.posts, this.characters].forEach(part =>
-      part.remove()
-    );
+    [
+      this.scenery,
+      this.closedSigns,
+      this.posts,
+      this.characters,
+      this.captain,
+    ].forEach(part => part?.remove());
   }
 
   /** What the screen has to show */
@@ -353,10 +414,10 @@ export default class Island extends Node2D {
 
   /** Where a sign of a size stands */
   private getSignPlace(place: Place, width: number, height: number): Rect {
-    const { edge, captainOn, ground } = PLACES[place];
+    const { edge, captainOn } = PLACES[place];
     return {
       x: captainOn === 'right' ? edge - width : edge,
-      y: ground - this.layout.gap - height,
+      y: getHeight(place) - this.layout.gap - height,
       width,
       height,
     };
@@ -375,13 +436,13 @@ export default class Island extends Node2D {
   private getView(size?: { width: number; height: number }): Rect {
     const { layout, sign } = this;
     const place = this.place!;
-    const { ground, captainOn } = PLACES[place];
+    const { captainOn } = PLACES[place];
     const { margin, beside } = layout;
 
     // Usually in the middle: the sign, the captain and a bit of the ground
     const usual = this.getUsualSign(place);
     const top = usual.y - margin;
-    const bottom = ground + GROUND_HEIGHT;
+    const bottom = getHeight(place) + GROUND_HEIGHT;
     const middleX =
       usual.x + (usual.width + (captainOn === 'right' ? beside : -beside)) / 2;
 
@@ -423,7 +484,7 @@ export default class Island extends Node2D {
 
     if (this.isSceneryHidden) return;
     this.posts.remove();
-    this.posts = createPosts(area, PLACES[place].ground);
+    this.posts = createPosts(area, getHeight(place));
     this.addChild(this.posts, DEPTH.signs);
   }
 
@@ -452,19 +513,14 @@ export default class Island extends Node2D {
     for (const place of PLACE_NAMES) {
       if (place === this.place || place === leavingPlace) continue;
       const area = this.getUsualSign(place);
-      const info = PLACES[place];
-      this.closedSigns.addChild(createPosts(area, info.ground));
-      this.closedSigns.addChild(createClosedSign(area, info));
+      this.closedSigns.addChild(createPosts(area, getHeight(place)));
+      this.closedSigns.addChild(createClosedSign(area, PLACES[place]));
     }
   }
 
-  private placeCharacters(oldPlace: Place | undefined): void {
+  /** All but the captain */
+  private placeCharacters(): void {
     this.characters.removeAllChildren();
-    this.captain = this.createCaptain(this.place!);
-    this.leavingCaptain =
-      oldPlace && oldPlace !== this.place
-        ? this.createCaptain(oldPlace)
-        : undefined;
 
     const chosen =
       CharacterSelectionManager.getInstance().getSelectedCharacterType();
@@ -472,7 +528,7 @@ export default class Island extends Node2D {
     const player = createCharacter(
       CHARACTER_ASSET_MAP[chosen],
       beach.x - PLAYER_DISTANCE,
-      PLACES.beach.ground
+      getHeight('beach')
     );
     player.flipH = true;
     this.characters.addChild(player);
@@ -484,27 +540,26 @@ export default class Island extends Node2D {
         const sign = this.getUsualSign(place);
         if (x - CHARACTER_WIDTH > sign.x + sign.width) {
           this.characters.addChild(
-            createCharacter(CHARACTER_ASSET_MAP[type], x, PLACES[place].ground)
+            createCharacter(CHARACTER_ASSET_MAP[type], x, getHeight(place))
           );
         }
       }
     );
   }
 
-  private createCaptain(place: Place): AnimatedSprite {
+  private getWaitingPlace(place: Place): WaitingPlace {
     const { edge, captainOn, ground } = PLACES[place];
     const sign = this.getUsualSign(place);
     const isBelow = this.kind === 'upright';
     const side = captainOn === 'right' ? 1 : -1;
-    const captain = createCharacter(
-      'Captain Clown Nose',
-      isBelow ? sign.x + sign.width / 2 : edge + side * CAPTAIN_DISTANCE,
-      ground
-    );
-    // He looks at the sign
-    captain.flipH = !isBelow && captainOn === 'right';
-    this.characters.addChild(captain);
-    return captain;
+    return {
+      ground,
+      x: isBelow
+        ? Math.round(sign.x + sign.width / 2)
+        : edge + side * CAPTAIN_DISTANCE,
+      // He looks at the sign
+      isLookingLeft: !isBelow && captainOn === 'right',
+    };
   }
 
   private update(now: number): void {
@@ -523,20 +578,15 @@ export default class Island extends Node2D {
       this.arrive();
       return;
     }
-    this.look(mix(this.glide.from, this.target, t * t * (3 - 2 * t)));
-    // The captain does not walk yet: he disappears here and appears there
-    if (this.leavingCaptain) {
-      this.captain!.opacity = Math.max(0, 2 * t - 1);
-      this.leavingCaptain.opacity = Math.max(0, 1 - 2 * t);
-    }
+    const { from, swing } = this.glide;
+    const done = t * t * (3 - 2 * t);
+    const aside = new Vector(swing * 4 * done * (1 - done), 0);
+    this.look(mix(from, this.target, done).add(aside));
   }
 
   private arrive(): void {
     this.glide = undefined;
     this.forgetLeavingSign();
-    this.leavingCaptain?.remove();
-    this.leavingCaptain = undefined;
-    if (this.captain) this.captain.opacity = 1;
     if (this.place) {
       if (!this.isSceneryHidden) this.updateClosedSigns();
       this.look(this.target);
@@ -553,8 +603,12 @@ export default class Island extends Node2D {
   private onMouse({ action, button, point }: MouseInputEvent): void {
     const isPress =
       action === MouseButtonAction.DOWN && button === MouseButton.LEFT;
+    if (!isPress || this.isSceneryHidden) return;
     // Nobody can aim at a sign that moves
-    if (!isPress || this.glide || this.isSceneryHidden) return;
+    if (this.glide) {
+      this.finishWay();
+      return;
+    }
 
     const spot = point.sub(this.translation);
     const place = PLACE_NAMES.find(
@@ -562,6 +616,8 @@ export default class Island extends Node2D {
     );
     if (place) {
       this.onVisit(place);
+    } else {
+      this.finishWay();
     }
   }
 }

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GlobalContext, Query, Vector, type Scene } from '@engine/core';
 import { AnimatedSprite, Node2D, Sprite, SpriteMash } from '@engine/elements';
 import type { AssetsMap, Texture } from '@engine/loaders';
+import { TickEvent } from '@engine/renderer';
 import { CharacterSelectionManager } from '@game';
 import { LevelProgressionManager } from '@game/progression';
 import { GameMenus, type MenuScene } from '@game/scenes';
@@ -9,7 +10,16 @@ import { AuthStateManager, SettingsService } from '@game/services';
 import { DeviceSettings } from '@game/settings';
 import { Ribbon } from '@gui';
 import { Island, SLOWEST_FPS, SpeedCheck } from '@src/game/scenes/menu/island';
-import { createScenery } from '@src/game/scenes/menu/island/scenery';
+import Captain, {
+  LONGEST_WALK_MS,
+  type WaitingPlace,
+} from '@src/game/scenes/menu/island/Captain';
+import {
+  createScenery,
+  GROUND,
+  HATCH_X,
+  HILL_X,
+} from '@src/game/scenes/menu/island/scenery';
 import { APPWRITE_CONFIG } from '@src/game/services/appwrite/AppwriteConfig';
 import { server } from '@tests/helpers/fakeAppwrite';
 import { FRAME } from '@tests/helpers/frameClock';
@@ -24,8 +34,10 @@ vi.mock('rasterizehtml', () => ({
 }));
 
 const PLAYER = { email: 'player@example.test', password: 'password' };
-/** More than the way to another place takes, in frames */
+/** More than the view needs to another place, in frames */
 const WHOLE_WAY = 50;
+/** More than the captain needs */
+const WHOLE_WALK = 80;
 
 const forget = () => {
   DeviceSettings['instance'] = undefined;
@@ -120,7 +132,7 @@ async function start(isLoggedIn = true) {
         .click();
       await vi.waitFor(() => expect(names()).toContain(newButton));
     },
-    arrive: () => game.step(WHOLE_WAY),
+    arrive: () => game.step(WHOLE_WALK),
   };
 }
 type Page = Awaited<ReturnType<typeof start>>;
@@ -345,20 +357,6 @@ describe('The way to another menu', () => {
     expect(page.names()).toContain(nameOf(document.activeElement!));
   });
 
-  it('lets the captain disappear here and appear there', async () => {
-    const page = await start();
-    page.arrive();
-    await page.open(...OPEN.map);
-    const leaving = page.island!['leavingCaptain']!;
-    expect(captainOf(page).position.x).not.toBe(leaving.position.x);
-    page.game.step(15);
-    expect(leaving.opacity).toBeLessThan(1);
-    expect(captainOf(page).opacity).toBe(0);
-    page.arrive();
-    expect(leaving.parent).toBeUndefined();
-    expect(captainOf(page).opacity).toBe(1);
-  });
-
   it('is a jump for those who do not like motion', async () => {
     wantNoMotion();
     const page = await start();
@@ -367,7 +365,8 @@ describe('The way to another menu', () => {
     expect(page.island!['glide']).toBeUndefined();
     expect(page.island!['leavingSign']).toBeUndefined();
     expect(cameraOf(page).x).not.toBe(from.x);
-    expect(captainOf(page).opacity).toBe(1);
+    expect(captainOf(page).isWalking).toBe(false);
+    expect(captainOf(page).ownPosition.y).toBe(GROUND.hill);
   });
 
   it('closes the old sign at once if its words are page elements', async () => {
@@ -400,7 +399,7 @@ describe('The way to another menu', () => {
     });
     // The captain does not go anywhere
     page.game.step(10);
-    expect(captainOf(page).opacity).toBe(1);
+    expect(captainOf(page).isWalking).toBe(false);
     page.arrive();
     expect(sign.position.y).toBeGreaterThanOrEqual(focus.y);
     expect(page.scene.focus).toEqual(focus);
@@ -415,23 +414,268 @@ describe('A sign that grows while the view is on its way', () => {
     page.arrive();
     await page.open('Back', 'Login');
     page.game.step(30);
-    const { opacity } = captainOf(page);
-    expect(opacity).toBeGreaterThan(0);
     const sign = page.island!['sign']!;
     const { height } = sign;
     page.find('Login').click();
     await vi.waitFor(() => expect(sign.height).toBeGreaterThan(height));
+    const { glide } = page.island as unknown as Record<string, object>;
+    expect(glide).toBeDefined();
     page.game.step(2);
-    expect(captainOf(page).opacity).toBeGreaterThan(opacity);
+    expect(page.island!['glide']).toBe(glide);
     page.arrive();
     expect(page.island!.translation.y).not.toBe(0);
     expect(cameraOf(page)).toEqual(page.island!['target']);
   });
 });
 
+describe('The captain', () => {
+  const PLACES: Record<string, WaitingPlace> = {
+    jetty: { ground: 'beach', x: 442, isLookingLeft: true },
+    beach: { ground: 'beach', x: 922, isLookingLeft: true },
+    hill: { ground: 'hill', x: 1128, isLookingLeft: false },
+    settings: { ground: 'hold', x: 922, isLookingLeft: true },
+    profile: { ground: 'hold', x: 1128, isLookingLeft: false },
+  };
+  const names = Object.keys(PLACES);
+  const pairs = names.flatMap(from =>
+    names.filter(to => to !== from).map(to => ({ from, to }))
+  );
+  const HALF_BODY = 11;
+  /** One frame to start, one that is not needed completely, and rounding */
+  const LONGEST = LONGEST_WALK_MS + 2 * FRAME + 0.01;
+
+  /** Walks alone, and checks on every frame that nothing impossible happens */
+  function createWalk(from: string) {
+    const captain = new Captain(PLACES[from]);
+    let now = 1000;
+    const problems = new Set<string>();
+    const tick = () => {
+      const before = captain.ownPosition;
+      now += FRAME;
+      captain.dispatchEvent(new TickEvent(now));
+      const { x, y } = captain.ownPosition;
+      if (!Number.isInteger(x) || !Number.isInteger(y)) {
+        problems.add(`is at ${x}, ${y}`);
+      }
+      if (Math.hypot(x - before.x, y - before.y) > 60) {
+        problems.add(`is suddenly at ${x}, ${y}`);
+      }
+      const isAtHill = y > GROUND.hill && y <= GROUND.beach;
+      if (isAtHill && x + HALF_BODY > HILL_X) {
+        problems.add(`is in the hill at ${x}, ${y}`);
+      }
+      if (y > GROUND.beach && y < GROUND.hold && x !== HATCH_X) {
+        problems.add(`is next to the hatch at ${x}, ${y}`);
+      }
+      return captain.ownPosition;
+    };
+    const walk = (frames = Infinity) => {
+      let count = 0;
+      while (captain.isWalking && count < frames) {
+        tick();
+        count += 1;
+        if (count > 1000) throw new Error('He never arrives');
+      }
+      return count * FRAME;
+    };
+    const walkUntil = (isDone: () => boolean) => {
+      while (!isDone()) {
+        if (!captain.isWalking) throw new Error('He is there already');
+        tick();
+      }
+    };
+    const expectAt = (name: string) => {
+      const { ground, x, isLookingLeft } = PLACES[name];
+      expect(captain.ownPosition).toEqual(
+        new Vector(x, GROUND[ground as 'hold'])
+      );
+      expect(captain['isLookingLeft']).toBe(isLookingLeft);
+      expect(captain['stance']).toBe('Idle');
+      expect([...problems]).toEqual([]);
+    };
+    return { captain, tick, walk, walkUntil, expectAt };
+  }
+
+  it.each(pairs)('walks from $from to $to', ({ from, to }) => {
+    const { captain, walk, expectAt } = createWalk(from);
+    captain.walkTo(PLACES[to]);
+    expect(captain.isWalking).toBe(true);
+    expect(walk()).toBeLessThan(LONGEST);
+    expectAt(to);
+  });
+
+  it.each(pairs)(
+    'can turn around anywhere between $from and $to',
+    ({ from, to }) => {
+      for (const next of names) {
+        for (let frames = 0; frames < 70; frames += 3) {
+          const { captain, walk, expectAt } = createWalk(from);
+          captain.walkTo(PLACES[to]);
+          walk(frames);
+          captain.walkTo(PLACES[next]);
+          expect(walk()).toBeLessThan(LONGEST);
+          expectAt(next);
+        }
+      }
+    }
+  );
+
+  it('turns around on a plank instead of climbing on', () => {
+    const { captain, tick, walkUntil, expectAt } = createWalk('settings');
+    captain.walkTo(PLACES.beach);
+    walkUntil(() => captain.ownPosition.y < GROUND.hold);
+    captain.walkTo(PLACES.settings);
+    let highest = GROUND.hold;
+    while (captain.isWalking) highest = Math.min(highest, tick().y);
+    // Only a bit higher than the first plank
+    expect(highest).toBeGreaterThan(GROUND.hold - 200);
+    expectAt('settings');
+  });
+
+  it('does not start again when he is sent to the same place twice', () => {
+    const { captain, walk, expectAt } = createWalk('beach');
+    captain.walkTo(PLACES.settings);
+    const first = walk(20);
+    captain.walkTo({ ...PLACES.settings });
+    expect(first + walk()).toBeLessThan(LONGEST);
+    expectAt('settings');
+  });
+
+  it('runs with moving legs and dust, and looks where he goes', () => {
+    const { captain, tick, walkUntil } = createWalk('beach');
+    captain.walkTo(PLACES.settings);
+    tick();
+    tick();
+    const sprites = () =>
+      Query.childrenByType(AnimatedSprite, captain).map(sprite => ({
+        flipH: sprite.flipH,
+        speed: sprite.animationSpeed,
+      }));
+    expect(captain['stance']).toBe('Run');
+    expect(sprites()).toHaveLength(2);
+    expect(sprites().every(({ flipH }) => !flipH)).toBe(true);
+    expect(sprites()[0].speed).toBeGreaterThan(2);
+
+    walkUntil(() => captain['stance'] === 'Fall');
+    walkUntil(() => captain['stance'] === 'Run');
+    // Back to the left, away from the dust where he landed
+    expect(sprites()).toHaveLength(3);
+    const dust = captain['dust'];
+    const place = captain.ownPosition.add(dust.ownPosition);
+    expect(place).toEqual(new Vector(HATCH_X, GROUND.hold));
+    tick();
+    expect(captain.ownPosition.x).toBeLessThan(HATCH_X);
+    expect(captain.ownPosition.add(dust.ownPosition)).toEqual(place);
+    expect(captain['isLookingLeft']).toBe(true);
+    for (let i = 0; i < 40; i += 1) tick();
+    expect(dust.children).toEqual([]);
+  });
+
+  it.each(['computer', 'sideways', 'upright'] as const)(
+    'can be seen when he drops into the ship and lands: %s',
+    async device => {
+      useDevice(device);
+      const page = await start();
+      page.arrive();
+      await page.open(...OPEN.settings);
+      const { width, height } = page.island!['view'];
+      const seen: boolean[] = [];
+      const captain = captainOf(page);
+      while (captain.isWalking) {
+        page.game.step();
+        if (captain['stance'] !== 'Fall') continue;
+        const { x, y } = captain.ownPosition.sub(cameraOf(page));
+        seen.push(
+          Math.abs(x) <= width / 2 && y >= -height / 2 && y - 28 <= height / 2
+        );
+      }
+      expect(seen.length).toBeGreaterThan(15);
+      expect(seen.slice(0, 3)).toEqual([true, true, true]);
+      if (device !== 'upright') {
+        // Until he is behind the edge of a view that is there already
+        expect(seen.filter(Boolean).length / seen.length).toBeGreaterThan(0.6);
+      }
+    }
+  );
+
+  it('is on his way while the new menu already works', async () => {
+    const page = await start();
+    page.arrive();
+    await page.open(...OPEN.settings);
+    page.game.step(12);
+    expect(captainOf(page).isWalking).toBe(true);
+    await expectGolden(page.game.canvas, 'game/island-walk');
+    // He turns around when somebody goes back
+    const { x } = captainOf(page).ownPosition;
+    await page.open('Back', 'Map');
+    page.game.step(2);
+    expect(Math.abs(captainOf(page).ownPosition.x - x)).toBeLessThan(40);
+    page.arrive();
+    expect(captainOf(page).ownPosition).toEqual(new Vector(922, GROUND.beach));
+  });
+
+  it.each(['ArrowDown', 'Tab', 'x'])('is there at once after %s', async key => {
+    const page = await start();
+    page.arrive();
+    await page.open(...OPEN.map);
+    page.game.step(5);
+    page.game.press(key);
+    expect(captainOf(page).isWalking).toBe(false);
+    expect(page.island!['glide']).toBeUndefined();
+    expect(cameraOf(page)).toEqual(page.island!['target']);
+    expect(captainOf(page).ownPosition.y).toBe(GROUND.hill);
+  });
+
+  it.each(['Enter', ' '])('walks on after "%s"', async key => {
+    const page = await start();
+    page.arrive();
+    await page.open(...OPEN.map);
+    page.game.step(5);
+    page.game.press(key);
+    expect(captainOf(page).isWalking).toBe(true);
+    expect(page.island!['glide']).toBeDefined();
+  });
+
+  it('turns around where he is after Escape', async () => {
+    const page = await start();
+    page.arrive();
+    await page.open(...OPEN.map);
+    page.game.step(8);
+    const { x } = captainOf(page).ownPosition;
+    page.game.press('Escape');
+    await vi.waitFor(() => expect(page.names()).toContain('Profile'));
+    expect(captainOf(page).isWalking).toBe(true);
+    expect(Math.abs(captainOf(page).ownPosition.x - x)).toBeLessThan(40);
+  });
+
+  it('does not walk after a level', async () => {
+    const page = await start();
+    page.arrive();
+    await page.open(...OPEN.map);
+    page.arrive();
+    page.find('Level 23, next').click();
+    page.game.step(2);
+    page.game.tap('Escape');
+    page.find('Exit').click();
+    await vi.waitFor(() => expect(page.names()).toContain('Level 23, next'));
+    expect(captainOf(page).isWalking).toBe(false);
+    page.game.tap('Escape');
+    await vi.waitFor(() => expect(page.names()).toContain('Profile'));
+    expect(captainOf(page).isWalking).toBe(true);
+  });
+});
+
 describe('Signs of other places', () => {
+  const onHill: WaitingPlace = {
+    ground: 'hill',
+    x: 1128,
+    isLookingLeft: false,
+  };
   const click = (page: Page, place: 'hill' | 'beach' | 'jetty') => {
     const { x, y, width, height } = page.island!['getUsualSign'](place);
+    clickAt(page, x + width / 2, y + height / 2);
+  };
+  const clickAt = (page: Page, x: number, y: number) => {
     // The part of the scene that is at the left top of the canvas
     const { focus } = page.scene;
     const canvas = page.game.canvas.getBoundingClientRect();
@@ -439,8 +683,8 @@ describe('Signs of other places', () => {
       new MouseEvent('mousedown', {
         button: 0,
         bubbles: true,
-        clientX: canvas.left + x + width / 2 - Math.floor(focus.x),
-        clientY: canvas.top + y + height / 2 - Math.floor(focus.y),
+        clientX: canvas.left + x - Math.floor(focus.x),
+        clientY: canvas.top + y - Math.floor(focus.y),
       })
     );
     page.game.step(2);
@@ -458,6 +702,24 @@ describe('Signs of other places', () => {
     page.arrive();
     click(page, 'beach');
     await vi.waitFor(() => expect(page.names()).toContain('Profile'));
+  });
+
+  it('a press next to them ends the way there', async () => {
+    const page = await start();
+    page.arrive();
+    // While the view moves, wherever the press is
+    await page.open(...OPEN.map);
+    page.game.step(5);
+    clickAt(page, 1100, 200);
+    expect(page.island!['glide']).toBeUndefined();
+    expect(captainOf(page).isWalking).toBe(false);
+    // And when only the captain is still on his way
+    await page.open('Back', 'Profile');
+    page.game.step(WHOLE_WAY - 7);
+    if (!captainOf(page).isWalking) captainOf(page).walkTo(onHill);
+    expect(page.island!['glide']).toBeUndefined();
+    clickAt(page, 930, 400);
+    expect(captainOf(page).isWalking).toBe(false);
   });
 
   it('lead nowhere before logging in', async () => {
