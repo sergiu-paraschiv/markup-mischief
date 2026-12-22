@@ -314,7 +314,7 @@ After step 3 the course has everything it needs. If the walks turn out to be ann
 
 By you, on 22 December 2026:
 
-1. **After a win: straight to the next level, and the map after every tenth.** Levels show the progress themselves. How they do it is new here, so please have a look at [Progress during levels](#progress-during-levels).
+1. **After a win: straight to the next level, and the map after every tenth.** Levels show the progress themselves, with [the trail under the floor](#progress-during-levels).
 2. **Minimal mode:** a switch on the server decides how the game starts, and the player can change it in Settings.
 3. **Later levels stay locked.**
 4. **Playing an old level again is not recorded.**
