@@ -20,7 +20,11 @@ export interface ButtonOptions {
   size?: Vector;
   /** What screen readers say. By default the text, or the name of the icon. */
   label?: string;
+  /** Faded and disabled, for what comes later. Only with a size. */
+  isLocked?: boolean;
 }
+
+const LOCKED_OPACITY = 0.5;
 
 export const TEXT_DISABLED = 'rgba(51, 50, 61, 0.5)';
 export const PRESSED_SHADE = 'rgba(51, 50, 61, 0.2)';
@@ -93,7 +97,7 @@ export default class Button extends SpriteButton {
     initialPosition: Vector,
     textComponent: Text,
     variant: ButtonVariant = 'primary',
-    { size, label }: ButtonOptions = {}
+    { size, label, isLocked = false }: ButtonOptions = {}
   ) {
     const isSized = size !== undefined && variant !== 'text';
     textComponent.padding = isSized ? new Vector() : new Vector(7, 5);
@@ -139,6 +143,11 @@ export default class Button extends SpriteButton {
         ? textComponent.label
         : textComponent.text);
     coverWithElement(this, this.buttonElement, this.size, true);
+
+    if (isLocked && face) {
+      face.up.opacity = LOCKED_OPACITY;
+      this.setDisabled(true);
+    }
   }
 
   protected override updateVisualState(): void {

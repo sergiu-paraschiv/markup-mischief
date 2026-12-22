@@ -162,6 +162,20 @@ new ArrowButton(position, 'left', { onClick: () => turnPage(-1) })`,
       ),
     },
     {
+      caption: 'locked',
+      node: new Button(here(), new Text('12'), 'primary', {
+        size: new Vector(24, 21),
+        isLocked: true,
+      }),
+    },
+    {
+      caption: '',
+      node: new Button(here(), new Text('13'), 'secondary', {
+        size: new Vector(24, 21),
+        isLocked: true,
+      }),
+    },
+    {
       caption: 'arrows',
       isFirst: true,
       node: new ArrowButton(here(), 'left', {

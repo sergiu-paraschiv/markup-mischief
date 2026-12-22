@@ -15,6 +15,7 @@ import {
   panelsPage,
   ribbonsPage,
   slotsPage,
+  trailsPage,
   windowsPage,
 } from './pages/panels';
 import { iconsPage, textPage } from './pages/text';
@@ -34,6 +35,7 @@ export const PAGES: Page[] = [
   slidersPage,
   textInputsPage,
   barsPage,
+  trailsPage,
   panelsPage,
   windowsPage,
   ribbonsPage,

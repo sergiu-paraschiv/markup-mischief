@@ -54,6 +54,26 @@ const BUTTONS: { name: string; create: () => SpriteButton }[] = [
   },
 ];
 
+describe('A locked button', () => {
+  const create = (isLocked: boolean) =>
+    new Button(here(), new Text('12'), 'primary', {
+      size: new Vector(24, 21),
+      isLocked,
+    });
+
+  it('is faded and cannot be pressed', () => {
+    const locked = create(true);
+    locked.action = vi.fn();
+    const stage = mount(locked);
+    expect(locked.isDisabled).toBe(true);
+    expect(locked.getButtonElement().disabled).toBe(true);
+    locked.getButtonElement().click();
+    locked.activate();
+    expect(locked.action).not.toHaveBeenCalled();
+    expect(look(stage)).not.toBe(look(mount(create(false))));
+  });
+});
+
 describe.each(BUTTONS)('$name', ({ create }) => {
   const mountButton = () => {
     const button = create();

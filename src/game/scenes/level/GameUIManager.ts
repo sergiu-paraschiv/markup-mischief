@@ -1,15 +1,38 @@
 import { GlobalContext, Scene, Vector } from '@engine/core';
 import { Node2D } from '@engine/elements';
 import { Button, HtmlPreview, FixedSizeLayoutFlex, Text } from '@game/entities';
-import { getUiScale, isPhone, Magnifier } from '@gui';
+import { isUprightPhone } from '@game/screen';
+import { DeviceSettings } from '@game/settings';
+import {
+  getTreasure,
+  LEVELS_PER_TREASURE,
+  type Treasure,
+} from '@game/treasure';
+import { getUiScale, isPhone, Magnifier, StepTrail } from '@gui';
 import PlayerSwitchButton from './PlayerSwitchButton';
 
 import type { LevelData } from './LevelData';
 import LEVELS from './levels.json';
-import { MENU_DEPTH } from './constants';
+import type { LevelOptions } from '../GameLevelScene';
+import { MENU_DEPTH, TRAIL_DEPTH } from './constants';
 import SolutionBoard from './SolutionBoard';
 import Menu, { type MenuItem, type MenuOptions } from '../menu/Menu';
 import { createSettingsItems } from '../menu/settingsItems';
+
+/** In the rock below the floor, where no tag and no character can be */
+const TRAIL_X = 44;
+/** Its middle. The bigger one on phones must not leave the screen. */
+const TRAIL_Y = 502;
+const TRAIL_Y_ON_PHONES = 498;
+/** The name of the level is next to it, and bigger on phones */
+const TRAIL_WIDTH = 560;
+const TRAIL_WIDTH_ON_PHONES = 500;
+const SIGN_TRAIL_WIDTH = 170;
+/** So that everybody sees the trail on the sign grow */
+const GROW_DELAY = 350;
+
+/** An upright phone shows the whole level very small */
+const UPRIGHT_SCALE = 3;
 
 /**
  * Manages all UI elements for the game level
@@ -29,18 +52,20 @@ export class GameUIManager {
   private solutionToggleButtonText?: Text;
   private pauseMenu?: FixedSizeLayoutFlex;
   private winMenu?: Node2D;
+  private trail?: StepTrail;
   private playerSwitchButton?: PlayerSwitchButton;
 
   // State
   private isPaused = false;
   private isInSettings = false;
   private showSolutionToggle = true;
-  private hasNextLevel: boolean;
   private isCssMode: boolean;
+  /** Finished before, and now played again */
+  private readonly isReplay: boolean;
+  /** At the end of the trail. Only in story mode. */
+  private readonly treasure: Treasure | undefined;
 
   // Callbacks
-  private onExit?: () => void;
-  private onWin?: () => void;
   private onCharacterChange?: () => void;
   private onPlayerSwitch?: () => void;
   private onPauseChange?: (paused: boolean) => void;
@@ -48,9 +73,7 @@ export class GameUIManager {
   constructor(
     scene: Scene,
     levelData: LevelData,
-    onExit?: () => void,
-    onWin?: () => void,
-    hasNextLevel = false,
+    private readonly options: LevelOptions = {},
     onCharacterChange?: () => void,
     isCssMode = false,
     onPlayerSwitch?: () => void,
@@ -58,22 +81,55 @@ export class GameUIManager {
   ) {
     this.scene = scene;
     this.levelData = levelData;
-    this.onExit = onExit;
-    this.onWin = onWin;
-    this.hasNextLevel = hasNextLevel;
     this.onCharacterChange = onCharacterChange;
     this.isCssMode = isCssMode;
     this.onPlayerSwitch = onPlayerSwitch;
     this.onPauseChange = onPauseChange;
     this.viewport = GlobalContext.get<Vector>('viewport');
+    this.isReplay = levelData.id <= this.finished;
+    if (DeviceSettings.getInstance().playStyle === 'story') {
+      this.treasure = getTreasure(isCssMode ? 'css' : 'html', levelData.id);
+    }
   }
 
   initialize(): void {
     this.createBottomRightUI();
     this.createTopRightUI();
+    this.createTrail();
     if (this.isCssMode) {
       this.createPlayerSwitchButtons();
     }
+  }
+
+  private get finished(): number {
+    return this.options.finished ?? this.levelData.id - 1;
+  }
+
+  /** Which of the levels on the way to the next piece of treasure this is */
+  private get step(): number {
+    return ((this.levelData.id - 1) % LEVELS_PER_TREASURE) + 1;
+  }
+
+  /** Shows how far it is to the next piece of treasure */
+  private createTrail(): void {
+    if (!this.treasure) return;
+
+    const scale = getUiScale();
+    const levelsBefore = this.levelData.id - this.step;
+    this.trail = new StepTrail(new Vector(), {
+      label: `Levels to the ${this.treasure.name}`,
+      width: (isPhone() ? TRAIL_WIDTH_ON_PHONES : TRAIL_WIDTH) / scale,
+      prize: this.treasure.picture,
+      done: Math.min(LEVELS_PER_TREASURE, this.finished - levelsBefore),
+      here: this.step,
+      on: 'rock',
+    });
+    const magnifier = new Magnifier(this.trail, scale);
+    magnifier.position = new Vector(
+      TRAIL_X,
+      (isPhone() ? TRAIL_Y_ON_PHONES : TRAIL_Y) - magnifier.height / 2
+    );
+    this.scene.addChild(magnifier, TRAIL_DEPTH);
   }
 
   /**
@@ -275,7 +331,7 @@ export class GameUIManager {
           label: 'Exit',
           action: () => {
             this.hidePauseMenu();
-            this.onExit?.();
+            this.options.onExit?.();
           },
           variant: 'secondary',
         },
@@ -288,7 +344,8 @@ export class GameUIManager {
   private magnify(menu: Menu): Magnifier {
     const { width, height } = this.viewport;
     const fitting = Math.min(width / menu.width, height / menu.height);
-    const scale = Math.max(1, Math.min(getUiScale(), Math.floor(fitting)));
+    const wanted = isUprightPhone() ? UPRIGHT_SCALE : getUiScale();
+    const scale = Math.max(1, Math.min(wanted, Math.floor(fitting)));
     return new Magnifier(menu, scale);
   }
 
@@ -357,38 +414,72 @@ export class GameUIManager {
       this.menuButton.isVisible = false;
     }
 
-    const name = this.isCssMode ? 'CSS' : 'HTML';
-    const levels = this.isCssMode ? LEVELS.cssLevels : LEVELS.htmlLevels;
-    const { id } = this.levelData;
-    const buttons: Extract<MenuItem, { type: 'button' }>[] = [];
-    if (this.hasNextLevel && this.onWin) {
-      buttons.push({
-        type: 'button',
-        label: 'Next level',
-        autofocus: true,
-        action: () => this.onWin?.(),
-      });
+    if (this.trail && !this.isReplay) {
+      this.trail.here = undefined;
+      this.trail.done = this.step;
     }
-    buttons.push({
-      type: 'button',
-      label: 'Exit',
-      autofocus: buttons.length === 0,
-      action: () => this.onExit?.(),
-      variant: buttons.length === 0 ? 'primary' : 'secondary',
+    const name = this.isCssMode ? 'CSS' : 'HTML';
+    this.winMenu = this.addMenu(this.createWinItems(name), {
+      title: `${name} ${this.levelData.id} done`,
     });
+  }
 
-    this.winMenu = this.addMenu(
-      [
-        {
-          type: 'text',
-          text: this.hasNextLevel
-            ? `${id} of ${levels.length}`
-            : `All ${name} levels finished!`,
-        },
-        { type: 'row', items: buttons },
-      ],
-      { title: `${name} ${id} done` }
-    );
+  private createWinItems(name: string): MenuItem[] {
+    const { onNext, onMap } = this.options;
+    const { isReplay, treasure } = this;
+    const { id } = this.levelData;
+    const left = LEVELS_PER_TREASURE - this.step;
+    const isFound = treasure !== undefined && left === 0 && !isReplay;
+
+    const items: MenuItem[] = [];
+    let words: string;
+    if (isReplay) {
+      words = 'You finished this one before.';
+    } else if (treasure) {
+      items.push({
+        type: 'custom',
+        element: this.createGrowingTrail(treasure),
+      });
+      words = isFound
+        ? `You found the ${treasure.name}!`
+        : `${left} more level${left === 1 ? '' : 's'} to the ${treasure.name}`;
+    } else {
+      const { length } = this.isCssMode ? LEVELS.cssLevels : LEVELS.htmlLevels;
+      words = onNext ? `${id} of ${length}` : `All ${name} levels finished!`;
+    }
+    items.push({ type: 'text', text: words });
+
+    // The first button is the one for Enter
+    const next = { label: 'Next level', action: onNext };
+    const map = { label: 'Map', action: onMap };
+    const buttons =
+      isFound || !onNext
+        ? [{ label: 'Show the map', action: onMap }]
+        : isReplay
+          ? [map, next]
+          : [next, map];
+    items.push({
+      type: 'row',
+      items: buttons.map((button, i) => ({
+        type: 'button',
+        ...button,
+        variant: i === 0 ? 'primary' : 'secondary',
+        autofocus: i === 0,
+      })),
+    });
+    return items;
+  }
+
+  /** Gets one more mark while the player looks at it */
+  private createGrowingTrail({ name, picture }: Treasure): StepTrail {
+    const trail = new StepTrail(new Vector(), {
+      label: `Levels to the ${name}`,
+      width: SIGN_TRAIL_WIDTH,
+      prize: picture,
+      done: this.step - 1,
+    });
+    setTimeout(() => (trail.done = this.step), GROW_DELAY);
+    return trail;
   }
 
   isPauseMenuShown(): boolean {

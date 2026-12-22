@@ -3,13 +3,14 @@ import { LevelProgressionManager, type GameMode } from '@game/progression';
 import { AuthStateManager, SettingsService } from '@game/services';
 import { DeviceSettings } from '@game/settings';
 import { isUprightPhone } from '@game/screen';
-import { Group, ProgressBar, Text } from '@gui';
+import { Group, OptionPicker, ProgressBar, Text } from '@gui';
 import { SETTING_KEYS } from '../../services/appwrite/SettingsService';
 import LoginScene from '../auth/LoginScene';
 import RegisterScene from '../auth/RegisterScene';
 import GameLevelScene from '../GameLevelScene';
 import LEVELS from '../level/levels.json';
 import MenuScene from '../MenuScene';
+import LevelMap from './LevelMap';
 import type { MenuItem, MenuOptions } from './Menu';
 import { createSettingsItems } from './settingsItems';
 
@@ -17,6 +18,9 @@ const MODES: GameMode[] = ['html', 'css'];
 const NAMES: Record<GameMode, string> = { html: 'HTML', css: 'CSS' };
 const LEVELS_OF = { html: LEVELS.htmlLevels, css: LEVELS.cssLevels };
 const ALL_LEVELS = MODES.reduce((sum, m) => sum + LEVELS_OF[m].length, 0);
+
+/** Where a level was started, and where leaving it leads to */
+type Origin = 'main' | 'map';
 
 const MAX_EMAIL_LENGTH = 40;
 /** So that the menu can be shown big on upright phones */
@@ -32,6 +36,14 @@ const countLevels = (count: number, name = '') =>
   `${count} ${name}level${count === 1 ? '' : 's'}`;
 
 const text = (words: string): MenuItem => ({ type: 'text', text: words });
+
+/** Why no level can be played */
+const createClosedText = () =>
+  text(
+    SettingsService.isLoaded
+      ? 'The levels are closed right now.'
+      : 'Could not reach the server.'
+  );
 
 const COLUMN_GAP = 8;
 
@@ -164,19 +176,12 @@ export class GameMenus {
     if (isOpen) {
       items.push(...this.createPlayItems());
     } else {
-      items.push(
-        text(
-          SettingsService.isLoaded
-            ? 'The levels are closed right now.'
-            : 'Could not reach the server.'
-        ),
-        {
-          type: 'button',
-          label: SettingsService.isLoaded ? 'Check again' : 'Try again',
-          autofocus: true,
-          action: () => void this.retry(() => SettingsService.refreshAll()),
-        }
-      );
+      items.push(createClosedText(), {
+        type: 'button',
+        label: SettingsService.isLoaded ? 'Check again' : 'Try again',
+        autofocus: true,
+        action: () => void this.retry(() => SettingsService.refreshAll()),
+      });
     }
     items.push(
       {
@@ -184,10 +189,17 @@ export class GameMenus {
         items: [
           {
             type: 'button',
+            label: 'Map',
+            icon: 'levels',
+            variant: 'secondary',
+            autofocus: isOpen && !MODES.some(mode => this.canPlay(mode)),
+            action: () => void this.openMap(),
+          },
+          {
+            type: 'button',
             label: 'Settings',
             icon: 'settings',
             variant: 'secondary',
-            autofocus: isOpen && !MODES.some(mode => this.canPlay(mode)),
             action: () => this.openSettings(() => void this.openMain()),
           },
           {
@@ -280,28 +292,63 @@ export class GameMenus {
               : name,
         variant: isMain ? 'primary' : 'secondary',
         autofocus: isMain,
-        action: () => this.play(mode, level),
+        action: () => this.play(mode, level, 'main'),
       });
     });
     return items;
   }
 
-  private play(mode: GameMode, levelId: number): void {
+  /** @param isTabFocused After choosing another mode, to choose again */
+  private async openMap(
+    mode = this.progression.getMode(),
+    isTabFocused = false
+  ): Promise<void> {
+    const isOpen = await SettingsService.isPlayEnabled();
+    const tabs = new OptionPicker(
+      MODES.map(value => ({
+        value,
+        label: `${NAMES[value]} ${this.nextLevel(value) - 1}/${LEVELS_OF[value].length}`,
+      })),
+      mode,
+      value => void this.openMap(value, true)
+    );
+    const map = new LevelMap({
+      mode,
+      levels: LEVELS_OF[mode].length,
+      next: this.nextLevel(mode),
+      isClosed: !isOpen,
+      isPlain: DeviceSettings.getInstance().playStyle === 'minimal',
+      onPlay: level => this.play(mode, level, 'map'),
+    });
+    this.showMenu(
+      [
+        ...(isOpen ? [] : [createClosedText()]),
+        {
+          type: 'custom',
+          element: tabs,
+          autofocus: () =>
+            isTabFocused || !map.nextButton
+              ? tabs.selectedButton
+              : map.nextButton,
+        },
+        { type: 'custom', element: map },
+      ],
+      { title: 'Map', paper: 'map', onBack: () => void this.openMain() }
+    );
+  }
+
+  private play(mode: GameMode, levelId: number, origin: Origin): void {
     this.progression.setMode(mode);
     const levels = LEVELS_OF[mode];
     const next = levels[levels.findIndex(({ id }) => id === levelId) + 1];
     this.show(
-      new GameLevelScene(
-        mode,
-        levelId,
-        () => void this.openMain(),
-        () => {
-          if (next) {
-            this.play(mode, next.id);
-          }
-        },
-        next !== undefined
-      ),
+      new GameLevelScene(mode, levelId, {
+        finished: this.nextLevel(mode) - 1,
+        onExit: () =>
+          void (origin === 'map' ? this.openMap(mode) : this.openMain()),
+        onNext: next && (() => this.play(mode, next.id, origin)),
+        onMap: () => void this.openMap(mode),
+      }),
       true
     );
   }

@@ -34,7 +34,7 @@ export default class MenuScene extends Scene {
   }
 
   get focus(): Rect {
-    const margin = isPhone() ? 4 : 16;
+    const margin = isPhone() ? 2 : 16;
     return focusOnCenter(GlobalContext.get('viewport'), this.menu, margin);
   }
 }

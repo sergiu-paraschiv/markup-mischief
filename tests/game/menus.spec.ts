@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GlobalContext, Query } from '@engine/core';
+import { AnimatedSprite } from '@engine/elements';
 import { CharacterSelectionManager } from '@game';
 import { LevelProgressionManager, type GameMode } from '@game/progression';
 import { GameLevelScene, GameMenus, MenuScene } from '@game/scenes';
 import { AuthStateManager, SettingsService } from '@game/services';
 import { DeviceSettings } from '@game/settings';
-import { ProgressBar, Text } from '@gui';
+import { ProgressBar, StepTrail, Text } from '@gui';
 import { APPWRITE_CONFIG } from '@src/game/services/appwrite/AppwriteConfig';
 import { server } from '@tests/helpers/fakeAppwrite';
 import { Game } from '@tests/helpers/game';
@@ -126,6 +127,15 @@ async function startLoggedIn() {
 const input = (game: Game, name: string) =>
   game.root.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
 
+/** Wins the level that is open, with everything that follows */
+function win(page: ReturnType<typeof createMenus>) {
+  const level = page.scene as unknown as GameLevelScene;
+  vi.spyOn(level['winChecker']!, 'isCorrect').mockReturnValue(true);
+  page.game.step(2);
+}
+const levelOf = (page: ReturnType<typeof createMenus>) =>
+  (page.scene as unknown as GameLevelScene)['currentLevel'].id;
+
 describe('Before logging in', () => {
   it('starts with the login, and goes on to the main menu', async () => {
     const page = await start();
@@ -137,6 +147,7 @@ describe('Before logging in', () => {
     expect(page.names()).toEqual([
       'Start HTML',
       'Start CSS',
+      'Map',
       'Settings',
       'Profile',
       'Log out',
@@ -193,6 +204,7 @@ describe('Main menu', () => {
     expect(page.names()).toEqual([
       'Continue - HTML level 23',
       'CSS level 5',
+      'Map',
       'Settings',
       'Profile',
       'Log out',
@@ -219,26 +231,24 @@ describe('Main menu', () => {
     expect((await start()).names()[0]).toBe('Continue - CSS level 5');
   });
 
-  it('leads from one level to the next, and out of the last one', async () => {
+  it('leads from one level to the next, and from the last one to the map', async () => {
     finish('html', 48);
     const page = await startLoggedIn();
     page.press('Continue - HTML level 49');
-    const win = () => {
-      (page.scene as unknown as GameLevelScene)['uiManager']!.showWinMenu();
-      page.game.step(2);
-    };
-    win();
+    win(page);
     expect(page.texts()).toContain('HTML 49 DONE');
-    expect(page.texts()).toContain('49 of 50');
+    expect(page.texts()).toContain('1 more level to the Golden Skull');
     page.press('Next level');
     expect((page.scene as unknown as GameLevelScene)['currentLevel'].id).toBe(
       50
     );
-    win();
-    expect(page.texts()).toContain('All HTML levels finished!');
+    win(page);
+    expect(page.texts()).toContain('You found the Golden Skull!');
     expect(page.names()).not.toContain('Next level');
-    page.press('Exit');
-    await page.sees('Profile');
+    await vi.waitFor(() => expect(progression().getCurrentLevel()).toBe(51));
+    page.press('Show the map');
+    await page.sees('HTML 50/50');
+    expect(page.names()).toContain('Level 50, finished');
   });
 
   it('has no button for a mode that is finished', async () => {
@@ -246,7 +256,7 @@ describe('Main menu', () => {
     finish('css', 4);
     const page = await startLoggedIn();
     expect(page.names()[0]).toBe('Continue - CSS level 5');
-    expect(page.names()[1]).toBe('Settings');
+    expect(page.names()[1]).toBe('Map');
   });
 
   it('celebrates when everything is finished', async () => {
@@ -254,7 +264,7 @@ describe('Main menu', () => {
     finish('css', 50);
     const page = await startLoggedIn();
     expect(page.texts()).toContain('All 100 levels finished!');
-    expect(page.names()).toEqual(['Settings', 'Profile', 'Log out']);
+    expect(page.names()).toEqual(['Map', 'Settings', 'Profile', 'Log out']);
   });
 
   it('shortens very long email addresses', async () => {
@@ -290,6 +300,179 @@ describe('Main menu', () => {
   });
 });
 
+describe('Map', () => {
+  const openMap = async (html: number, css = 0) => {
+    if (html > 0) finish('html', html);
+    if (css > 0) finish('css', css);
+    const page = await startLoggedIn();
+    page.press('Map');
+    await page.sees(`HTML ${html}/50`);
+    return page;
+  };
+  const levels = (page: Awaited<ReturnType<typeof openMap>>) =>
+    page.names().filter(name => name.startsWith('Level'));
+  /** The one at the next level turns */
+  const coins = (page: Awaited<ReturnType<typeof openMap>>) =>
+    Query.childrenByType(AnimatedSprite, page.scene).length;
+
+  it('has every finished level and the next one', async () => {
+    const page = await openMap(22, 4);
+    expect(levels(page)).toHaveLength(23);
+    expect(levels(page)[21]).toBe('Level 22, finished');
+    expect(levels(page)[22]).toBe('Level 23, next');
+    expect(coins(page)).toBe(1);
+    await expectGolden(page.game.canvas, 'game/menu-map');
+    page.press('Level 23, next');
+    expect(levelOf(page)).toBe(23);
+  });
+
+  it('has a tab for each mode, and remembers what was played', async () => {
+    const page = await openMap(22, 4);
+    page.press('CSS 4/50');
+    await page.sees('Level 5, next');
+    expect(levels(page)).toHaveLength(5);
+    expect(page.find('CSS 4/50')!.getAttribute('aria-pressed')).toBe('true');
+    // Only looking changes nothing
+    page.press('Back');
+    await page.sees('Continue - HTML level 23');
+    page.press('Map');
+    await page.sees('Level 23, next');
+    page.press('CSS 4/50');
+    await page.sees('Level 5, next');
+    page.press('Level 5, next');
+    page.game.tap('Escape');
+    page.press('Exit');
+    await page.sees('Level 5, next');
+    page.game.tap('Escape');
+    await page.sees('Continue - CSS level 5');
+  });
+
+  it('starts with the next level, but stays on a tab after choosing it', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    finish('html', 22);
+    const page = await startLoggedIn();
+    const focused = async () => {
+      page.game.step();
+      await vi.advanceTimersByTimeAsync(100);
+      return nameOf(document.activeElement!);
+    };
+    const settle = () => vi.advanceTimersByTimeAsync(20);
+    page.press('Map');
+    await settle();
+    expect(await focused()).toBe('Level 23, next');
+    page.press('CSS 0/50');
+    await settle();
+    expect(await focused()).toBe('CSS 0/50');
+    page.game.tap('ArrowDown');
+    expect(nameOf(document.activeElement!)).toBe('Level 1, next');
+  });
+
+  it('plays an old level again without changing the progress', async () => {
+    const page = await openMap(22);
+    page.press('Level 3, finished');
+    win(page);
+    expect(page.texts()).toContain('You finished this one before.');
+    expect(progression().getCurrentLevelForMode('html')).toBe(23);
+    page.press('Next level');
+    expect(levelOf(page)).toBe(4);
+    win(page);
+    page.press('Map');
+    await page.sees('Level 23, next');
+    expect(
+      server.collections[APPWRITE_CONFIG.collections.levelProgression]
+    ).toHaveLength(1);
+  });
+
+  it('comes after every tenth level, with the treasure', async () => {
+    const page = await openMap(28);
+    page.press('Level 29, next');
+    win(page);
+    page.press('Next level');
+    win(page);
+    page.press('Show the map');
+    await page.sees('Level 31, next');
+    page.press('Back');
+    await page.sees('Continue - HTML level 31');
+  });
+
+  it('has no treasure in minimal mode', async () => {
+    store({ defaultMode: 'minimal' });
+    const page = await openMap(22);
+    expect(coins(page)).toBe(0);
+    await expectGolden(page.game.canvas, 'game/menu-map-minimal');
+    page.press('Level 23, next');
+    expect(Query.childrenByType(StepTrail, page.scene)).toHaveLength(0);
+  });
+
+  it('shows everything when all is finished', async () => {
+    finish('css', 50);
+    const page = await openMap(50);
+    expect(levels(page)).toHaveLength(50);
+    expect(coins(page)).toBe(0);
+    page.press('CSS 50/50');
+    await vi.waitFor(() =>
+      expect(page.find('CSS 50/50')!.getAttribute('aria-pressed')).toBe('true')
+    );
+    page.game.step(2);
+    await expectGolden(page.game.canvas, 'game/menu-map-done');
+  });
+
+  it('only shows the progress while the levels are closed', async () => {
+    vi.spyOn(SettingsService, 'isPlayEnabled').mockResolvedValue(false);
+    const page = await openMap(22);
+    expect(page.texts()).toContain('The levels are closed right now.');
+    expect(levels(page)).toEqual([]);
+    await expectGolden(page.game.canvas, 'game/menu-map-closed');
+  });
+
+  it('shows all numbers in the crisp font too', async () => {
+    DeviceSettings.getInstance().font = 'crisp';
+    const page = await openMap(22);
+    page.game.step();
+    const words = [...page.game.root.querySelectorAll('div')].map(
+      element => element.textContent
+    );
+    for (let level = 1; level <= 50; level += 1) {
+      expect(words).toContain(`${level}`);
+    }
+    // All as big as each other
+    const sizes = [...page.game.root.querySelectorAll('div')]
+      .filter(element => /^\d+$/.test(element.textContent!))
+      .map(element => element.style.fontSize);
+    expect(new Set(sizes)).toEqual(new Set(['9px']));
+    // Locked ones cannot be used here either
+    const locked = page.find('Level 24, locked')! as HTMLButtonElement;
+    expect(locked.disabled).toBe(true);
+  });
+
+  it.each([
+    { name: 'upright', width: 390, height: 664, golden: true },
+    { name: 'sideways', width: 844, height: 390, golden: false },
+  ])('has space for fingers on a phone held $name', async options => {
+    GlobalContext.set('deviceInfo', { isMobile: true });
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(options.width);
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(options.height);
+    const page = await openMap(50, 50);
+    const { focus } = page.scene;
+    const { width, height } = options;
+    const zoom = Math.min(width / focus.width, height / focus.height);
+    // Such screens have three pixels per pixel, and all must be equally big
+    const shown = Math.floor(zoom * 3) / 3;
+    const [one, two, , , , six] = page
+      .names()
+      .filter(name => name.startsWith('Level'))
+      .map(name => page.find(name)!.getBoundingClientRect());
+    const apart = Math.min(
+      two.left - one.left,
+      options.golden ? six.top - one.top : 44
+    );
+    expect(apart * shown).toBeGreaterThanOrEqual(44);
+    if (options.golden) {
+      await expectGolden(page.game.canvas, 'game/menu-map-upright');
+    }
+  });
+});
+
 describe('Unusual situations', () => {
   it('says that the levels are closed, until they are open', async () => {
     const isOpen = vi
@@ -299,6 +482,7 @@ describe('Unusual situations', () => {
     expect(page.texts()).toContain('The levels are closed right now.');
     expect(page.names()).toEqual([
       'Check again',
+      'Map',
       'Settings',
       'Profile',
       'Log out',

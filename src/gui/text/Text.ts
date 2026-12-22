@@ -62,6 +62,7 @@ export default class Text extends Node2D {
   private _padding = new Vector(0, 0);
   private crispElement: HTMLElement | undefined;
   private _isReadAloud: boolean | undefined;
+  private _crispOverhang = 0;
   /** What screen readers say, if it is not the text itself */
   protected spokenText: string | undefined;
 
@@ -124,6 +125,15 @@ export default class Text extends Node2D {
     this.setTextFromTextures();
   }
 
+  /**
+   * How far the crisp font may stand out at both sides, if there is space. The
+   * pixel font has a very narrow 1, so without this an 11 is smaller than a 20.
+   */
+  public set crispOverhang(crispOverhang: number) {
+    this._crispOverhang = crispOverhang;
+    this.setTextFromTextures();
+  }
+
   /** Shows the text in the font that the player prefers now */
   public updateFont(): void {
     this.setTextFromTextures();
@@ -161,6 +171,7 @@ export default class Text extends Node2D {
 
     this.crispElement = isCrisp ? this.createCrispElement() : undefined;
     this.attachedDOM = this.crispElement ?? this.createSpokenElement();
+    this.attachedDOMOffset = new Vector(isCrisp ? -this._crispOverhang : 0, 0);
 
     [...this.children].forEach(child => this.removeChild(child));
     sprites.forEach(sprite => this.addChild(sprite));
@@ -188,16 +199,17 @@ export default class Text extends Node2D {
 
   private createCrispElement(): HTMLElement {
     const { x, y } = this._padding;
+    const width = this._width + 2 * this._crispOverhang;
     const { size, baseline } = getCrispFont(
       this._text,
-      this._width / this.scale.x - 2 * x,
+      width / this.scale.x - 2 * x,
       this.scale.y,
       MIDDLE[this.style]
     );
     const element = document.createElement('div');
     Object.assign(element.style, {
       boxSizing: 'border-box',
-      width: `${this._width}px`,
+      width: `${width}px`,
       height: `${this._height}px`,
       font: `${size * this.scale.y}px/0 ${CRISP_FONT}`,
       padding: `${y * this.scale.y}px 0`,

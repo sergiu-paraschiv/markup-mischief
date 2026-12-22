@@ -11,7 +11,7 @@ The game is used in a university course for an extra point. Students get one hou
 
 ## Two modes
 
-The choice is in the settings, and a switch on the server decides how the game starts. The two look the same until the map is there.
+The choice is in the settings, and a switch on the server decides how the game starts. Both have the map of levels. Story also has the trail to the next treasure in the levels, and the map after every tenth level.
 
 **Minimal**: distraction-free, for the course.
 

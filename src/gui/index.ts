@@ -80,6 +80,10 @@ export {
   default as ProgressBar,
   type ProgressBarOptions,
 } from './controls/ProgressBar';
+export {
+  default as StepTrail,
+  type StepTrailOptions,
+} from './controls/StepTrail';
 export { BAR_COLORS, BAR_ICONS, type BarColor, type BarIcon } from './art/bars';
 
 export { getUiScale, isPhone } from './scale';

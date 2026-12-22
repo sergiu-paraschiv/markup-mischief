@@ -1,6 +1,6 @@
 # Better menus: one island, walked by the captain
 
-This is a proposal. Nothing in the game has changed. The pictures come from a rough prototype that uses the real renderer, art and controls. You can walk around in it, see [Try it](#try-it).
+This is the design of the new menus. Steps 1 to 3 of the [build order](#build-order) are in the game, the island and the walks are not. The pictures come from a rough prototype that uses the real renderer, art and controls. You can walk around in it, see [Try it](#try-it).
 
 You approved the look and answered the open questions, see [Decided](#decided). New in this version: [progress during levels](#progress-during-levels), the [switch for the course](#who-chooses-minimal-mode), and all controls now come from the [GUI library](../src/gui/README.md).
 
@@ -105,7 +105,7 @@ After a win the next level starts without the map in between. So the levels them
 **After a win the trail grows by one mark**, and the sign says how many levels are left to the treasure. "Next level" is already selected, so Enter goes on at once and nobody has to wait for the mark. After every tenth level the treasure gets its colour, and the button leads to the map, where it now lies.
 
 - **Why ten and not fifty?** "7 more levels" feels close, "27 more levels" does not. How many of the 50 are done is on the map and in Profile.
-- **Playing an old level again** shows ten finished marks. After the win, the first button is "Map".
+- **Playing an old level again** shows the marks that are finished, which is all ten once the treasure is found. After the win, the first button is "Map".
 - **Minimal mode** has no trail and no treasure. The win sign says "23 of 50".
 - **On phones** the trail is twice as big, like the other controls in a level ([sideways](menu-ux/level-sideways.png), [upright](menu-ux/level-upright.png)). The win sign too ([sideways](menu-ux/win-sideways.png), [upright](menu-ux/win-upright.png)).
 
@@ -185,8 +185,6 @@ The prototype has the choice in Settings, but not the switch.
 - **You can choose every finished level and the next one.** Later ones stay locked, so nobody can skip ahead in the course.
 - **Playing an old level again never changes the progress, and is not recorded.** After winning it, the first button is "Map".
 
-The game can't do the last point yet. Today, winning level 3 again would set the player back to level 4 until the page is reloaded, and store the win as a new record. This has to be fixed before the map exists.
-
 ### Slow computers and reduced motion
 
 **Computers set to reduced motion get no walks:** the camera jumps and the captain is already there. The planned "graphics level" setting should do the same on its lowest step.
@@ -233,7 +231,7 @@ The [GUI library](../src/gui/README.md) has most of what the menus need. The pro
 | Login and register                     | `FormLayout`, with its own board hidden     |
 | Icons, texts, bigger parts in levels   | `Icon`, `Text`, `Magnifier`                 |
 
-Still missing in the library. The prototype has a simple version of each:
+Missing in the library when this was designed. Steps 2 and 3 added all of it except the speech balloon:
 
 | Missing                                                             | Used for                                                             |
 | ------------------------------------------------------------------- | -------------------------------------------------------------------- |
@@ -303,7 +301,7 @@ Each step is useful without the next one.
 
 1. **Fix progress for old levels.** _Done._ Playing one again must not set the player back.
 2. **New menus on a plain background.** _Done, see [below](#step-2-as-built)._ With the controls of the GUI library. One-click Continue, log out on the main menu, the messages for unusual situations, Escape and arrow keys. _This is also minimal mode._ The switch on the server belongs here too.
-3. **The map**, still on a plain background, and the trail in the levels.
+3. **The map**, still on a plain background, and the trail in the levels. _Done, see [below](#step-3-as-built)._
 4. **The world, without walking.** The island behind the signs, and the camera.
 5. **The captain walks.**
 6. **Extras:** treasure, balloons, more life in the scenery.
@@ -314,8 +312,15 @@ After step 3 the course has everything it needs. If the walks turn out to be ann
 
 - All menus and the ways between them are in `src/game/scenes/menu/GameMenus.ts`.
 - The switch on the server is an entry `defaultMode` in the `settings` collection, `story` or `minimal`. Without it, the game starts with `story`. If the server cannot be reached, the last value counts.
-- Both choices look the same until step 3, because the map and the island are what they differ in.
-- There is no Map button yet, and nothing after every tenth level. That comes with step 3.
+
+### Step 3 as built
+
+- The map is `src/game/scenes/menu/LevelMap.ts`, the trail is `StepTrail` in the GUI library, and the list of treasure is `src/game/treasure`.
+- Exit and "Map" go to the map if the level was started there. Exit goes to the main menu otherwise.
+- **Minimal mode has the map too, but without treasure and coin.** It never comes up by itself between levels, only after the last one of a mode.
+- While the levels are closed, the map shows the progress and why nothing can be chosen.
+- The last treasure for CSS is a small map with a cross. The big open map of the prototype does not fit into the trail.
+- In Chrome without a GPU, with all 50 levels finished: 60 frames per second, and 42 to 48 with the processor slowed down six times. HTML level 1 has 28 there.
 
 ## Decided
 

@@ -49,6 +49,7 @@ export interface MenuOptions {
   onBack?: () => void;
   /** What is narrower is shown bigger on an upright phone */
   isNarrow?: boolean;
+  paper?: 'paper' | 'map';
 }
 
 const GAME_NAME = 'Markup Mischief';
@@ -132,7 +133,8 @@ export default class Menu extends Node2D {
 
   constructor(position: Vector, items: MenuItem[], options: MenuOptions = {}) {
     super(position);
-    const { title, style, onBack, isNarrow = isUprightPhone() } = options;
+    const { title, style, onBack, paper = 'paper' } = options;
+    const { isNarrow = isUprightPhone() } = options;
     const maxWidth = isNarrow ? MAX_WIDTH_ON_PHONES : MAX_WIDTH;
     const gap = isPhone() ? GAP_ON_PHONES : GAP;
 
@@ -163,7 +165,7 @@ export default class Menu extends Node2D {
       new Vector(),
       new Vector(width, Math.max(0, y - gap)),
       {
-        paper: 'paper',
+        paper,
         style,
         title: title?.toUpperCase(),
         logo: title ? undefined : createLogo(),

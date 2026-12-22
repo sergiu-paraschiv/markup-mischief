@@ -12,6 +12,19 @@ import { WinConditionChecker } from './level/WinConditionChecker';
 import { PlayerTagInteraction } from './level/PlayerTagInteraction';
 import { GameUIManager } from './level/GameUIManager';
 
+export interface LevelOptions {
+  /**
+   * How many levels of this mode are finished already. If this one is among
+   * them, it is played again and nothing can be gained.
+   */
+  finished?: number;
+  /** Leaves the level without winning it */
+  onExit?: () => void;
+  /** Only if there is another level */
+  onNext?: () => void;
+  onMap?: () => void;
+}
+
 /**
  * Base class for game level scenes
  * Handles common functionality for both HTML and CSS game modes
@@ -22,9 +35,6 @@ export default class GameLevelScene extends Scene {
 
   private currentLevel: LevelData;
   private mode: GameMode;
-  private onExit?: () => void;
-  private onWin?: () => void;
-  private hasNextLevel: boolean;
   private hasWon = false;
 
   private player1: Character | undefined;
@@ -37,9 +47,7 @@ export default class GameLevelScene extends Scene {
   constructor(
     mode: GameMode,
     levelId = 1,
-    onExit?: () => void,
-    onWin?: () => void,
-    hasNextLevel = false
+    private readonly options: LevelOptions = {}
   ) {
     super();
 
@@ -55,9 +63,6 @@ export default class GameLevelScene extends Scene {
     }
 
     this.currentLevel = level;
-    this.onExit = onExit;
-    this.onWin = onWin;
-    this.hasNextLevel = hasNextLevel;
 
     this.run();
   }
@@ -79,9 +84,7 @@ export default class GameLevelScene extends Scene {
     this.uiManager = new GameUIManager(
       this,
       this.currentLevel,
-      this.onExit,
-      this.onWin,
-      this.hasNextLevel,
+      this.options,
       () => this.changePlayer1Character(),
       this.mode === 'css',
       () => this.switchActivePlayer(),

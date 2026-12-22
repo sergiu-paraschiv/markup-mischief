@@ -14,11 +14,10 @@ import { DeviceDetection } from '@engine/utils';
 import { Platform } from '@game/entities';
 import { GameLevelScene } from '@game/scenes';
 import { fitScreen, TOUCH_KEYS, type TouchButtonPlace } from '@game/screen';
+import { DeviceSettings } from '@game/settings';
 import {
   FormLayout,
-  getUiScale,
   isPhone,
-  Magnifier,
   OptionPicker,
   ProgressBar,
   type SpriteButton,
@@ -37,7 +36,6 @@ import {
   iconButton,
 } from './boards';
 import { Captain, type Spot } from './captain';
-import { StepTrail, WinSign } from './level';
 import {
   createWorld,
   GROUND,
@@ -695,71 +693,30 @@ function finish(): void {
   dressUp();
 }
 
-/** The real level of the game, with the progress on top */
+/** The real level of the game, which shows the progress itself */
 function play(mode: Mode, level: number): GameLevelScene {
   player.mode = mode;
-  const isReplay = level < nextLevel(mode);
-  const isPlain = player.style === 'Minimal';
-  const reward = TREASURE[mode][Math.ceil(level / 10) - 1];
-  const step = ((level - 1) % 10) + 1;
-  const leave = () => leaveLevel(level === LEVELS || level % 10 === 0);
-  const next = () => (level < LEVELS ? play(mode, level + 1) : leave());
-  const levelScene = new GameLevelScene(mode, level, () => leaveLevel(), next);
-  current = levelScene;
-
-  let trail: StepTrail | undefined;
-  if (!isPlain) {
-    // In the rock below the floor, where no tag and no character can be
-    const scale = getUiScale();
-    trail = new StepTrail({
-      done: isReplay ? 10 : step - 1,
-      here: step,
-      reward,
-      // The name of the level is bigger on phones too
-      width: (isPhone() ? 500 : 560) / scale,
-      on: 'rock',
-    });
-    const magnifier = new Magnifier(trail, scale);
-    magnifier.position = new Vector(44, 502 - magnifier.height / 2);
-    levelScene.addChild(magnifier, 600);
-  }
-
-  // The game asks for its own win menu here
-  const ui = levelScene['uiManager']!;
-  ui.showWinMenu = () => {
-    if (ui['winMenu']) return;
-    ui['menuButton']!.isVisible = false;
-    if (!isReplay) {
-      trail?.show(step, 0);
+  DeviceSettings.getInstance().playStyle =
+    player.style === 'Minimal' ? 'minimal' : 'story';
+  const finished = nextLevel(mode) - 1;
+  /** Both ways on from here are only there after a win */
+  const afterWin = (goOn: () => void) => () => {
+    if (level > finished) {
       player.next = { html: nextLevel('html'), css: nextLevel('css') };
       player.next[mode] = level + 1;
       player.state = state.value = 'some';
     }
-    const sign = new WinSign({
-      name: `${NAMES[mode]} ${level}`,
-      level,
-      levels: LEVELS,
-      reward,
-      isReplay,
-      isPlain,
-      next,
-      toMap: () => leaveLevel(true),
-    });
-    // An upright phone shows the whole level very small
-    const scale = isPhone() && isUpright() ? 3 : getUiScale();
-    const magnifier = new Magnifier(sign, scale);
-    magnifier.position = new Vector(
-      Math.floor((768 - magnifier.width) / 2),
-      Math.floor((512 - magnifier.height) / 2)
-    );
-    ui['winMenu'] = magnifier;
-    levelScene.addChild(magnifier, 1000);
-    requestAnimationFrame(() => requestAnimationFrame(() => sign.focus()));
+    goOn();
   };
-
-  engine.loadScene(levelScene, true);
+  current = new GameLevelScene(mode, level, {
+    finished,
+    onExit: () => leaveLevel(),
+    onNext: level < LEVELS ? afterWin(() => play(mode, level + 1)) : undefined,
+    onMap: afterWin(() => leaveLevel(true)),
+  });
+  engine.loadScene(current, true);
   fit();
-  return levelScene;
+  return current;
 }
 
 /** Back to the sign the level was started from, or to the map */

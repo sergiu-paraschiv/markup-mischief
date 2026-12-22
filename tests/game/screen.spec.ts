@@ -16,6 +16,7 @@ import {
   TOUCH_KEYS,
   type Rect,
 } from '@game/screen';
+import { StepTrail, Text } from '@gui';
 import { Game } from '@tests/helpers/game';
 import { loadGameAssets } from '@tests/helpers/gameAssets';
 import { seedRandom } from '@tests/helpers/random';
@@ -228,6 +229,55 @@ describe('The menu in a level on a phone', () => {
       expect(inside(rectOf(button), LEVEL)).toBe(true);
     }
   });
+});
+
+describe('The sign after a win on an upright phone', () => {
+  it('is three times as big, because the level is so small there', async () => {
+    await loadGameAssets();
+    GlobalContext.set('deviceInfo', { isMobile: true });
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(664);
+    const scene = new Game().load(
+      new GameLevelScene('html', 23, { onNext: noop, onMap: noop })
+    );
+    const before = Query.childrenByType(SpriteButton, scene);
+    scene['uiManager']!.showWinMenu();
+    const buttons = Query.childrenByType(SpriteButton, scene).filter(
+      button => !before.includes(button)
+    );
+    expect(buttons).toHaveLength(2);
+    for (const button of buttons) {
+      expect(button.globalScale).toBe(3);
+      expect(inside(rectOf(button), LEVEL)).toBe(true);
+    }
+  });
+});
+
+describe('The trail in a level', () => {
+  it.each([
+    { device: 'computer', scale: 1 },
+    { device: 'phone', scale: 2 },
+  ])(
+    'is under the floor, beside the name of the level, on a $device',
+    async ({ device, scale }) => {
+      await loadGameAssets();
+      GlobalContext.set('deviceInfo', { isMobile: device === 'phone' });
+      const scene = new Game().load(new GameLevelScene('html', 50));
+      const [trail] = Query.childrenByType(StepTrail, scene);
+      expect(trail.globalScale).toBe(scale);
+      const place = rectOf(trail);
+      const floor = 15 * 32; // What the characters stand on
+      expect(place.y).toBeGreaterThan(floor);
+      // The marks are 8 pixels high, in the middle
+      const bottom = place.y + (trail.height / 2 + 4) * scale;
+      expect(bottom).toBeLessThanOrEqual(LEVEL.y + LEVEL.height);
+      expect(place.x).toBeGreaterThan(LEVEL.x);
+      const name = Query.childrenByType(Text, scene).find(
+        ({ text }) => text === 'Level 50'
+      )!;
+      expect(overlap(place, rectOf(name))).toBe(false);
+    }
+  );
 });
 
 describe('Showing a part of the scene', () => {

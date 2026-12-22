@@ -10,6 +10,7 @@ import {
   Panel,
   ProgressBar,
   Sign,
+  StepTrail,
   Text,
   Window,
   type FrameStyle,
@@ -246,6 +247,68 @@ describe('ProgressBar', () => {
       return look(stage);
     });
     expect(new Set(looks).size).toBe(5);
+  });
+});
+
+describe('StepTrail', () => {
+  const create = (options = {}) =>
+    new StepTrail(here(), {
+      label: 'Levels to the potion',
+      width: 120,
+      prize: getTreasure()[0].picture,
+      ...options,
+    });
+
+  it('tells screen readers how far it is', () => {
+    const trail = create({ done: 3 });
+    const element = trail.attachedDOM!;
+    expect(element.getAttribute('role')).toBe('progressbar');
+    expect(nameOf(element)).toBe('Levels to the potion');
+    expect(element.getAttribute('aria-valuemax')).toBe('10');
+    expect(element.getAttribute('aria-valuenow')).toBe('3');
+    trail.done = 4;
+    expect(trail.done).toBe(4);
+    expect(element.getAttribute('aria-valuenow')).toBe('4');
+  });
+
+  it('looks different after each step, and for the one that is next', () => {
+    const trail = create();
+    const stage = mount(trail);
+    const looks = Array.from({ length: 11 }, (_, done) => {
+      trail.done = done;
+      return look(stage);
+    });
+    trail.done = 3;
+    trail.here = 4;
+    const withHere = look(stage);
+    trail.here = undefined;
+    expect(look(stage)).toBe(looks[3]);
+    expect(look(mount(create({ done: 3, here: 4 })))).toBe(withHere);
+    looks.push(withHere, look(mount(create({ done: 3, on: 'rock' }))));
+    expect(new Set(looks).size).toBe(13);
+  });
+
+  it('shows the colors of the prize only at the end', () => {
+    const trail = create({ width: 60, steps: 3, done: 2 });
+    const stage = mount(trail);
+    const colors = () => {
+      const data = readRGBA(stage.render(2).canvas, 60, 14, 20, 26);
+      const found = new Set<string>();
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3] > 0) found.add(data.slice(i, i + 4).join());
+      }
+      return found.size;
+    };
+    expect(colors()).toBe(1);
+    trail.done = 3;
+    expect(colors()).toBeGreaterThan(3);
+  });
+
+  it('never goes below its own height, also with a high prize', () => {
+    const prize = getTreasure()[2].picture;
+    expect(prize.height).toBeGreaterThan(14);
+    const { y, height } = painted(mount(create({ prize, done: 10 })));
+    expect(y + height).toBeLessThanOrEqual(20 + 14);
   });
 });
 

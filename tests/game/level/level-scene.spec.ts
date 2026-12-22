@@ -14,6 +14,7 @@ import { Game } from '@tests/helpers/game';
 import { loadGameAssets } from '@tests/helpers/gameAssets';
 import { expectGolden } from '@tests/helpers/golden';
 import { nameOf } from '@tests/helpers/gui';
+import { StepTrail, Text } from '@gui';
 import { seedRandom } from '@tests/helpers/random';
 
 vi.mock('rasterizehtml', () => ({ drawHTML: vi.fn(async () => undefined) }));
@@ -37,18 +38,26 @@ function play(
   mode: GameMode = 'html',
   level = 1,
   hasNext = true,
-  draw = false
+  draw = false,
+  finished = level - 1
 ) {
   const game = draw ? new Game() : new Game().withoutDrawing();
   const onExit = vi.fn();
-  const onWin = vi.fn();
+  const onNext = vi.fn();
+  const onMap = vi.fn();
   LevelProgressionManager.getInstance().setMode(mode);
   const scene = game.load(
-    new GameLevelScene(mode, level, onExit, onWin, hasNext),
+    new GameLevelScene(mode, level, {
+      finished,
+      onExit,
+      onNext: hasNext ? onNext : undefined,
+      onMap,
+    }),
     true
   );
   game.step(60);
-  return { game, scene, onExit, onWin, pilot: new Autopilot(game, scene) };
+  const pilot = new Autopilot(game, scene);
+  return { game, scene, onExit, onNext, onMap, pilot };
 }
 const ui = (scene: GameLevelScene) => scene['uiManager']!;
 const tags = (scene: GameLevelScene) => Query.childrenByType(Tag, scene);
@@ -63,7 +72,7 @@ const menuButtons = (game: Game) =>
 
 describe('Playing with the keyboard only', () => {
   it('HTML level 1 can be won, is saved, and leads to the next level', async () => {
-    const { scene, pilot, onWin, game } = play();
+    const { scene, pilot, onNext, game } = play();
     expect(pilot.won).toBe(false);
     pilot.solve(['<a>', 'text', '</a>'], 'html', [4, 2, 0], 320);
     expect(scene['winChecker']!.getCurrentHtml()).toBe('<a> text </a>');
@@ -81,7 +90,7 @@ describe('Playing with the keyboard only', () => {
     expect(next).toBeDefined();
     scene['uiManager']!.showWinMenu();
     expect(ui(scene)['winMenu']).toBe(next);
-    expect(onWin).not.toHaveBeenCalled();
+    expect(onNext).not.toHaveBeenCalled();
   });
 
   it('CSS level 1 needs both characters', () => {
@@ -367,31 +376,6 @@ describe('Menus', () => {
     );
   });
 
-  it('the win menu offers the next level, or says there is none', () => {
-    const first = play();
-    ui(first.scene).showWinMenu();
-    const before = new Set(menuButtons(first.game));
-    first.game.step();
-    const [next, exit] = [...first.game.root.querySelectorAll('button')].filter(
-      b => !before.has(b)
-    );
-    next.click();
-    exit.click();
-    expect(first.onWin).toHaveBeenCalledTimes(1);
-    expect(first.onExit).toHaveBeenCalledTimes(1);
-
-    const last = play('html', 50, false);
-    const old = new Set(menuButtons(last.game));
-    ui(last.scene).showWinMenu();
-    last.game.step();
-    const added = [...last.game.root.querySelectorAll('button')].filter(
-      b => !old.has(b)
-    );
-    expect(added).toHaveLength(1);
-    added[0].click();
-    expect(last.onExit).toHaveBeenCalledTimes(1);
-  });
-
   it('has the arrow keys for the win menu, not for the player', () => {
     vi.useFakeTimers({ toFake: ['setTimeout'] });
     const { game, scene, pilot } = play('css');
@@ -405,7 +389,7 @@ describe('Menus', () => {
     game.press('ArrowRight');
     game.step(20);
     expect(pilot.player.position.x).toBe(x);
-    expect(nameOf(document.activeElement!)).toBe('Exit');
+    expect(nameOf(document.activeElement!)).toBe('Map');
     game.tap('Shift'); // Would hand control to the other character
     expect(scene['activePlayer']!.enabled).toBe(false);
   });
@@ -424,6 +408,115 @@ describe('Menus', () => {
     ui(scene).showWinMenu();
     game.tap('Escape');
     expect(ui(scene).isPauseMenuShown()).toBe(false);
+  });
+});
+
+describe('After a win', () => {
+  const byLabel = (scene: GameLevelScene, label: string) =>
+    Query.childrenByType(SpriteButton, scene).find(
+      button => nameOf(button.getButtonElement()) === label
+    )!;
+  const trails = (scene: GameLevelScene) =>
+    Query.childrenByType(StepTrail, scene);
+
+  function win(...options: Parameters<typeof play>) {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    const built = play(...options);
+    const { game, scene } = built;
+    const old = new Set(Query.childrenByType(SpriteButton, scene));
+    ui(scene).showWinMenu();
+    game.step();
+    const before = trails(scene).map(({ done }) => done);
+    vi.advanceTimersByTime(350);
+    vi.useRealTimers();
+    game.step();
+    const menu = ui(scene)['winMenu']!;
+    return {
+      ...built,
+      /** How much of the trails is done, at first and a moment later */
+      steps: [before, trails(scene).map(({ done }) => done)],
+      texts: Query.childrenByType(Text, menu).map(({ text }) => text),
+      buttons: Query.childrenByType(SpriteButton, scene)
+        .filter(button => !old.has(button))
+        .map(button => nameOf(button.getButtonElement())),
+      focused: nameOf(document.activeElement!),
+    };
+  }
+  const minimal = () => {
+    DeviceSettings.getInstance().playStyle = 'minimal';
+  };
+
+  it('the trail grows, and Enter goes on', () => {
+    const { scene, steps, texts, buttons, focused, ...calls } = win('html', 23);
+    expect(steps).toEqual([
+      [3, 2],
+      [3, 3],
+    ]);
+    expect(texts).toContain('HTML 23 DONE');
+    expect(texts).toContain('7 more levels to the Blue Diamond');
+    expect(buttons).toEqual(['Next level', 'Map']);
+    expect(focused).toBe('Next level');
+    click(byLabel(scene, 'Next level'));
+    expect(calls.onNext).toHaveBeenCalledTimes(1);
+    click(byLabel(scene, 'Map'));
+    expect(calls.onMap).toHaveBeenCalledTimes(1);
+  });
+
+  it('there is one level left before the treasure', () => {
+    expect(win('css', 9).texts).toContain('1 more level to the Blue Potion');
+  });
+
+  it('every tenth level has treasure and leads to the map', () => {
+    const { scene, steps, texts, buttons, focused, onMap } = win('html', 30);
+    expect(steps[1]).toEqual([10, 10]);
+    expect(texts).toContain('You found the Blue Diamond!');
+    expect(buttons).toEqual(['Show the map']);
+    expect(focused).toBe('Show the map');
+    click(byLabel(scene, 'Show the map'));
+    expect(onMap).toHaveBeenCalledTimes(1);
+  });
+
+  it('an old level leads to the map, and gains nothing', () => {
+    const { steps, texts, buttons, focused } = win('html', 10, true, false, 22);
+    expect(steps).toEqual([[10], [10]]);
+    expect(texts).toContain('You finished this one before.');
+    expect(texts.join()).not.toContain('You found');
+    expect(buttons).toEqual(['Map', 'Next level']);
+    expect(focused).toBe('Map');
+  });
+
+  it('minimal mode has only the number, without treasure or trail', () => {
+    minimal();
+    const { steps, texts, buttons } = win('html', 30);
+    expect(steps).toEqual([[], []]);
+    expect(texts).toContain('30 of 50');
+    expect(buttons).toEqual(['Next level', 'Map']);
+  });
+
+  it('minimal mode says when a mode is finished', () => {
+    minimal();
+    const { texts, buttons } = win('css', 50, false);
+    expect(texts).toContain('All CSS levels finished!');
+    expect(buttons).toEqual(['Show the map']);
+  });
+
+  it.each([
+    { level: 23, finished: 22, done: 2, name: 'the next level' },
+    { level: 3, finished: 22, done: 10, name: 'an old level' },
+    // The treasure at the end is not found yet
+    { level: 21, finished: 25, done: 5, name: 'a level a few steps back' },
+  ])('$name starts with $done marks', ({ level, finished, done }) => {
+    const { scene } = play('html', level, true, false, finished);
+    expect(trails(scene).map(trail => trail.done)).toEqual([done]);
+  });
+
+  it.each([
+    ['menu-win', 'html', 23, 22],
+    ['menu-win-treasure', 'css', 50, 49],
+    ['menu-win-again', 'html', 23, 30],
+  ] as const)('%s is drawn as designed', async (name, mode, level, before) => {
+    const { game } = win(mode, level, level < 50, true, before);
+    await expectGolden(game.canvas, `game/${name}`);
   });
 });
 
@@ -448,13 +541,9 @@ describe('GameLevelScene', () => {
     );
   });
 
-  it('draws the pause and win menus over it', async () => {
+  it('draws the pause menu over it', async () => {
     const paused = play('html', 1, true, true);
     paused.game.tap('Escape');
     await expectGolden(paused.game.canvas, 'game/menu-pause');
-    const won = play('html', 50, false, true);
-    ui(won.scene).showWinMenu();
-    won.game.step();
-    await expectGolden(won.game.canvas, 'game/menu-win');
   });
 });

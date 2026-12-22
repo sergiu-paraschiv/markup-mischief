@@ -286,6 +286,26 @@ describe('Text in a crisp font', () => {
     );
   });
 
+  it('can use free space, so that narrow numbers are as big as others', () => {
+    const sizeOf = (text: Text) => parseFloat(dom(text).style.fontSize);
+    const text = new Text('11');
+    const { size } = text;
+    expect(sizeOf(text)).toBeLessThan(sizeOf(new Text('20')));
+    text.crispOverhang = 3;
+    expect(sizeOf(text)).toBe(9);
+    expect(text.size).toEqual(size);
+    const stage = new Stage(100, 40);
+    text.position = v(20, 10);
+    stage.scene.addChild(text);
+    stage.render();
+    const { left, width } = dom(text).getBoundingClientRect();
+    expect([left, width]).toEqual([17, size.x + 6]);
+
+    DeviceSettings.getInstance().font = 'pixel';
+    text.updateFont();
+    expect(text.attachedDOMOffset.x).toBe(0);
+  });
+
   it.each([
     // The face of a button, without its border and shadow: rows 3 to 14 on
     // computers, 3 to 34 on phones

@@ -3,6 +3,7 @@ import {
   BAR_COLORS,
   BAR_ICONS,
   Checkbox,
+  crop,
   OutlinedWindow,
   OutlineGroup,
   Panel,
@@ -10,10 +11,12 @@ import {
   Ribbon,
   Sign,
   SlotGrid,
+  StepTrail,
   Text,
   Window,
   type BarColor,
   type FrameStyle,
+  type StepTrailOptions,
 } from '@gui';
 import type { Page } from '../Page';
 import { getTreasure } from '../treasure';
@@ -277,6 +280,61 @@ bar.value = 40`,
       node: new ProgressBar(here(), { label: `${value}`, value, length: 40 }),
     })),
   ],
+};
+
+export const trailsPage: Page = {
+  id: 'trails',
+  name: 'Trails',
+  about:
+    'Steps on the way to a prize, which is a shadow until all of them are done. Not for the player to change. There are colors for paper and for the dark rock around levels.',
+  code: `const trail = new StepTrail(position, {
+  label: 'Levels to the potion',
+  width: 170,          // in pixels of the art
+  prize: picture,      // up to 20 pixels wide
+  done: 3,
+  here: 4,             // gets a white edge
+  on: 'paper',         // or 'rock'
+})
+trail.done = 4`,
+  build: () => {
+    const [{ picture: potion }, , , { picture: map }] = getTreasure();
+    // Without the empty space that the slots need
+    const smallPotion = crop(potion, 9, 5, 7, 13);
+    const smallMap = crop(map, 5, 5, 15, 15);
+    const create = (options: Partial<StepTrailOptions>) =>
+      new StepTrail(here(), {
+        label: 'Levels to the prize',
+        width: 170,
+        prize: smallPotion,
+        ...options,
+      });
+    const rock = new Panel(here(), new Vector(170, 34), 'green');
+    const trail = create({
+      done: 2,
+      here: 3,
+      width: 150,
+      prize: smallMap,
+      on: 'rock',
+    });
+    trail.position = new Vector(10, 10);
+    rock.addChild(trail);
+    return [
+      { caption: 'nothing done', node: create({}) },
+      { caption: 'three done', isFirst: true, node: create({ done: 3 }) },
+      {
+        caption: 'at the third step',
+        isFirst: true,
+        node: create({ done: 2, here: 3 }),
+      },
+      { caption: 'all done', isFirst: true, node: create({ done: 10 }) },
+      {
+        caption: 'five steps',
+        isFirst: true,
+        node: create({ done: 2, steps: 5, width: 90, prize: smallMap }),
+      },
+      { caption: 'for rock', isFirst: true, node: rock },
+    ];
+  },
 };
 
 export const slotsPage: Page = {
