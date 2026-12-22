@@ -17,6 +17,7 @@ import {
 } from '@gui';
 import { getTreasure } from '@src/gallery/treasure';
 import { look, mount, nameOf, setUpGui, useDevice } from '@tests/helpers/gui';
+import { readRGBA } from '@tests/helpers/pixels';
 
 const here = () => new Vector();
 
@@ -159,6 +160,32 @@ describe('PictureButton', () => {
     expect(icon.height).toBe(plain.height);
     expect(icon.width).toBeGreaterThan(plain.width);
   });
+
+  it.each(['computer', 'phone'] as const)(
+    'has its icon on the same line as its word, on a %s',
+    device => {
+      useDevice(device);
+      const button = createIconWordButton(here(), 'levels', { label: 'H' });
+      const { canvas } = mount(button);
+      const data = readRGBA(canvas);
+      /** The last row with the colour of texts, between the borders */
+      const lastRow = (from: number, to: number) => {
+        let last = 0;
+        for (let y = 20 + 4; y < 20 + button.height - 4; y += 1) {
+          for (let x = 20 + from; x < 20 + to; x += 1) {
+            const i = (y * canvas.width + x) * 4;
+            if (data.slice(i, i + 3).join() === '51,50,61') {
+              last = y - 20;
+            }
+          }
+        }
+        return last;
+      };
+      const icon = lastRow(7, 13);
+      expect(icon).toBeGreaterThan(0);
+      expect(icon).toBe(lastRow(17, button.width - 5));
+    }
+  );
 
   it('says its name once, and has its action from the start', () => {
     const onClick = vi.fn();

@@ -69,7 +69,8 @@ export function createIconWordButton(
   const icon = new Icon(iconName);
   const word = new Text(options.label);
   word.isReadAloud = false;
-  icon.position = new Vector(0, Math.floor(word.middle - icon.middle));
+  // Icons have 6 pixels and capitals 7. Both stand on the same line.
+  icon.position = new Vector(0, Math.ceil(word.middle - icon.middle));
   word.position = new Vector(icon.width + ICON_GAP, 0);
   const size = new Vector(icon.width + ICON_GAP + word.width, word.height);
   return new PictureButton(
