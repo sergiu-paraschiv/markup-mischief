@@ -1,5 +1,6 @@
 import { Vector } from '@engine/core';
 import {
+  Balloon,
   BAR_COLORS,
   BAR_ICONS,
   Checkbox,
@@ -76,6 +77,37 @@ new OutlineGroup(position, size, [board, sign])`,
       ]),
     },
   ],
+};
+
+export const balloonsPage: Page = {
+  id: 'balloons',
+  name: 'Speech balloons',
+  about:
+    'What somebody says. Longer texts get more lines. The tail points at who is speaking and leans to the middle.',
+  code: `const balloon = new Balloon(position, 'Where to?', { maxWidth: 80 })
+balloon.pointTo(12)   // from the left side of the balloon`,
+  build: () => {
+    const pointing = (text: string, x: number, maxWidth?: number) => {
+      const balloon = new Balloon(here(), text, { maxWidth });
+      balloon.pointTo(x);
+      return balloon;
+    };
+    return [
+      { caption: 'from the left', node: pointing('Where to?', 8) },
+      { caption: 'from the right', node: pointing('Where to?', 56) },
+      { caption: 'short', node: pointing('Ahoy!', 14) },
+      {
+        caption: 'more lines',
+        isFirst: true,
+        node: pointing('The coin marks the next one', 8, 90),
+      },
+      {
+        caption: 'narrow',
+        node: pointing('The coin marks the next one', 60, 66),
+      },
+      { caption: 'tail stays below', node: pointing('Out of reach', 999) },
+    ];
+  },
 };
 
 export const windowsPage: Page = {

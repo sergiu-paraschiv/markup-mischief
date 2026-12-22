@@ -27,6 +27,7 @@ export {
   default as OutlinedWindow,
   type OutlinedWindowOptions,
 } from './panels/OutlinedWindow';
+export { default as Balloon, type BalloonOptions } from './panels/Balloon';
 export type { FrameStyle } from './art/frames';
 
 // Things to press

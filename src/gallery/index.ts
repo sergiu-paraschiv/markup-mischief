@@ -11,6 +11,7 @@ import {
   textInputsPage,
 } from './pages/inputs';
 import {
+  balloonsPage,
   barsPage,
   panelsPage,
   ribbonsPage,
@@ -37,6 +38,7 @@ export const PAGES: Page[] = [
   barsPage,
   trailsPage,
   panelsPage,
+  balloonsPage,
   windowsPage,
   ribbonsPage,
   slotsPage,

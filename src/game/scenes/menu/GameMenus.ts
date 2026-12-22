@@ -12,6 +12,7 @@ import GameLevelScene from '../GameLevelScene';
 import LEVELS from '../level/levels.json';
 import MenuScene from '../MenuScene';
 import type SignScene from '../SignScene';
+import { CAPTAIN_LINES } from './captainLines';
 import { Island, SpeedCheck, type Place } from './island';
 import LevelMap from './LevelMap';
 import type { MenuItem, MenuOptions } from './Menu';
@@ -131,11 +132,12 @@ export class GameMenus {
     }
   }
 
-  private show(scene: SignScene, place: Place): void {
+  /** @param line What the captain says next to it */
+  private show(scene: SignScene, place: Place, line: string): void {
     const settings = DeviceSettings.getInstance();
     if (settings.playStyle === 'story' && !settings.isSceneryTooSlow) {
       this.island ??= this.createIsland();
-      scene.standOn(this.island, place);
+      scene.standOn(this.island, place, line);
     } else {
       this.leaveIsland();
     }
@@ -145,10 +147,11 @@ export class GameMenus {
 
   private showMenu(
     place: Place,
+    line: string,
     items: MenuItem[],
     options: MenuOptions = {}
   ): void {
-    this.show(new MenuScene(items, options), place);
+    this.show(new MenuScene(items, options), place, line);
   }
 
   private createIsland(): Island {
@@ -196,7 +199,7 @@ export class GameMenus {
       onSettings: () =>
         this.openSettings(() => void this.openLogin(scene.email)),
     });
-    this.show(scene, 'jetty');
+    this.show(scene, 'jetty', CAPTAIN_LINES.login);
   }
 
   private openRegister(email: string): void {
@@ -206,7 +209,7 @@ export class GameMenus {
       onRegisterSuccess: () => this.enter(),
       onLoginRequest: goBack,
     });
-    this.show(scene, 'jetty');
+    this.show(scene, 'jetty', CAPTAIN_LINES.register);
   }
 
   private nextLevel(mode: GameMode): number {
@@ -276,10 +279,20 @@ export class GameMenus {
         ],
       }
     );
-    this.showMenu('beach', items);
+    const canPlay = MODES.some(mode => this.canPlay(mode));
+    this.showMenu('beach', this.chooseLine(isOpen, canPlay, 'main'), items);
 
     // Only now it is certain whether the last win could be saved
     await this.retry(() => progression.saveAgain(), unsavedCount);
+  }
+
+  private chooseLine(
+    isOpen: boolean,
+    canPlay: boolean,
+    usual: 'main' | 'map'
+  ): string {
+    const line = !isOpen ? 'closed' : canPlay ? usual : 'finished';
+    return CAPTAIN_LINES[line];
   }
 
   /**
@@ -375,6 +388,7 @@ export class GameMenus {
     });
     this.showMenu(
       'hill',
+      this.chooseLine(isOpen, this.canPlay(mode), 'map'),
       [
         ...(isOpen ? [] : [createClosedText()]),
         {
@@ -421,7 +435,7 @@ export class GameMenus {
         this.openSettings(onBack, true);
       },
     });
-    this.showMenu('settings', items, {
+    this.showMenu('settings', CAPTAIN_LINES.settings, items, {
       title: 'Settings',
       style: 'yellow',
       onBack,
@@ -458,7 +472,8 @@ export class GameMenus {
         void this.logOut('profile', error => this.openProfile(error)),
     });
 
-    this.showMenu('profile', items, {
+    const line = started.length > 0 ? 'profile' : 'newProfile';
+    this.showMenu('profile', CAPTAIN_LINES[line], items, {
       title: 'Profile',
       style: 'yellow',
       onBack: () => void this.openMain(),
@@ -476,6 +491,7 @@ export class GameMenus {
   ): void {
     this.showMenu(
       place,
+      CAPTAIN_LINES.confirm,
       [
         ...lines.map(text),
         {

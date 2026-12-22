@@ -54,8 +54,8 @@ This is where GPU rendering and shaders come in. They stay an optional layer: th
 
 ## Performance and reliability
 
-- Late levels are limited by physics, not drawing. In CSS level 50, physics took about 29 ms per frame in tests and drawing about 5 ms; 60 FPS allows 16.7 ms in total. Lowering the graphics level won't fix that, so physics needs to get faster.
-- After one failed save, every later win is recorded one level too low (`PROG-2` in `tests/game/services.spec.ts`). Fix this early, because the course depends on it.
+- Done: the late levels are fast. In CSS level 50 physics took about 29 ms per frame, now it is 0.6 ms, and drawing 1 ms (`npm run test:perf`, 22 December 2026). 60 FPS allows 16.7 ms in total.
+- Done: a failed save no longer makes later wins count one level too low. Unsaved levels are kept on the computer and saved again later.
 - All 100 solutions fit the solution board as of 22 December 2026, measured in Chrome outside the game. The tallest is HTML level 47, at 246 of 260 pixels. A test now checks all of them, with their list numbers.
 
 ## Art we already have
@@ -76,7 +76,7 @@ From the Treasure Hunters pack in `public/sprites`:
 
 Still to draw:
 
-- Speech balloons for text. The paper pieces could be a starting point.
+- Done: speech balloons for text, `Balloon` in the GUI library.
 - The sun.
 - A flag that goes up and down. The pack's flag only waves, fixed to its pole.
 

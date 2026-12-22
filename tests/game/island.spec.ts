@@ -5,10 +5,11 @@ import type { AssetsMap, Texture } from '@engine/loaders';
 import { TickEvent } from '@engine/renderer';
 import { CharacterSelectionManager } from '@game';
 import { LevelProgressionManager } from '@game/progression';
-import { GameMenus, type MenuScene } from '@game/scenes';
+import { GameMenus, SignScene, type MenuScene } from '@game/scenes';
 import { AuthStateManager, SettingsService } from '@game/services';
 import { DeviceSettings } from '@game/settings';
-import { Ribbon } from '@gui';
+import { Balloon, Ribbon } from '@gui';
+import { CAPTAIN_LINES } from '@src/game/scenes/menu/captainLines';
 import { Island, SLOWEST_FPS, SpeedCheck } from '@src/game/scenes/menu/island';
 import Captain, {
   LONGEST_WALK_MS,
@@ -89,7 +90,8 @@ const wantNoMotion = () =>
     .spyOn(window, 'matchMedia')
     .mockReturnValue({ matches: true } as MediaQueryList);
 
-async function start(isLoggedIn = true) {
+/** @param extraWidth What a wide screen shows besides the focus, in pixels */
+async function start(isLoggedIn = true, extraWidth = 0) {
   if (isLoggedIn) {
     await AuthStateManager.login(PLAYER.email, PLAYER.password);
     AuthStateManager['_isInitialized'] = false;
@@ -109,6 +111,14 @@ async function start(isLoggedIn = true) {
       new Vector(width, height),
       new Vector(Math.floor(x), Math.floor(y))
     );
+    if (scene instanceof SignScene) {
+      scene.visibleArea = {
+        x: x - extraWidth / 2,
+        y,
+        width: width + extraWidth,
+        height,
+      };
+    }
     game.step(2);
   });
   await menus.start();
@@ -139,6 +149,9 @@ type Page = Awaited<ReturnType<typeof start>>;
 
 const cameraOf = (page: Page) => page.island!['camera']!;
 const captainOf = (page: Page) => page.island!['captain']!;
+const balloonOf = (page: Page) =>
+  Query.childrenByType(Balloon, page.island!)[0] as Balloon | undefined;
+const wordsOf = (page: Page) => balloonOf(page)?.lines.join(' ');
 async function expectPicture(page: Page, name: string) {
   // Buttons get the focus a moment later, and that can be seen
   await new Promise(resolve => setTimeout(resolve, 150));
@@ -662,6 +675,175 @@ describe('The captain', () => {
     page.game.tap('Escape');
     await vi.waitFor(() => expect(page.names()).toContain('Profile'));
     expect(captainOf(page).isWalking).toBe(true);
+  });
+});
+
+describe('What the captain says', () => {
+  /** A window of 1366 x 768 */
+  const WIDE = 80;
+
+  it('comes when he has arrived, and goes when he leaves', async () => {
+    const page = await start(true, WIDE);
+    expect(wordsOf(page)).toBe('Where to?');
+    page.arrive();
+    await page.open(...OPEN.settings);
+    expect(balloonOf(page)).toBeUndefined();
+    while (captainOf(page).isWalking) {
+      expect(balloonOf(page)).toBeUndefined();
+      page.game.step();
+    }
+    page.game.step(2);
+    expect(wordsOf(page)).toBe('Mind your head!');
+    // The view was there first
+    expect(page.island!['glide']).toBeUndefined();
+  });
+
+  it('fits to the menu', async () => {
+    const page = await start(false, WIDE);
+    expect(wordsOf(page)).toBe('Ahoy! Who are you?');
+    const { scene } = page;
+    page.find('Register').click();
+    await vi.waitFor(() => expect(page.scene).not.toBe(scene));
+    page.arrive();
+    expect(wordsOf(page)).toBe('Welcome aboard!');
+
+    await AuthStateManager.login(PLAYER.email, PLAYER.password);
+    const inside = await start(true, WIDE);
+    await inside.open(...OPEN.map);
+    inside.arrive();
+    expect(wordsOf(inside)).toBe('Follow the coin!');
+    await inside.open('Back', 'Profile');
+    await inside.open(...OPEN.profile);
+    inside.arrive();
+    expect(wordsOf(inside)).toBe('Look how far you got!');
+    await inside.open('Reset HTML', 'Cancel');
+    // He is there already, so he says it at once
+    inside.game.step(2);
+    expect(wordsOf(inside)).toBe('Are you sure?');
+  });
+
+  it('is the same balloon while he has nothing new to say', async () => {
+    const page = await start(true, WIDE);
+    await page.open(...OPEN.map);
+    page.arrive();
+    page.find('CSS 0/50').click();
+    await vi.waitFor(() => expect(page.names()).toContain('Level 1, next'));
+    page.game.step(2);
+    expect(wordsOf(page)).toBe('Follow the coin!');
+    expect(Query.childrenByType(Balloon, page.island!)).toHaveLength(1);
+  });
+
+  it('is something else when the levels are closed or finished', async () => {
+    vi.spyOn(SettingsService, 'isPlayEnabled').mockResolvedValue(false);
+    expect(wordsOf(await start(true, WIDE))).toBe('No wind today.');
+    vi.mocked(SettingsService.isPlayEnabled).mockResolvedValue(true);
+    forget();
+    vi.spyOn(
+      LevelProgressionManager.prototype,
+      'getCurrentLevelForMode'
+    ).mockReturnValue(51);
+    const page = await start(true, WIDE);
+    expect(wordsOf(page)).toBe('You did it!');
+  });
+
+  it('never covers a sign or leaves the screen', async () => {
+    const page = await start(true);
+    page.arrive();
+    const island = page.island!;
+    const problems: string[] = [];
+    const spoken = new Set<string>();
+    for (const [label, button] of [undefined, ...Object.values(OPEN)].map(
+      open => open ?? []
+    )) {
+      if (label) {
+        await page.open(label, button!);
+        page.arrive();
+      }
+      const { x, y, width, height } = page.scene.focus;
+      const sign = island['sign']!;
+      const signLeft = sign.position.x;
+      for (const line of Object.values(CAPTAIN_LINES)) {
+        for (let extra = 0; extra < 500; extra += 7) {
+          island['line'] = line;
+          const left = x - extra / 2;
+          const right = left + width + extra;
+          island.visibleArea = { x: left, y, width: right - left, height };
+          page.game.step();
+          const balloon = balloonOf(page);
+          if (!balloon) continue;
+          spoken.add(`${line} ${extra >= 77}`);
+          const start = balloon.position.x;
+          const end = start + balloon.width;
+          const isOnSign = end > signLeft && start < signLeft + sign.width;
+          if (isOnSign || start < left || end > right) {
+            problems.push(`${label} ${line} ${extra}`);
+          }
+          const hat = captainOf(page).position.y - 28;
+          if (balloon.position.y + balloon.height > hat) {
+            problems.push(`${label} covers his hat`);
+          }
+        }
+      }
+      if (label) await page.open('Back', 'Profile');
+    }
+    expect(problems).toEqual([]);
+    for (const line of Object.values(CAPTAIN_LINES)) {
+      expect(spoken).toContain(`${line} true`);
+    }
+  });
+
+  it('has enough space in a usual window, next to every sign', async () => {
+    const page = await start(true, WIDE);
+    page.arrive();
+    expect(balloonOf(page)).toBeDefined();
+    for (const [label, button] of Object.values(OPEN)) {
+      await page.open(label, button);
+      page.arrive();
+      expect([label, balloonOf(page) !== undefined]).toEqual([label, true]);
+      await page.open('Back', 'Profile');
+    }
+    page.arrive();
+    await expectGolden(page.game.canvas, 'game/island-balloon');
+  });
+
+  it('is left out where there is no space', async () => {
+    const page = await start(true);
+    await page.open(...OPEN.map);
+    page.arrive();
+    expect(balloonOf(page)).toBeUndefined();
+    // The window gets bigger
+    const { x, y, width, height } = page.scene.focus;
+    page.scene.visibleArea = { x: x - 60, y, width: width + 120, height };
+    page.game.step(2);
+    expect(wordsOf(page)).toBe('Follow the coin!');
+  });
+
+  it.each(['sideways', 'upright'] as const)(
+    'is left out on phones: %s',
+    async device => {
+      useDevice(device);
+      const page = await start(true, 200);
+      page.arrive();
+      expect(balloonOf(page)).toBeUndefined();
+    }
+  );
+
+  it('ends with the island on a slow computer', async () => {
+    const page = await start(true, WIDE);
+    expect(balloonOf(page)).toBeDefined();
+    page.game.step(60, 100);
+    expect(balloonOf(page)).toBeUndefined();
+  });
+
+  it('is there again after a level', async () => {
+    const page = await start(true, WIDE);
+    page.find('Continue - HTML level 23').click();
+    page.game.step(2);
+    page.game.tap('Escape');
+    page.find('Exit').click();
+    await vi.waitFor(() => expect(page.names()).toContain('Map'));
+    page.game.step(2);
+    expect(wordsOf(page)).toBe('Where to?');
   });
 });
 

@@ -231,7 +231,7 @@ The [GUI library](../src/gui/README.md) has most of what the menus need. The pro
 | Login and register                     | `FormLayout`, with its own board hidden     |
 | Icons, texts, bigger parts in levels   | `Icon`, `Text`, `Magnifier`                 |
 
-Missing in the library when this was designed. Steps 2 and 3 added all of it except the speech balloon:
+Missing in the library when this was designed. Steps 2, 3 and 6 added all of it:
 
 | Missing                                                             | Used for                                                             |
 | ------------------------------------------------------------------- | -------------------------------------------------------------------- |
@@ -306,7 +306,7 @@ Each step is useful without the next one.
 3. **The map**, still on a plain background, and the trail in the levels. _Done, see [below](#step-3-as-built)._
 4. **The world, without walking.** _Done, see [below](#step-4-as-built)._ The island behind the signs, and the camera.
 5. **The captain walks.** _Done, see [below](#step-5-as-built)._
-6. **Extras:** treasure, balloons, more life in the scenery.
+6. **Extras:** treasure, balloons, more life in the scenery. _Balloons are done, see [below](#step-6-as-built-so-far)._
 
 After step 3 the course has everything it needs. If the walks turn out to be annoying, you can stop after step 4.
 
@@ -347,6 +347,18 @@ After step 3 the course has everything it needs. If the walks turn out to be ann
 - No walk with reduced motion, in minimal mode, or after a level.
 - If the places of signs or the hatch change, the tests walk all ways, turn around everywhere, and check that he never goes through rock.
 - The walks cost almost nothing: with the processor slowed down six times, 54 to 60 frames per second on the way, as before. Only opening the map has less, because of its 50 buttons.
+
+### Step 6 as built, so far
+
+**Speech balloons**
+
+- `Balloon` is part of the GUI library, for everybody who says something. The pack only has the small "!" and "?", so it is drawn in their style.
+- What the captain says is in `src/game/scenes/menu/captainLines.ts`. Keep it short, because there is little space.
+- He speaks when he has arrived, and stops when he leaves.
+- **A balloon never covers a sign and is always completely visible.** The app tells the island how much of it the screen shows. If the space beside the sign is too small, a line gets up to three rows, and after that there is no balloon. A test tries every line next to every sign, in windows of all widths.
+- Phones have no balloons, as planned.
+
+Still to do: shelves with treasure in Profile, and more life on the island.
 
 ## Decided
 

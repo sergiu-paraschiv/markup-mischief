@@ -25,8 +25,11 @@ export default class SignScene extends Scene {
     this.addChild(this.layout);
   }
 
-  /** Puts the sign on the island, instead of the plain background */
-  public standOn(island: Island, place: Place): void {
+  /**
+   * Puts the sign on the island, instead of the plain background
+   * @param line What the captain says there
+   */
+  public standOn(island: Island, place: Place, line?: string): void {
     this.layout?.removeChild(this.sign);
     this.layout?.remove();
     this.layout = undefined;
@@ -36,7 +39,14 @@ export default class SignScene extends Scene {
     }
     this.island = island;
     this.addChild(island);
-    island.open(this.sign, place);
+    island.open(this.sign, place, line);
+  }
+
+  /** What really is visible, which can be more than the focus */
+  public set visibleArea(area: Rect) {
+    if (this.island) {
+      this.island.visibleArea = area;
+    }
   }
 
   /** What has to be visible */

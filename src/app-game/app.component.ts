@@ -12,7 +12,12 @@ import { CanvasRenderer } from '@engine/renderer';
 import { PhysicsSimulation } from '@engine/physics';
 import { DeviceDetection } from '@engine/utils';
 // import { Debugger } from '@debugger';
-import { GameLevelScene, GameMenus, LoadingScene } from '@game/scenes';
+import {
+  GameLevelScene,
+  GameMenus,
+  LoadingScene,
+  SignScene,
+} from '@game/scenes';
 import { fitScreen, getFocus } from '@game/screen';
 import { TouchControlsComponent } from './touch-controls.component';
 
@@ -186,6 +191,9 @@ export class AppComponent implements AfterViewInit, OnDestroy {
       new Vector(view.width, view.height),
       new Vector(view.x, view.y)
     );
+    if (this.scene instanceof SignScene) {
+      this.scene.visibleArea = view;
+    }
     canvasElement.style.left = `${canvas.x}px`;
     canvasElement.style.top = `${canvas.y}px`;
 

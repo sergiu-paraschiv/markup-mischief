@@ -11,7 +11,7 @@ import type { AssetsMap } from '@engine/loaders';
 import { globalRenderCache, TickEvent } from '@engine/renderer';
 import { isUprightPhone, type Rect } from '@game/screen';
 import { DeviceSettings } from '@game/settings';
-import { isPhone, Panel, Ribbon } from '@gui';
+import { Balloon, isPhone, Panel, Ribbon } from '@gui';
 import CharacterSelectionManager, {
   AVAILABLE_CHARACTERS,
 } from '../../../CharacterSelectionManager';
@@ -146,7 +146,23 @@ const OTHERS_LIVE = [
 ] as const;
 const CHARACTER_WIDTH = 24;
 
-const DEPTH = { signs: 5, openSign: 10, characters: 20, captain: 21 };
+/** From the ground to the tail of a balloon, which is just above his hat */
+const BALLOON_HEIGHT = 31;
+/** From the middle of the captain to the tail, away from the sign */
+const BALLOON_DISTANCE = 3;
+/** Free space around a balloon */
+const BALLOON_MARGIN = 4;
+const BALLOON_MAX_WIDTH = 130;
+/** With more lines it would be a tower */
+const BALLOON_MAX_LINES = 3;
+
+const DEPTH = {
+  signs: 5,
+  openSign: 10,
+  characters: 20,
+  captain: 21,
+  balloon: 22,
+};
 
 /** These open something, and he goes there from where he is */
 const CHOOSING_KEYS = ['Enter', ' ', 'Escape'];
@@ -265,6 +281,11 @@ export default class Island extends Node2D {
   private leavingPosts: Node2D | undefined;
   private leavingSign: Still | undefined;
   private captain: Captain | undefined;
+  /** What he says when he has arrived */
+  private line: string | undefined;
+  /** `none` if there is no space for it */
+  private balloon: Balloon | 'none' | undefined;
+  private screen: Rect | undefined;
 
   /** The part of the island that has to be visible, when the view is there */
   private view: Rect = { x: 0, y: 0, width: 1, height: 1 };
@@ -295,9 +316,16 @@ export default class Island extends Node2D {
     });
   }
 
-  /** Opens a sign at a place and lets the view glide there */
-  public open(sign: Node2D, place: Place): void {
+  /**
+   * Opens a sign at a place and lets the view glide there
+   * @param line What the captain says there
+   */
+  public open(sign: Node2D, place: Place, line?: string): void {
     const oldPlace = this.place;
+    if (place !== oldPlace || line !== this.line) {
+      this.hush();
+      this.line = line;
+    }
     this.closeSign(place);
 
     const kind = getKind();
@@ -364,6 +392,48 @@ export default class Island extends Node2D {
     }
   }
 
+  /** What the screen shows of the scene. It can be more than the focus. */
+  public set visibleArea(area: Rect) {
+    this.screen = area;
+    this.hush();
+  }
+
+  private hush(): void {
+    if (this.balloon instanceof Balloon) {
+      this.balloon.remove();
+    }
+    this.balloon = undefined;
+  }
+
+  /** The captain only speaks where that covers nothing */
+  private speak(line: string): void {
+    this.balloon = 'none';
+    // On phones there is no space, or the balloon would be too far to the side
+    if (!this.screen || this.kind !== 'computer') return;
+
+    const { edge, captainOn, ground } = PLACES[this.place!];
+    const start = this.screen.x + this.target.x - this.frame.x;
+    const end = start + this.screen.width;
+    const isRight = captainOn === 'right';
+    const left = (isRight ? edge : start) + BALLOON_MARGIN;
+    const right = (isRight ? end : edge) - BALLOON_MARGIN;
+
+    const maxWidth = Math.min(right - left, BALLOON_MAX_WIDTH);
+    const balloon = new Balloon(new Vector(), line, { maxWidth });
+    const { width, height, lines } = balloon;
+    if (width > maxWidth || lines.length > BALLOON_MAX_LINES) return;
+
+    // Beside him if possible, and always completely visible
+    const side = isRight ? 1 : -1;
+    const tip = this.captain!.ownPosition.x + side * BALLOON_DISTANCE;
+    const beside = isRight ? tip - 8 : tip + 9 - width;
+    const x = Math.floor(Math.min(Math.max(beside, left), right - width));
+    balloon.position = new Vector(x, HEIGHTS[ground] - BALLOON_HEIGHT - height);
+    balloon.pointTo(tip - x);
+    this.addChild(balloon, DEPTH.balloon);
+    this.balloon = balloon;
+  }
+
   /** For those who do not want to watch */
   private finishWay(): void {
     if (this.glide) {
@@ -379,6 +449,8 @@ export default class Island extends Node2D {
     this.place = undefined;
     this.camera = undefined;
     this.forgetLeavingSign();
+    this.hush();
+    this.line = undefined;
   }
 
   private forgetLeavingSign(): void {
@@ -392,6 +464,7 @@ export default class Island extends Node2D {
   public hideScenery(): void {
     this.arrive();
     this.isSceneryHidden = true;
+    this.hush();
     [
       this.scenery,
       this.closedSigns,
@@ -570,7 +643,13 @@ export default class Island extends Node2D {
       // A view that is on its way just goes to the new place
       if (!this.glide) this.moveView();
     }
-    if (!this.glide) return;
+    if (!this.glide) {
+      const isThere = !this.isSceneryHidden && !this.captain?.isWalking;
+      if (isThere && this.line && !this.balloon) {
+        this.speak(this.line);
+      }
+      return;
+    }
 
     this.glide.start ??= now;
     const t = Math.min(1, (now - this.glide.start) / GLIDE_MS);
