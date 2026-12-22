@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LevelProgressionManager } from '@game/progression';
+import { LEVELS } from '@game/scenes';
 import {
   AuthStateManager,
   DatabaseService,
@@ -486,5 +487,111 @@ describe('LevelProgressionManager', () => {
     await manager().advanceToNextLevel();
     await reload();
     expect(manager().getCurrentLevel()).toBe(2);
+  });
+
+  describe('playing a finished level again', () => {
+    const records = () => server.collections['level_progression'] ?? [];
+    const levels = () => [
+      manager().getCurrentLevelForMode('html'),
+      manager().getCurrentLevelForMode('css'),
+    ];
+    const finish = async (mode: 'html' | 'css', count: number) => {
+      manager().setMode(mode);
+      for (let level = 1; level <= count; level += 1) {
+        await manager().advanceToNextLevel(level);
+      }
+    };
+
+    it('changes nothing, in either mode, here or on the server', async () => {
+      await signUp();
+      await finish('css', 2);
+      await finish('html', 4);
+      const saved = structuredClone(records());
+      const stored = { ...localStorage };
+      server.calls = [];
+
+      for (const level of [1, 3, 4]) {
+        manager().startLevel();
+        await manager().advanceToNextLevel(level);
+        expect(levels()).toEqual([5, 3]);
+      }
+      expect(records()).toEqual(saved);
+      expect({ ...localStorage }).toEqual(stored);
+      expect(server.calls).toEqual([]);
+
+      await reload();
+      expect(levels()).toEqual([5, 3]);
+    });
+
+    it('compares with the level of its own mode', async () => {
+      await signUp();
+      await finish('html', 4);
+      await finish('css', 1);
+      await manager().advanceToNextLevel(2); // css: the current level
+      expect(levels()).toEqual([5, 3]);
+      await manager().advanceToNextLevel(1); // css: an old one
+      expect(levels()).toEqual([5, 3]);
+      expect(records().map(r => [r['mode'], r['level']])).toEqual([
+        ['html', 1],
+        ['html', 2],
+        ['html', 3],
+        ['html', 4],
+        ['css', 1],
+        ['css', 2],
+      ]);
+    });
+
+    it('adds no record while an older win is still unsaved', async () => {
+      await signUp();
+      await finish('html', 2);
+      failing(new Error('offline'));
+      await manager().advanceToNextLevel(3);
+      const stored = { ...localStorage };
+
+      await manager().advanceToNextLevel(1);
+      expect(levels()).toEqual([4, 1]);
+      expect({ ...localStorage }).toEqual(stored);
+      await reload(); // still offline: only this browser knows about level 3
+      expect(levels()).toEqual([4, 1]);
+
+      server.failWith = undefined;
+      await manager().advanceToNextLevel(1); // catches up with level 3 only
+      expect(records().map(r => r['level'])).toEqual([1, 2, 3]);
+      await reload();
+      expect(levels()).toEqual([4, 1]);
+      expect(records()).toHaveLength(3);
+    });
+
+    it('keeps a finished mode finished', async () => {
+      const last = LEVELS.htmlLevels.length;
+      await signUp();
+      await finish('html', last);
+      for (const level of [last, 1]) {
+        await manager().advanceToNextLevel(level);
+        expect(manager().getCurrentLevel()).toBe(last + 1);
+      }
+      expect(records()).toHaveLength(last);
+      await reload();
+      expect(manager().getCurrentLevel()).toBe(last + 1);
+    });
+
+    it('does not lend its start time to the next level', async () => {
+      await signUp();
+      await finish('html', 2);
+      vi.useFakeTimers({
+        toFake: ['Date'],
+        now: new Date('2026-01-01T10:00:00Z'),
+      });
+      manager().startLevel();
+      vi.setSystemTime(new Date('2026-01-01T10:05:00Z'));
+      await manager().advanceToNextLevel(1);
+      vi.setSystemTime(new Date('2026-01-01T10:06:00Z'));
+      await manager().advanceToNextLevel(3); // never started: no duration
+      expect(records().at(-1)).toMatchObject({
+        level: 3,
+        startTime: '2026-01-01T10:06:00.000Z',
+        finishTime: '2026-01-01T10:06:00.000Z',
+      });
+    });
   });
 });

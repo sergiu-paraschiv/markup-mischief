@@ -198,6 +198,7 @@ export class LevelProgressionManager {
    * Advance to the next level (called when a level is completed)
    * Creates a database record for the completed level. If that fails the
    * player still advances, and the record is saved together with the next one.
+   * Winning an old level again changes nothing and is not recorded.
    */
   public async advanceToNextLevel(
     completedLevel = this.getCurrentLevel()
@@ -212,15 +213,17 @@ export class LevelProgressionManager {
     const startTime = this.currentLevelStartTime || finishTime;
     this.currentLevelStartTime = null;
 
-    this.unsaved.push({
-      mode: this.currentMode,
-      level: completedLevel,
-      startTime: startTime.toISOString(),
-      finishTime: finishTime.toISOString(),
-      isLatestRun: true,
-    });
-    this.data[this.currentMode].currentLevel = completedLevel + 1;
-    this.writeLocal();
+    if (completedLevel >= this.getCurrentLevel()) {
+      this.unsaved.push({
+        mode: this.currentMode,
+        level: completedLevel,
+        startTime: startTime.toISOString(),
+        finishTime: finishTime.toISOString(),
+        isLatestRun: true,
+      });
+      this.data[this.currentMode].currentLevel = completedLevel + 1;
+      this.writeLocal();
+    }
 
     await this.inOrder(() => this.saveUnsaved(userEmail));
   }
