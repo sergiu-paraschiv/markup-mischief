@@ -18,6 +18,7 @@ import CharacterSelectionManager, {
 } from '../../../CharacterSelectionManager';
 import { CHARACTER_ASSET_MAP } from '../../../entities/characters/Player1';
 import Captain, { type WaitingPlace } from './Captain';
+import Chest from './Chest';
 import { HEIGHTS, type Ground } from './route';
 import { createScenery, HATCH, type ScreenKind } from './scenery';
 import { createShelves } from './shelves';
@@ -149,6 +150,11 @@ const OTHERS_LIVE = [
 ] as const;
 const CHARACTER_WIDTH = 24;
 
+/** On the beach, between the captain and the hatch */
+const CHEST_X = 966;
+/** Below the sign, where that is above the captain */
+const CHEST_X_UPRIGHT = 874;
+
 /** From the ground to the tail of a balloon, which is just above his hat */
 const BALLOON_HEIGHT = 31;
 /** From the middle of the captain to the tail, away from the sign */
@@ -240,6 +246,7 @@ const mix = (from: Vector, to: Vector, t: number) =>
 export default class Island extends Node2D {
   private kind = getKind();
   private scenery: Node2D | undefined;
+  private chest: Chest | undefined;
   private readonly closedSigns = new Node2D();
   private readonly characters = new Node2D();
 
@@ -304,7 +311,14 @@ export default class Island extends Node2D {
     if (!this.scenery || kind !== this.kind) {
       this.kind = kind;
       this.scenery?.remove();
-      this.scenery = createScenery(kind);
+      this.scenery = createScenery(kind, !wantsNoMotion());
+      this.chest = new Chest(
+        new Vector(
+          kind === 'upright' ? CHEST_X_UPRIGHT : CHEST_X,
+          getHeight('beach')
+        )
+      );
+      this.scenery.addChild(this.chest);
       this.addChild(this.scenery);
       this.camera = undefined;
     }
@@ -693,6 +707,10 @@ export default class Island extends Node2D {
     }
 
     const spot = point.sub(this.translation);
+    if (this.chest?.isAt(spot)) {
+      this.chest.toggle();
+      return;
+    }
     const place = PLACE_NAMES.find(
       name => name !== this.place && isIn(this.getUsualSign(name), spot)
     );

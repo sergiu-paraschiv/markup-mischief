@@ -16,6 +16,7 @@ import Captain, {
   type WaitingPlace,
 } from '@src/game/scenes/menu/island/Captain';
 import { createShelves } from '@src/game/scenes/menu/island/shelves';
+import Sky, { COLORS, HORIZON } from '@src/game/scenes/menu/island/Sky';
 import {
   createScenery,
   GROUND,
@@ -153,6 +154,20 @@ const captainOf = (page: Page) => page.island!['captain']!;
 const balloonOf = (page: Page) =>
   Query.childrenByType(Balloon, page.island!)[0] as Balloon | undefined;
 const wordsOf = (page: Page) => balloonOf(page)?.lines.join(' ');
+const pressAt = (page: Page, x: number, y: number) => {
+  // The part of the scene that is at the left top of the canvas
+  const { focus } = page.scene;
+  const canvas = page.game.canvas.getBoundingClientRect();
+  page.game.canvas.dispatchEvent(
+    new MouseEvent('mousedown', {
+      button: 0,
+      bubbles: true,
+      clientX: canvas.left + x - Math.floor(focus.x),
+      clientY: canvas.top + y - Math.floor(focus.y),
+    })
+  );
+  page.game.step(2);
+};
 async function expectPicture(page: Page, name: string) {
   // Buttons get the focus a moment later, and that can be seen
   await new Promise(resolve => setTimeout(resolve, 150));
@@ -968,6 +983,220 @@ describe('The shelves with treasure', () => {
   });
 });
 
+describe('Clouds and ships', () => {
+  const AREA = { x: 32, y: 224, width: 1664, height: 448 };
+  const tickAt = (sky: Sky, seconds: number) =>
+    sky.dispatchEvent(new TickEvent(1000 + seconds * 1000));
+  const placesOf = (sky: Sky) =>
+    [...sky['clouds'], ...sky['ships']].map(t => sky['getX'](t));
+  /** With 100 pixels of nothing around it */
+  const paint = (sky: Sky) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = AREA.width + 200;
+    canvas.height = AREA.height + 200;
+    const context = canvas.getContext('2d')!;
+    context.translate(100 - AREA.x, 100 - AREA.y);
+    sky.draw(context);
+    const data = readRGBA(canvas);
+    return (x: number, y: number) => {
+      const i = ((y - AREA.y + 100) * canvas.width + x - AREA.x + 100) * 4;
+      return [...data.slice(i, i + 4)];
+    };
+  };
+
+  it('are in front of a sky with the colours of the art pack', () => {
+    const { tilemaps } = GlobalContext.get('assets')['Palm Tree Island'];
+    for (let y = 0; y < 14 * 32; y += 1) {
+      const row = Math.floor(y / 32);
+      const tile = tilemaps['Sky and Water'].get(
+        Math.min(4, Math.max(1, row - 9))
+      );
+      const [r, g, b] = readRGBA(tile.toCanvas()).slice((y % 32) * 32 * 4);
+      const color = COLORS.filter(([start]) => start <= y).pop()![1];
+      const hex = [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
+      expect([y, color]).toEqual([y, `#${hex}`]);
+    }
+  });
+
+  it('go along slowly, whatever the frame rate is', () => {
+    const [smooth, slow] = [new Sky(AREA, true), new Sky(AREA, true)];
+    tickAt(smooth, 0);
+    tickAt(slow, 0);
+    const before = placesOf(smooth);
+    for (let i = 1; i <= 600; i += 1) tickAt(smooth, i / 60);
+    tickAt(slow, 10);
+    expect(placesOf(slow)).toEqual(placesOf(smooth));
+    const moved = placesOf(smooth).map((x, i) => x - before[i]);
+    expect(moved.every(way => way !== 0 && Math.abs(way) <= 50)).toBe(true);
+    // One of the ships goes the other way
+    expect(moved.filter(way => way < 0)).toHaveLength(1);
+  });
+
+  it('start again on the other side, when nobody can see them', () => {
+    const sky = new Sky(AREA, true);
+    tickAt(sky, 0);
+    const travellers = [...sky['clouds'], ...sky['ships']];
+    let previous = placesOf(sky);
+    const jumps = new Set<number>();
+    for (let second = 1; second < 1000; second += 1) {
+      tickAt(sky, second);
+      const now = placesOf(sky);
+      now.forEach((x, i) => {
+        if (Math.abs(x - previous[i]) <= 6) return;
+        jumps.add(i);
+        const { width } = travellers[i].picture;
+        for (const place of [x, previous[i]]) {
+          const visible =
+            Math.min(place + width, AREA.x + AREA.width) -
+            Math.max(place, AREA.x);
+          expect(visible).toBeLessThanOrEqual(6);
+        }
+      });
+      previous = now;
+    }
+    expect(jumps.size).toBe(travellers.length);
+  });
+
+  it('are never drawn next to the sky', () => {
+    const sky = new Sky(AREA, true);
+    tickAt(sky, 0);
+    const { x: left, y: top, width, height } = AREA;
+    for (const second of [0, 77, 160, 333, 420]) {
+      tickAt(sky, second);
+      const at = paint(sky);
+      for (let i = -99; i < 100 + width; i += 1) {
+        expect(at(left + i, top - 1)[3]).toBe(0);
+        expect(at(left + i, top + height)[3]).toBe(0);
+      }
+      for (let y = top; y < top + height; y += 1) {
+        const alphas = [-1, 0, width - 1, width].map(i => at(left + i, y)[3]);
+        expect(alphas).toEqual([0, 255, 255, 0]);
+      }
+    }
+  });
+
+  it('swim on the horizon', () => {
+    const sky = new Sky(AREA, false);
+    const at = paint(sky);
+    expect(sky['ships']).toHaveLength(3);
+    for (const ship of sky['ships']) {
+      const { width, height } = ship.picture;
+      expect(ship.y + height).toBe(HORIZON + 1);
+      const middle = sky['getX'](ship) + Math.floor(width / 2);
+      // The hull covers the white line, and there is only sea below it
+      expect(at(middle, HORIZON)).not.toEqual([255, 255, 255, 255]);
+      expect(at(middle, HORIZON + 1)).toEqual([0x92, 0xa9, 0xce, 255]);
+    }
+  });
+
+  it('stand still for those who do not like motion', async () => {
+    wantNoMotion();
+    const page = await start();
+    const sky = Query.childrenByType(Sky, page.island!)[0];
+    const before = placesOf(sky);
+    page.game.step(1000);
+    expect(placesOf(sky)).toEqual(before);
+  });
+
+  it('are behind one single big picture', () => {
+    for (const kind of ['computer', 'sideways', 'upright'] as const) {
+      const [sky, mash] = createScenery(kind).children;
+      expect(sky).toBeInstanceOf(Sky);
+      const big = mash.children
+        .flatMap(layer => layer.children)
+        .filter(child => (child as Node2D).cacheable);
+      expect(big).toHaveLength(1);
+    }
+  });
+});
+
+describe('The chest on the beach', () => {
+  const chestOf = (page: Page) => page.island!['chest']!;
+  const press = (page: Page) => {
+    const { x, y } = chestOf(page)['feet'];
+    pressAt(page, x, y - 10);
+  };
+
+  it.each(['computer', 'sideways', 'upright'] as const)(
+    'is next to the main menu, and nobody stands in front of it: %s',
+    async device => {
+      useDevice(device);
+      const page = await start();
+      page.arrive();
+      const { x, width } = page.scene.focus;
+      const feet = chestOf(page)['feet'];
+      expect(feet.y).toBe(GROUND.beach);
+      expect(feet.x - 15).toBeGreaterThan(x);
+      expect(feet.x + 15).toBeLessThanOrEqual(x + width);
+      const captain = captainOf(page).ownPosition.x;
+      expect(feet.x - 15).toBeGreaterThan(captain + 12);
+      expect(feet.x + 15).toBeLessThan(HATCH_X - 32);
+      // Not behind the sign
+      const sign = page.island!['sign']!;
+      const isBelow = sign.position.y + sign.height < feet.y - 32;
+      const isBeside = feet.x - 15 > sign.position.x + sign.width;
+      expect(isBelow || isBeside).toBe(true);
+    }
+  );
+
+  it('opens and closes, once each time', async () => {
+    const page = await start();
+    page.arrive();
+    const { animations } =
+      GlobalContext.get('assets')['Palm Tree Island Chest'];
+    const shown = () => chestOf(page)['sprite'].currentFrame;
+    expect(shown()).toBe(animations['Open'].frames[0]);
+    page.game.step(100);
+    expect(shown()).toBe(animations['Open'].frames[0]);
+
+    press(page);
+    expect(chestOf(page).isOpen).toBe(true);
+    page.game.step(100);
+    expect(shown()).toBe(animations['Open'].frames[4]);
+    await expectPicture(page, 'chest');
+
+    press(page);
+    expect(chestOf(page).isOpen).toBe(false);
+    page.game.step(100);
+    expect(shown()).toBe(animations['Close'].frames[4]);
+    expect(chestOf(page).children).toHaveLength(1);
+  });
+
+  it('only reacts to a press on it, and opens no menu', async () => {
+    const page = await start();
+    page.arrive();
+    const { x, y } = chestOf(page)['feet'];
+    pressAt(page, x - 25, y - 10);
+    pressAt(page, x, y - 45);
+    pressAt(page, x, y + 5);
+    expect(chestOf(page).isOpen).toBe(false);
+    press(page);
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(chestOf(page).isOpen).toBe(true);
+    expect(page.names()).toContain('Profile');
+  });
+
+  it('stays open while the player looks at another menu', async () => {
+    const page = await start();
+    page.arrive();
+    press(page);
+    await page.open(...OPEN.map);
+    // Nobody can aim at something that moves
+    press(page);
+    page.arrive();
+    await page.open('Back', 'Profile');
+    page.arrive();
+    expect(chestOf(page).isOpen).toBe(true);
+  });
+
+  it('is gone without the island', async () => {
+    const page = await start();
+    page.game.step(60, 100);
+    press(page);
+    expect(chestOf(page).isOpen).toBe(false);
+  });
+});
+
 describe('Signs of other places', () => {
   const onHill: WaitingPlace = {
     ground: 'hill',
@@ -976,21 +1205,7 @@ describe('Signs of other places', () => {
   };
   const click = (page: Page, place: 'hill' | 'beach' | 'jetty') => {
     const { x, y, width, height } = page.island!['getUsualSign'](place);
-    clickAt(page, x + width / 2, y + height / 2);
-  };
-  const clickAt = (page: Page, x: number, y: number) => {
-    // The part of the scene that is at the left top of the canvas
-    const { focus } = page.scene;
-    const canvas = page.game.canvas.getBoundingClientRect();
-    page.game.canvas.dispatchEvent(
-      new MouseEvent('mousedown', {
-        button: 0,
-        bubbles: true,
-        clientX: canvas.left + x - Math.floor(focus.x),
-        clientY: canvas.top + y - Math.floor(focus.y),
-      })
-    );
-    page.game.step(2);
+    pressAt(page, x + width / 2, y + height / 2);
   };
 
   it('can be clicked where the screen is wide enough', async () => {
@@ -1013,7 +1228,7 @@ describe('Signs of other places', () => {
     // While the view moves, wherever the press is
     await page.open(...OPEN.map);
     page.game.step(5);
-    clickAt(page, 1100, 200);
+    pressAt(page, 1100, 200);
     expect(page.island!['glide']).toBeUndefined();
     expect(captainOf(page).isWalking).toBe(false);
     // And when only the captain is still on his way
@@ -1021,7 +1236,7 @@ describe('Signs of other places', () => {
     page.game.step(WHOLE_WAY - 7);
     if (!captainOf(page).isWalking) captainOf(page).walkTo(onHill);
     expect(page.island!['glide']).toBeUndefined();
-    clickAt(page, 930, 400);
+    pressAt(page, 930, 400);
     expect(captainOf(page).isWalking).toBe(false);
   });
 

@@ -3,6 +3,7 @@ import { AnimatedSprite, Node2D, Sprite, SpriteMash } from '@engine/elements';
 import type { AssetsMap, Texture } from '@engine/loaders';
 import { Platform } from '@game/entities';
 import { crop } from '@gui';
+import Sky, { HORIZON } from './Sky';
 import { getFittingTile, getPlaceInSheet, type TileTest } from './terrain';
 
 const TILE = 32;
@@ -22,7 +23,6 @@ export const PLANKS = [Math.round(25.7 * TILE), Math.round(21.4 * TILE)];
 /** The room in the ship */
 const HOLD = { left: 19, right: 48, bottom: 29 };
 const SEA_BED = 20;
-const HORIZON = 12 * TILE + 22;
 const JETTY = { left: 5.5, right: 17 };
 const CLIFFS = { left: 1, right: 52 };
 
@@ -136,32 +136,8 @@ function palm(
   return parts;
 }
 
-/** The clouds on the horizon. They fit to themselves on both sides. */
-const CLOUD_BANK = [
-  [0, 0, 0, 0, 0, 0, 0, 0, 0, 18, 19, 0, 0, 0],
-  [0, 20, 21, 22, 0, 0, 0, 0, 0, 27, 28, 29, 0, 0],
-  [30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 39, 40, 41, 42],
-  [39, 39, 39, 39, 43, 44, 45, 46, 39, 39, 39, 39, 47, 48],
-];
-const BIG_CLOUD = [
-  [1, 2, 3, 0, 0],
-  [4, 5, 6, 7, 0],
-  [11, 12, 12, 12, 13],
-];
-const CLOUD = [
-  [14, 15, 16, 17],
-  [24, 25, 25, 26],
-];
-const SMALL_CLOUD = [[8, 9, 10]];
-/** Light on the water, from the same tilemap */
-const GLITTER = [[49, 50, 0, 51, 52, 53, 54, 55, 56, 57]];
-
-const clouds = (x: number, y: number, tiles: number[][]): Sprite[] =>
-  tiles.flatMap((row, r) =>
-    row.flatMap((id, c) =>
-      id ? [tile(ISLAND, 'Clouds', id, x + c * TILE, y + r * TILE)] : []
-    )
-  );
+/** Light on the water */
+const GLITTER = [49, 50, 0, 51, 52, 53, 54, 55, 56, 57];
 
 /** The row where the ground starts */
 function floorAt(x: number): number {
@@ -179,42 +155,27 @@ function ceilingAt(x: number, { beach, hill }: Rooms): number {
   return x < 49 ? hill : hill + 2;
 }
 
-function createSky(rooms: Rooms, isSky: TileTest): Node2D[] {
-  const parts: Node2D[] = [];
-  for (let y = Math.min(rooms.beach, rooms.hill); y <= SEA_BED; y += 1) {
-    for (let x = CLIFFS.left; x <= CLIFFS.right; x += 1) {
-      const id = y < 11 ? 1 : y === 11 ? 2 : y === 12 ? 3 : 4;
-      parts.push(tile(ISLAND, 'Sky and Water', id, x * TILE, y * TILE));
-    }
-  }
+function createSky(rooms: Rooms, isMoving: boolean): Sky {
+  // Also behind the edges of the rock, which are not straight
+  const top = Math.min(rooms.beach, rooms.hill);
+  const area = {
+    x: CLIFFS.left * TILE,
+    y: top * TILE,
+    width: (CLIFFS.right + 1 - CLIFFS.left) * TILE,
+    height: (SEA_BED + 1 - top) * TILE,
+  };
+  return new Sky(area, isMoving);
+}
 
-  const far = [
-    ...clouds(260, 250, BIG_CLOUD),
-    ...clouds(930, 235, CLOUD),
-    ...clouds(1330, 190, BIG_CLOUD),
-    ...clouds(560, 130, CLOUD),
-    ...clouds(1180, 40, BIG_CLOUD),
-    ...clouds(1480, -60, CLOUD),
-    ...clouds(1290, -150, SMALL_CLOUD),
-    ...clouds(120, 180, SMALL_CLOUD),
-  ];
-  const bankWidth = CLOUD_BANK[0].length * TILE;
-  for (let x = -190; x < CLIFFS.right * TILE; x += bankWidth) {
-    far.push(...clouds(x, HORIZON - 4 * TILE, CLOUD_BANK));
+/** What shines on the far water */
+function createGlitter(): Node2D[] {
+  const parts: Node2D[] = [];
+  for (const start of [70, 420, 880, 1250]) {
+    GLITTER.forEach((id, i) => {
+      const x = start + i * TILE;
+      if (id) parts.push(tile(ISLAND, 'Clouds', id, x, HORIZON + 4));
+    });
   }
-  for (const x of [70, 420, 880, 1250]) {
-    far.push(...clouds(x, HORIZON + 4, GLITTER));
-  }
-  // The rock is only drawn near the sky, so clouds must not go further
-  parts.push(
-    ...far.filter(({ ownPosition: { x, y } }) =>
-      [0, 1].some(right =>
-        [0, 1].some(down =>
-          isSky(Math.floor(x / TILE) + right, Math.floor(y / TILE) + down)
-        )
-      )
-    )
-  );
 
   // They move, so they are drawn over everything that stands still. That is
   // why they are only where no palm is. The two small ones start later in
@@ -432,8 +393,9 @@ function createPlatforms(): Node2D[] {
 /**
  * The island behind the menus: a jetty, a beach, a hill, and below them the
  * inside of a ship. Without signs and characters.
+ * @param isMoving Clouds and ships go along
  */
-export function createScenery(kind: ScreenKind): Node2D {
+export function createScenery(kind: ScreenKind, isMoving = true): Node2D {
   const rooms = ROOMS[kind];
   const isSky: TileTest = (x, y) =>
     x > CLIFFS.left &&
@@ -444,7 +406,7 @@ export function createScenery(kind: ScreenKind): Node2D {
   const palms = createPalms();
   const hold = createHold(rooms);
   const parts = [
-    ...createSky(rooms, isSky),
+    ...createGlitter(),
     ...createJetty(),
     ...palms.back,
     ...wall,
@@ -468,5 +430,6 @@ export function createScenery(kind: ScreenKind): Node2D {
   }
   mash.mergeStaticSprites(`menu-island:${kind}`);
   mash.position = new Vector(0, -up);
-  return new Node2D(undefined, [mash, ...createPlatforms()]);
+  const sky = createSky(rooms, isMoving);
+  return new Node2D(undefined, [sky, mash, ...createPlatforms()]);
 }

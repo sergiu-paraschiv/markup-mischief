@@ -44,11 +44,11 @@ The choice is in the settings, and a switch on the server decides how the game s
 
 ## Livelier levels
 
-- Ships on the far sea and moving clouds.
+- Ships on the far sea and moving clouds. Done for the menus (`Sky.ts`), still open in the levels.
 - A sun that casts shadows and light shafts.
 - Better water than today's looping pixel animation.
 - Different kinds of platforms. The board keeps its size.
-- Objects to play with that don't affect solving the level, like chests that open and close and flags that go up and down.
+- Objects to play with that don't affect solving the level, like chests that open and close and flags that go up and down. Done so far: a chest next to the main menu.
 
 This is where GPU rendering and shaders come in. They stay an optional layer: the game must run smoothly without a GPU.
 

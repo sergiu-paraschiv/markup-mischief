@@ -306,7 +306,7 @@ Each step is useful without the next one.
 3. **The map**, still on a plain background, and the trail in the levels. _Done, see [below](#step-3-as-built)._
 4. **The world, without walking.** _Done, see [below](#step-4-as-built)._ The island behind the signs, and the camera.
 5. **The captain walks.** _Done, see [below](#step-5-as-built)._
-6. **Extras:** treasure, balloons, more life in the scenery. _Balloons and treasure are done, see [below](#step-6-as-built-so-far)._
+6. **Extras:** treasure, balloons, more life in the scenery. _Done, see [below](#step-6-as-built)._
 
 After step 3 the course has everything it needs. If the walks turn out to be annoying, you can stop after step 4.
 
@@ -348,7 +348,7 @@ After step 3 the course has everything it needs. If the walks turn out to be ann
 - If the places of signs or the hatch change, the tests walk all ways, turn around everywhere, and check that he never goes through rock.
 - The walks cost almost nothing: with the processor slowed down six times, 54 to 60 frames per second on the way, as before. Only opening the map has less, because of its 50 buttons.
 
-### Step 6 as built, so far
+### Step 6 as built
 
 **Speech balloons**
 
@@ -365,7 +365,12 @@ After step 3 the course has everything it needs. If the walks turn out to be ann
 - **Phones have them too.** Held upright, they are above the sign. If the sign needs that space itself, for a message, they go away.
 - Both shelves are one picture, which is drawn again only when there is another piece.
 
-Still to do: more life on the island.
+**More life on the island**
+
+- **Clouds drift and ships sail along the horizon.** They need 5 to 15 minutes from one side to the other, so that they don't distract from the menu. With reduced motion they stand still.
+- `Sky.ts` draws them behind the one big picture of the island, together with the sky and the sea, which are only a few flat colours. A second big picture would be slow without a GPU.
+- The pack has no small ships, so they are drawn (`farShips.ts`), as pale as things far away are.
+- **A chest on the beach opens and closes** when you press it, with the mouse or a finger. It is only for fun, so the keyboard skips it. It stays as it is while you look at other menus.
 
 ## Decided
 
