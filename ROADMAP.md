@@ -1,0 +1,85 @@
+# Roadmap
+
+Where the game is going. These are ideas and decisions from December 2026; nothing here is built yet.
+
+## Who it's for
+
+The game is used in a university course for an extra point. Students get one hour to get as far as they can through all the levels, HTML and CSS (50 each). So:
+
+- Anything that slows a student down costs them levels: slow computers, extra clicks, waiting.
+- Saved progress has to match what they really finished.
+
+## Two modes
+
+**Minimal**: distraction-free, for the course.
+
+- Covers both HTML and CSS levels.
+- No story, balloons, jokes or decoration.
+- Goes straight from one level to the next.
+
+**Story**: the charming version.
+
+- Can assume full-screen.
+- A map of levels shows progress, instead of jumping straight into a level.
+- The captain is the guide, on the map and in the levels. He has speech balloons, lines that guide the player in each level, and idle messages and jokes.
+- In HTML levels the captain only guides. In CSS levels he is also the second playable character, and the story explains why.
+
+## Menus and settings
+
+- A better menu system, with a settings menu.
+- Switch character.
+- Graphics level, for slow computers. On the first run the game detects a low frame rate and lowers it automatically.
+- Pixel or crisp font.
+- Profile page: sign out, reset progress, etc.
+
+## Screen
+
+- Responsive game board, without the empty space around the platforms.
+- Full-screen mode.
+- A better way to show the solution board. It must always be on screen, and fully visible in every level.
+- A new, more readable pixel font. The current one is about 5 pixels tall and has capitals only, so `<a>` shows as `<A>`.
+
+## Livelier levels
+
+- Ships on the far sea and moving clouds.
+- A sun that casts shadows and light shafts.
+- Better water than today's looping pixel animation.
+- Different kinds of platforms. The board keeps its size.
+- Objects to play with that don't affect solving the level, like chests that open and close and flags that go up and down.
+
+This is where GPU rendering and shaders come in. They stay an optional layer: the game must run smoothly without a GPU.
+
+## Performance and reliability
+
+- Late levels are limited by physics, not drawing. In CSS level 50, physics took about 29 ms per frame in tests and drawing about 5 ms; 60 FPS allows 16.7 ms in total. Lowering the graphics level won't fix that, so physics needs to get faster.
+- After one failed save, every later win is recorded one level too low (`PROG-2` in `tests/game/services.spec.ts`). Fix this early, because the course depends on it.
+- All 100 solutions fit the solution board as of 22 December 2026, measured in Chrome outside the game. The tallest is HTML level 47, at 246 of 260 pixels. An automated check is still to be added.
+
+## Art we already have
+
+From the Treasure Hunters pack in `public/sprites`:
+
+| For | In the pack |
+|---|---|
+| Level map | Big treasure map that folds and unfolds, four small map pieces, map-patterned paper |
+| Ships | Ship with sails that fill and go slack, anchor |
+| Clouds and water | One large and three small clouds, wavy water surface, splashes, reflections |
+| Light without a GPU | Light beams, window light, flickering candle light |
+| Platforms | Ship planks, grassy rock, barrels, crates |
+| Objects to play with | Two kinds of chest, key and padlock, door, ship's wheel, clam with a pearl, cannon, totems |
+| Rewards | Coins, diamonds, potions, golden skull |
+| Settings menu | Sliders, banners, small icons (sound, pause, trophy, home and more) |
+| Captain | Idle, run, jump, sword and knocked-out animations, small "!" and "?" bubbles |
+
+Still to draw:
+
+- Speech balloons for text. The paper pieces could be a starting point.
+- The sun.
+- A flag that goes up and down. The pack's flag only waves, fixed to its pole.
+
+The current font has `.`, `,` and `?` drawn, but they aren't in the character map in `src/assets.json`.
+
+## Suggestions, not decided
+
+- The four small maps are pieces the player collects through the HTML levels. Together they make the big map, and the captain then joins as the playable partner for CSS mode.
+- Suggested order: settings menu and the two modes first, because the font, graphics and story features depend on them.
