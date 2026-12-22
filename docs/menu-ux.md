@@ -2,7 +2,7 @@
 
 This is a proposal to decide on. Nothing in the game has changed. The pictures come from a rough prototype that uses the real renderer, buttons and art. You can walk around in it, see [Try it](#try-it).
 
-This is the second version of the look. It follows the samples on the [page of the art pack](https://pixelfrog-assets.itch.io/treasure-hunters): scenes framed by rock, big clouds, palms in groups, a real ship's inside, and signs with ribbons and a white line around them. The menus and the way they work are the same as in the first version.
+This is the second version of the look, and you approved it. It follows the samples on the [page of the art pack](https://pixelfrog-assets.itch.io/treasure-hunters): scenes framed by rock, big clouds, palms in groups, a real ship's inside, and signs with ribbons and a white line around them. The menus and the way they work are the same as in the first version.
 
 ## The idea
 
@@ -275,7 +275,8 @@ After step 3 the course has everything it needs. If the walks turn out to be ann
 2. **Who chooses minimal mode?** I recommend that the server setting decides how the game starts, and the player can switch it in Settings. If the course must look the same for everybody, the switch has to be hidden there.
 3. **Do later levels stay locked?** I recommend yes, as today.
 4. **Should playing an old level again be recorded?** I recommend no. If you want it for the course, it should be marked as a repeat.
-5. **Do you like the island?** Jetty, beach, hill and hold are my choice. The new look is my reading of the pack's samples. The layout matters more than the theme: places close together, one step from the main menu.
+
+Already decided, on 22 December 2026: **the look**, as in the pictures here.
 
 ## Try it
 
