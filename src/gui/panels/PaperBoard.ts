@@ -1,34 +1,10 @@
-import { GlobalContext, Vector } from '@engine/core';
+import { Vector } from '@engine/core';
 import { Node2D } from '@engine/elements';
-import Layout9Slice from '../layout/Layout9Slice';
-import { AssetsMap } from '@engine/loaders';
+import { createTiledFrame } from '../art/frames';
 
 export type PaperBoardVariant = 'default' | 'white';
 
-const TILE_INDEXES = {
-  default: {
-    topLeft: 33,
-    topCenter: 34,
-    topRight: 35,
-    middleLeft: 45,
-    middleCenter: 46,
-    middleRight: 47,
-    bottomLeft: 57,
-    bottomCenter: 58,
-    bottomRight: 59,
-  },
-  white: {
-    topLeft: 41,
-    topCenter: 42,
-    topRight: 43,
-    middleLeft: 53,
-    middleCenter: 54,
-    middleRight: 55,
-    bottomLeft: 65,
-    bottomCenter: 66,
-    bottomRight: 67,
-  },
-};
+const FRAMES = { default: 'paper', white: 'white' } as const;
 
 export default class PaperBoard extends Node2D {
   private board: Node2D | undefined;
@@ -46,24 +22,9 @@ export default class PaperBoard extends Node2D {
   }
 
   private createBoard(size: Vector): void {
-    const assets = GlobalContext.get<AssetsMap>('assets');
-    const tilemap =
-      assets['Wood and Paper UI - Boards'].tilemaps['Wood and Paper'];
+    const style = FRAMES[this.variant];
 
-    const tiles = TILE_INDEXES[this.variant];
-
-    this.board = new Layout9Slice(
-      size,
-      tilemap.get(tiles.topLeft),
-      tilemap.get(tiles.topCenter),
-      tilemap.get(tiles.topRight),
-      tilemap.get(tiles.middleLeft),
-      tilemap.get(tiles.middleCenter),
-      tilemap.get(tiles.middleRight),
-      tilemap.get(tiles.bottomLeft),
-      tilemap.get(tiles.bottomCenter),
-      tilemap.get(tiles.bottomRight)
-    );
+    this.board = createTiledFrame(style, size);
 
     this.addChild(this.board);
   }

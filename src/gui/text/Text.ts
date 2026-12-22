@@ -4,9 +4,17 @@ import { CharsMap, Char, AssetsMap } from '@engine/loaders';
 import { Texture } from '@engine/loaders';
 import { createCanvas } from '@engine/utils';
 import { DeviceSettings } from '@game/settings';
+import { getCapsGlyph } from './capsFont';
 import { CAPITAL_MIDDLE, getGlyph, TEXT_COLOR } from './pixelFont';
 
-type TextStyle = 'regular' | 'hero';
+/**
+ * `regular` is for reading. `caps` are the small capitals of the art pack, for
+ * short words on signs and buttons. `hero` is the big font for titles.
+ */
+export type TextStyle = 'regular' | 'caps' | 'hero';
+
+/** Where the middle of capitals is, from the top of the text */
+const MIDDLE = { regular: CAPITAL_MIDDLE, caps: 3, hero: 5.5 };
 
 /** The big font for titles. It only has capitals. */
 function getHeroGlyphs(text: string): Texture[] {
@@ -25,13 +33,18 @@ const CRISP_FONT_SIZE = 9;
  * place them by the line spacing of the font. The pixel font is half a pixel
  * lower than the middle, because it needs whole pixels.
  */
-function getCrispFont(text: string, width: number, scale: number) {
+function getCrispFont(
+  text: string,
+  width: number,
+  scale: number,
+  capitalMiddle: number
+) {
   const { context } = createCanvas(1, 1);
   context.font = `100px ${CRISP_FONT}`;
   const widthPerPixel = context.measureText(text).width / 100;
   const capitalHeight = context.measureText('H').actualBoundingBoxAscent / 100;
   const size = Math.min(CRISP_FONT_SIZE, width / widthPerPixel);
-  const middle = CAPITAL_MIDDLE - 0.5 / scale;
+  const middle = capitalMiddle - 0.5 / scale;
   return { size, baseline: middle + (capitalHeight * size) / 2 };
 }
 
@@ -48,6 +61,9 @@ export default class Text extends Node2D {
   private textures: Texture[] = [];
   private _padding = new Vector(0, 0);
   private crispElement: HTMLElement | undefined;
+  private _isReadAloud: boolean | undefined;
+  /** What screen readers say, if it is not the text itself */
+  protected spokenText: string | undefined;
 
   constructor(text?: string, letterSpacing = 1, style: TextStyle = 'regular') {
     super();
@@ -87,6 +103,25 @@ export default class Text extends Node2D {
     }
   }
 
+  public get text(): string {
+    return this._text;
+  }
+
+  /** Where the middle of its letters is, from the top. For lining things up. */
+  public get middle(): number {
+    return (this._padding.y + MIDDLE[this.style]) * this.scale.y;
+  }
+
+  /**
+   * Whether screen readers can find this text. Pixels cannot be read aloud, so
+   * `true` puts invisible words over them. Use `false` for text that is part of
+   * a control, which has a name of its own.
+   */
+  public set isReadAloud(isReadAloud: boolean) {
+    this._isReadAloud = isReadAloud;
+    this.setTextFromTextures();
+  }
+
   /** Shows the text in the font that the player prefers now */
   public updateFont(): void {
     this.setTextFromTextures();
@@ -94,7 +129,7 @@ export default class Text extends Node2D {
 
   private setTextFromTextures(): void {
     const isCrisp =
-      this.style === 'regular' &&
+      this.style !== 'hero' &&
       this._text.trim() !== '' &&
       DeviceSettings.getInstance().font === 'crisp';
 
@@ -123,10 +158,30 @@ export default class Text extends Node2D {
     this._height = top + (this.textures[0]?.height ?? 0) * this.scale.y + top;
 
     this.crispElement = isCrisp ? this.createCrispElement() : undefined;
-    this.attachedDOM = this.crispElement;
+    this.attachedDOM = this.crispElement ?? this.createSpokenElement();
 
     [...this.children].forEach(child => this.removeChild(child));
     sprites.forEach(sprite => this.addChild(sprite));
+  }
+
+  private createSpokenElement(): HTMLElement | undefined {
+    const words = this.spokenText ?? this._text;
+    if (!this._isReadAloud || words.trim() === '') {
+      return undefined;
+    }
+    const element = document.createElement('div');
+    Object.assign(element.style, {
+      width: `${this._width}px`,
+      height: `${this._height}px`,
+      overflow: 'hidden',
+      color: 'transparent',
+      font: `${this._height / 2}px ${CRISP_FONT}`,
+      pointerEvents: 'none',
+      userSelect: 'none',
+      webkitUserSelect: 'none',
+    });
+    element.append(words);
+    return element;
   }
 
   private createCrispElement(): HTMLElement {
@@ -134,7 +189,8 @@ export default class Text extends Node2D {
     const { size, baseline } = getCrispFont(
       this._text,
       this._width / this.scale.x - 2 * x,
-      this.scale.y
+      this.scale.y,
+      MIDDLE[this.style]
     );
     const element = document.createElement('div');
     Object.assign(element.style, {
@@ -156,13 +212,20 @@ export default class Text extends Node2D {
     support.style.display = 'inline-block';
     support.style.height = `${baseline * this.scale.y}px`;
     element.append(support, this._text);
+    if (this._isReadAloud === false) {
+      element.setAttribute('aria-hidden', 'true');
+    }
     return element;
   }
 
   public setText(text: string): void {
     this._text = text;
-    this.textures =
-      this.style === 'regular' ? [...text].map(getGlyph) : getHeroGlyphs(text);
+    const getGlyphs = {
+      regular: () => [...text].map(getGlyph),
+      caps: () => [...text].map(getCapsGlyph),
+      hero: () => getHeroGlyphs(text),
+    };
+    this.textures = getGlyphs[this.style]();
 
     this.setTextFromTextures();
   }
@@ -192,9 +255,13 @@ export default class Text extends Node2D {
       textures.push(texture);
     }
 
+    this.setPictures(textures);
+  }
+
+  /** Shows pictures in a row, as if they were letters */
+  protected setPictures(textures: Texture[]): void {
     this._text = '';
     this.textures = textures;
-
     this.setTextFromTextures();
   }
 

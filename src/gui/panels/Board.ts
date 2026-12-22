@@ -1,36 +1,12 @@
-import { GlobalContext, Vector } from '@engine/core';
+import { Vector } from '@engine/core';
 import { Node2D } from '@engine/elements';
-import Layout9Slice from '../layout/Layout9Slice';
-import { AssetsMap } from '@engine/loaders';
+import { createTiledFrame } from '../art/frames';
 
 import PaperBoard, { PaperBoardVariant } from './PaperBoard';
 
 type BoardVariant = 'primary' | 'secondary';
 
-const TILE_INDEXES = {
-  primary: {
-    topLeft: 1,
-    topCenter: 2,
-    topRight: 3,
-    middleLeft: 9,
-    middleCenter: 10,
-    middleRight: 11,
-    bottomLeft: 17,
-    bottomCenter: 18,
-    bottomRight: 19,
-  },
-  secondary: {
-    topLeft: 5,
-    topCenter: 6,
-    topRight: 7,
-    middleLeft: 13,
-    middleCenter: 14,
-    middleRight: 15,
-    bottomLeft: 21,
-    bottomCenter: 22,
-    bottomRight: 23,
-  },
-};
+const FRAMES = { primary: 'green', secondary: 'yellow' } as const;
 
 export default class Board extends Node2D {
   private outline?: Node2D;
@@ -63,11 +39,7 @@ export default class Board extends Node2D {
   }
 
   private createBoard(size: Vector): void {
-    const assets = GlobalContext.get<AssetsMap>('assets');
-    const tilemap =
-      assets['Wood and Paper UI - Boards'].tilemaps['Wood and Paper'];
-
-    const tiles = TILE_INDEXES[this.variant];
+    const style = FRAMES[this.variant];
 
     // Create outline if requested
     if (this.outlined) {
@@ -79,18 +51,7 @@ export default class Board extends Node2D {
       );
       const outlineOffset = new Vector(-outlineThicknessX, -outlineThicknessY);
 
-      this.outline = new Layout9Slice(
-        scaledSize,
-        tilemap.get(tiles.topLeft),
-        tilemap.get(tiles.topCenter),
-        tilemap.get(tiles.topRight),
-        tilemap.get(tiles.middleLeft),
-        tilemap.get(tiles.middleCenter),
-        tilemap.get(tiles.middleRight),
-        tilemap.get(tiles.bottomLeft),
-        tilemap.get(tiles.bottomCenter),
-        tilemap.get(tiles.bottomRight)
-      );
+      this.outline = createTiledFrame(style, scaledSize);
       this.outline.position = outlineOffset;
       this.outline.fillColor = 'rgba(0, 0, 0, 0.3)';
 
@@ -98,18 +59,7 @@ export default class Board extends Node2D {
     }
 
     // Create main board
-    this.board = new Layout9Slice(
-      size,
-      tilemap.get(tiles.topLeft),
-      tilemap.get(tiles.topCenter),
-      tilemap.get(tiles.topRight),
-      tilemap.get(tiles.middleLeft),
-      tilemap.get(tiles.middleCenter),
-      tilemap.get(tiles.middleRight),
-      tilemap.get(tiles.bottomLeft),
-      tilemap.get(tiles.bottomCenter),
-      tilemap.get(tiles.bottomRight)
-    );
+    this.board = createTiledFrame(style, size);
     this.addChild(this.board);
   }
 

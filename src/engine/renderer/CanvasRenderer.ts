@@ -480,8 +480,9 @@ export default class CanvasRenderer {
     }
 
     // Convert canvas coordinates to screen coordinates
-    const screenX = x * this.zoom + origin.x;
-    const screenY = y * this.zoom + origin.y;
+    const { attachedDOMOffset: offset } = item;
+    const screenX = (x + offset.x) * this.zoom + origin.x;
+    const screenY = (y + offset.y) * this.zoom + origin.y;
 
     // Apply the position to the DOM element
     setStyle(domElement, 'left', `${screenX}px`);

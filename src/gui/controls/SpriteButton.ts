@@ -6,13 +6,13 @@ import {
   MouseLeaveEvent,
   MouseClickEvent,
 } from '@engine/input';
+import { coverWithElement, watchPress } from './overlay';
 
 type ActionFn = () => void;
-export type ButtonVariant = 'primary' | 'secondary' | 'text';
 
-const OUTLINE_DEFAULT = 'rgba(0, 0, 0, 0.3)';
+export const OUTLINE_DEFAULT = 'rgba(0, 0, 0, 0.3)';
 const OUTLINE_HOVER = 'rgba(255, 255, 255, 0.3)';
-const OUTLINE_FOCUSED = 'rgba(100, 150, 255, 0.6)';
+export const OUTLINE_FOCUSED = 'rgba(100, 150, 255, 0.6)';
 const OUTLINE_DISABLED = 'rgba(0, 0, 0, 0.1)';
 
 export default class SpriteButton extends Node2D {
@@ -21,6 +21,11 @@ export default class SpriteButton extends Node2D {
   protected _isFocused = false;
   protected _isHovered = false;
   protected _isDisabled = false;
+  protected _isPressed = false;
+  /** Shown while the button is held down, if there is one */
+  protected pressedBackground: Node2D | undefined;
+  /** The colour of the outline when nothing happens */
+  protected restOutline = OUTLINE_DEFAULT;
   protected buttonElement: HTMLButtonElement;
 
   constructor(
@@ -45,7 +50,6 @@ export default class SpriteButton extends Node2D {
 
     // Create HTML button element
     this.buttonElement = document.createElement('button');
-    this.attachedDOM = this.buttonElement;
     this.setupButtonElement();
 
     // Set up mouse interaction
@@ -59,27 +63,8 @@ export default class SpriteButton extends Node2D {
   private setupButtonElement(): void {
     const button = this.buttonElement;
 
-    // Mark as interactive element to exclude from masking system
-    button.setAttribute('data-interactive', 'true');
-
-    // Basic styling - transparent overlay
-    button.style.position = 'absolute';
-    button.style.left = '0';
-    button.style.top = '0';
-    button.style.width = `${this.width}px`;
-    button.style.height = `${this.height}px`;
-    button.style.border = 'none';
-    button.style.outline = 'none';
-    button.style.background = 'transparent';
+    coverWithElement(this, button, this.size);
     button.style.cursor = 'pointer';
-    button.style.padding = '0';
-    button.style.margin = '0';
-    button.style.zIndex = '1000';
-    button.style.tabSize = '0';
-
-    // Prevent default browser styling
-    button.style.appearance = 'none';
-    button.style.webkitAppearance = 'none';
 
     // Event listeners
     button.addEventListener('mouseenter', this.handleMouseEnter.bind(this));
@@ -87,6 +72,10 @@ export default class SpriteButton extends Node2D {
     button.addEventListener('click', this.handleMouseClick.bind(this));
     button.addEventListener('focus', () => this.setFocused(true));
     button.addEventListener('blur', () => this.setFocused(false));
+    watchPress(button, isPressed => {
+      this._isPressed = isPressed;
+      this.updateVisualState();
+    });
   }
 
   private handleMouseEnter(): void {
@@ -100,6 +89,10 @@ export default class SpriteButton extends Node2D {
   }
 
   protected updateVisualState(): void {
+    if (this.pressedBackground) {
+      this.pressedBackground.isVisible = this._isPressed && !this._isDisabled;
+    }
+
     if (this._isDisabled) {
       // Disabled state
       if (this.outline) {
@@ -130,7 +123,7 @@ export default class SpriteButton extends Node2D {
       }
     } else {
       if (this.outline) {
-        this.outline.fillColor = OUTLINE_DEFAULT;
+        this.outline.fillColor = this.restOutline;
       }
       if (this.background) {
         this.background.isVisible = true;
@@ -193,6 +186,11 @@ export default class SpriteButton extends Node2D {
    */
   public getButtonElement(): HTMLButtonElement {
     return this.buttonElement;
+  }
+
+  /** What screen readers call this button */
+  public set label(label: string) {
+    this.buttonElement.setAttribute('aria-label', label);
   }
 
   /**
