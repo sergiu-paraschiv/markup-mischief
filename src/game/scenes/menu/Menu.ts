@@ -22,6 +22,8 @@ export type MenuItem =
       variant?: ButtonVariant;
       /** Before the label. Only for buttons of wood. */
       icon?: IconName;
+      /** For what most players want. Only without an icon. */
+      isLarge?: boolean;
       autofocus?: boolean;
     }
   | {
@@ -187,14 +189,14 @@ export default class Menu extends Node2D {
       return item.element;
     }
 
-    const { label, action, variant = 'primary', icon, autofocus } = item;
+    const { label, action, variant = 'primary', icon, isLarge } = item;
     const button =
       icon && variant !== 'text'
         ? createIconWordButton(new Vector(), icon, { label, variant })
-        : new Button(new Vector(), new Text(label), variant);
+        : new Button(new Vector(), new Text(label), variant, { isLarge });
     button.action = action;
     this.buttons.push(button);
-    if (autofocus) {
+    if (item.autofocus) {
       this.getAutofocus = () => button;
     }
     return button;

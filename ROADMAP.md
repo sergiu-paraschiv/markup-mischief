@@ -23,6 +23,7 @@ The choice is in the settings, and a switch on the server decides how the game s
 
 - Can assume full-screen.
 - A map of levels shows progress, instead of jumping straight into a level.
+- The menus are signs on an island. It switches itself off on computers that are too slow for it.
 - The captain is the guide, on the map and in the levels. He has speech balloons, lines that guide the player in each level, and idle messages and jokes.
 - In HTML levels the captain only guides. In CSS levels he is also the second playable character, and the story explains why.
 

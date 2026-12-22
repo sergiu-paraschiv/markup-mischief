@@ -6,7 +6,7 @@ import type { GameMode } from '@game/progression';
 import { isUprightPhone } from '@game/screen';
 import { DeviceSettings } from '@game/settings';
 import { getTreasure, LEVELS_PER_TREASURE } from '@game/treasure';
-import { Button, Group, Text, type SpriteButton } from '@gui';
+import { Button, closeEdge, Group, Text, type SpriteButton } from '@gui';
 
 export interface LevelMapOptions {
   mode: GameMode;
@@ -188,8 +188,12 @@ function createCoin(center: Vector): AnimatedSprite {
       'Gold Coin'
     ];
   const { width, height } = animation.frames[0].texture;
+  const frames = animation.frames.map(frame => ({
+    ...frame,
+    texture: closeEdge(frame.texture),
+  }));
   return new AnimatedSprite(
-    animation,
+    { ...animation, frames },
     center.sub(new Vector(width / 2, height / 2))
   );
 }

@@ -38,6 +38,8 @@ export interface RibbonOptions {
   tails?: Direction;
   /** Only for scrolls */
   height?: number;
+  /** Needed in cached pictures, which cannot show words in the crisp font */
+  isAlwaysPixels?: boolean;
 }
 
 /** A part of the ribbon with words on it */
@@ -83,10 +85,14 @@ export default class Ribbon extends Node2D {
       end = 'folded',
       tails = 'down',
       height = 50,
+      isAlwaysPixels = false,
     } = options;
     const sections =
       typeof content === 'string' ? [{ text: content }] : content;
     const texts = sections.map(({ text }) => new Text(text, 1, 'caps'));
+    if (isAlwaysPixels) {
+      texts.forEach(text => (text.isAlwaysPixels = true));
+    }
 
     const { texture, places } = createRibbonPicture({
       style,

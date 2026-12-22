@@ -9,6 +9,8 @@ export type AssetsInfo = Record<
       width: number;
       height: number;
     };
+    /** Layers to load as pictures, because they are not tilemaps */
+    layers?: string[];
   }
 >;
 export type AssetsMap = Record<
@@ -16,6 +18,8 @@ export type AssetsMap = Record<
   {
     animations: Record<string, Animation>;
     tilemaps: Record<string, TileMap>;
+    /** By the names of their layers */
+    pictures?: Record<string, Texture>;
   }
 >;
 
@@ -82,6 +86,14 @@ export default class AssetsLoader {
       for (const animationName of aseprite.getAnimationNames()) {
         this.assets[fileName].animations[animationName] =
           await aseprite.getAnimation(animationName);
+      }
+
+      if (assetInfo.layers) {
+        const pictures: Record<string, Texture> = {};
+        for (const layerName of assetInfo.layers) {
+          pictures[layerName] = await aseprite.getLayerPicture(layerName);
+        }
+        this.assets[fileName].pictures = pictures;
       }
     }
 

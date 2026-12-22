@@ -63,6 +63,7 @@ export default class Text extends Node2D {
   private crispElement: HTMLElement | undefined;
   private _isReadAloud: boolean | undefined;
   private _crispOverhang = 0;
+  private _isAlwaysPixels = false;
   /** What screen readers say, if it is not the text itself */
   protected spokenText: string | undefined;
 
@@ -139,9 +140,20 @@ export default class Text extends Node2D {
     this.setTextFromTextures();
   }
 
+  /**
+   * Never uses the crisp font. For words in something that is drawn as a
+   * picture, because crisp words are page elements and would be missing there.
+   */
+  public set isAlwaysPixels(isAlwaysPixels: boolean) {
+    this._isAlwaysPixels = isAlwaysPixels;
+    this.removeAllChildren();
+    this.setTextFromTextures();
+  }
+
   private setTextFromTextures(): void {
     const isCrisp =
       this.style !== 'hero' &&
+      !this._isAlwaysPixels &&
       this._text.trim() !== '' &&
       DeviceSettings.getInstance().font === 'crisp';
 

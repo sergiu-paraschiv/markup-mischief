@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Vector } from '@engine/core';
+import type { Node2D } from '@engine/elements';
 import {
   Badge,
   crop,
@@ -114,6 +115,43 @@ describe('Window', () => {
     expect(plain.closeButton).toBeUndefined();
     expect(plain.backButton).toBeUndefined();
   });
+
+  it.each(['green', 'yellow'] as const)(
+    'has its buttons exactly on the corners of a %s frame',
+    style => {
+      const size = new Vector(120, 90);
+      const { canvas } = mount(new Window(here(), size, { style }));
+      const rgba = readRGBA(canvas);
+      /** Between the first two dark lines on the way into the window */
+      const middleOfBeam = (at: (step: number) => [number, number]) => {
+        const dark: number[] = [];
+        for (let step = 0; dark.length < 2; step += 1) {
+          const [x, y] = at(step);
+          const i = (y * canvas.width + x) * 4;
+          if (rgba[i] === 0x33 && rgba[i + 3] === 255) dark.push(step);
+        }
+        return (dark[0] + dark[1] + 1) / 2;
+      };
+      // It is at 20, 20
+      const corner = new Vector(
+        middleOfBeam(step => [20 + step, 65]),
+        middleOfBeam(step => [80, 20 + step])
+      );
+
+      const onClick = vi.fn();
+      const { backButton, closeButton } = new Window(here(), size, {
+        style,
+        onBack: onClick,
+        onClose: onClick,
+      });
+      const middle = (button: Node2D) =>
+        button.ownPosition.add(button.size.div(2));
+      expect(middle(backButton!)).toEqual(corner);
+      expect(middle(closeButton!)).toEqual(
+        new Vector(size.x - corner.x, corner.y)
+      );
+    }
+  );
 
   it('gives the content less space when there is more around it', () => {
     const height = (options: ConstructorParameters<typeof Window>[2]) =>

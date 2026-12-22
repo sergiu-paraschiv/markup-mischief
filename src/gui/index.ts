@@ -88,4 +88,4 @@ export { BAR_COLORS, BAR_ICONS, type BarColor, type BarIcon } from './art/bars';
 
 export { getUiScale, isPhone } from './scale';
 
-export { crop } from './art/sheets';
+export { closeEdge, crop } from './art/sheets';

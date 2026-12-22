@@ -1,6 +1,6 @@
 # Better menus: one island, walked by the captain
 
-This is the design of the new menus. Steps 1 to 3 of the [build order](#build-order) are in the game, the island and the walks are not. The pictures come from a rough prototype that uses the real renderer, art and controls. You can walk around in it, see [Try it](#try-it).
+This is the design of the new menus. Steps 1 to 4 of the [build order](#build-order) are in the game, the walks are not. The pictures come from a rough prototype that uses the real renderer, art and controls. You can walk around in it, see [Try it](#try-it).
 
 You approved the look and answered the open questions, see [Decided](#decided). New in this version: [progress during levels](#progress-during-levels), the [switch for the course](#who-chooses-minimal-mode), and all controls now come from the [GUI library](../src/gui/README.md).
 
@@ -245,6 +245,8 @@ Missing in the library when this was designed. Steps 2 and 3 added all of it exc
 
 ### Engine
 
+_Built in step 4: everything except walking._
+
 - **A camera.** Moving the view today also resizes the canvas every time. It needs a way to move the view only.
 - **Walking to a place.** A list of steps (run, jump, fall) without physics. The prototype has one, about 200 lines.
 - **Unused signs as one picture.** The engine can already do this. It matters, because the store for ready-made pictures holds only 100, and the map alone has 50 numbers.
@@ -302,7 +304,7 @@ Each step is useful without the next one.
 1. **Fix progress for old levels.** _Done._ Playing one again must not set the player back.
 2. **New menus on a plain background.** _Done, see [below](#step-2-as-built)._ With the controls of the GUI library. One-click Continue, log out on the main menu, the messages for unusual situations, Escape and arrow keys. _This is also minimal mode._ The switch on the server belongs here too.
 3. **The map**, still on a plain background, and the trail in the levels. _Done, see [below](#step-3-as-built)._
-4. **The world, without walking.** The island behind the signs, and the camera.
+4. **The world, without walking.** _Done, see [below](#step-4-as-built)._ The island behind the signs, and the camera.
 5. **The captain walks.**
 6. **Extras:** treasure, balloons, more life in the scenery.
 
@@ -321,6 +323,21 @@ After step 3 the course has everything it needs. If the walks turn out to be ann
 - While the levels are closed, the map shows the progress and why nothing can be chosen.
 - The last treasure for CSS is a small map with a cross. The big open map of the prototype does not fit into the trail.
 - In Chrome without a GPU, with all 50 levels finished: 60 frames per second, and 42 to 48 with the processor slowed down six times. HTML level 1 has 28 there.
+
+### Step 4 as built
+
+- Everything is in `src/game/scenes/menu/island`: `Island.ts` (signs, places, view, characters), `scenery.ts` and `terrain.ts` (the picture), `SpeedCheck.ts`. A menu is a `SignScene`, which stands on the island or in front of a plain background.
+- **The view does not use a camera of the renderer.** The island moves instead, with `translation`. One `Island` goes along from scene to scene.
+- **All places are shown equally big.** The size comes from the map, the biggest sign. If a sign gets bigger, change the table `LAYOUTS` in `Island.ts`; a test compares them.
+- **The new menu works at once, while the view still moves.** The old sign is only a picture then. With the crisp font it closes at once, because crisp words cannot be in a picture.
+- The captain disappears at one sign and appears at the next one, until he can walk.
+- Glitter on the water moves, so it is drawn over everything that stands still. It must not touch a palm; a test checks that.
+- The way back is a red button on the corner of the frame. The pack has no red ones, so it is a green one in other colours.
+- With reduced motion the view jumps. It also jumps when coming back from a level.
+- Signs of other places can be clicked where a wide screen shows them, after logging in.
+- **Slow computers lose the island by themselves.** The game measures for 2 seconds after the start, twice if the first time was slow. Below 25 frames per second the island disappears, and the menu stays where it is. The game remembers that for a week on this computer, then tries again. Choosing "Story" in Settings tries again at once. The limit is not 30, because some devices draw exactly 30 to save their battery.
+- In Chrome without a GPU, at 1366 x 768: 60 frames per second. With the processor slowed down six times, the main menu and Settings still have about 60, and the map 57, or 40 while other programs keep the computer busy. Opening the map takes one longer moment there (0.4 to 0.7 seconds), for its 50 buttons. Slowed down twenty times the main menu has 44, or 10 to 20 on a busy computer.
+- Not tried on a really old computer, or on a real phone or iPad.
 
 ## Decided
 

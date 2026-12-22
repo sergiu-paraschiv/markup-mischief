@@ -1,7 +1,7 @@
 import { Vector } from '@engine/core';
 import { Node2D } from '@engine/elements';
 import type { FrameStyle } from '../art/frames';
-import IconButton from '../controls/IconButton';
+import CornerButton from '../controls/CornerButton';
 import Ribbon from '../controls/Ribbon';
 import Group from '../layout/Group';
 import Panel from './Panel';
@@ -25,9 +25,13 @@ const FRAMES = {
 };
 const PAPER_MARGIN = 2;
 const PAPER_PADDING = 4;
-/** How far the title and the buttons in the corners stick out */
+/** Where the beams of the frame cross, which is the middle of the button there */
+const CORNERS = {
+  green: new Vector(7, 6),
+  yellow: new Vector(3, 4),
+};
+/** How far the title sticks out */
 const TITLE_OVERHANG = 8;
-const CORNER = new Vector(4, 3);
 
 /** Hides page elements that are behind something, like texts */
 function createMask(): HTMLElement {
@@ -43,12 +47,9 @@ function createMask(): HTMLElement {
  * `content`, which is the free space inside.
  */
 export default class Window extends Node2D {
-  /** How far the title and the buttons of a window can stick out of it */
-  public static readonly OVERHANG = { x: CORNER.x, top: TITLE_OVERHANG };
-
   public readonly content = new Group(new Vector(), new Vector());
-  public readonly closeButton: IconButton | undefined;
-  public readonly backButton: IconButton | undefined;
+  public readonly closeButton: CornerButton | undefined;
+  public readonly backButton: CornerButton | undefined;
   private readonly style: 'green' | 'yellow';
   private readonly board: Panel;
   private readonly banner: Ribbon | undefined;
@@ -73,27 +74,22 @@ export default class Window extends Node2D {
     }
     this.addChild(this.content);
 
-    const variant = style === 'green' ? 'primary' : 'secondary';
     if (onBack) {
-      this.backButton = new IconButton(
-        new Vector(-CORNER.x, -CORNER.y),
-        'left',
-        {
-          variant,
-          label: 'Back',
-          onClick: onBack,
-        }
-      );
+      this.backButton = new CornerButton('back', onBack);
       this.addChild(this.backButton);
     }
     if (onClose) {
-      this.closeButton = new IconButton(new Vector(), 'close', {
-        variant,
-        onClick: onClose,
-      });
+      this.closeButton = new CornerButton('close', onClose);
       this.addChild(this.closeButton);
     }
     this.arrange();
+  }
+
+  /** How far the title and the buttons can stick out */
+  public get overhang(): { x: number; top: number } {
+    const { x, y } = CORNERS[this.style];
+    const half = CornerButton.SIZE / 2;
+    return { x: half - x, top: Math.max(TITLE_OVERHANG, half - y) };
   }
 
   /** A window with exactly this much space for its content */
@@ -144,11 +140,14 @@ export default class Window extends Node2D {
     this.content.position = start;
     this.content.setSize(end.sub(start));
 
+    const corner = CORNERS[this.style];
+    const half = CornerButton.SIZE / 2;
+    const y = corner.y - half;
+    if (this.backButton) {
+      this.backButton.position = new Vector(corner.x - half, y);
+    }
     if (this.closeButton) {
-      this.closeButton.position = new Vector(
-        this.width - this.closeButton.width + CORNER.x,
-        -CORNER.y
-      );
+      this.closeButton.position = new Vector(this.width - corner.x - half, y);
     }
   }
 

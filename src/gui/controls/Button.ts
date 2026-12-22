@@ -9,7 +9,8 @@ import Text from '../text/Text';
 import { coverWithElement } from './overlay';
 import SpriteButton, { OUTLINE_DEFAULT } from './SpriteButton';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'text';
+/** `danger` is red, for leaving. Only for buttons with a size. */
+export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'text';
 
 export interface ButtonOptions {
   /**
@@ -18,11 +19,17 @@ export interface ButtonOptions {
    * a size the button fits its text.
    */
   size?: Vector;
+  /** More space around the text, for what matters most. Only without a size. */
+  isLarge?: boolean;
   /** What screen readers say. By default the text, or the name of the icon. */
   label?: string;
   /** Faded and disabled, for what comes later. Only with a size. */
   isLocked?: boolean;
 }
+
+/** Around the text */
+const PADDING = new Vector(7, 5);
+const PADDING_LARGE = new Vector(9, 8);
 
 const LOCKED_OPACITY = 0.5;
 
@@ -31,9 +38,22 @@ export const PRESSED_SHADE = 'rgba(51, 50, 61, 0.2)';
 /** The lower edge of a button, on which nothing can be written */
 export const LIP = 2;
 
+/** The pack has no red buttons, so these are green ones in other colours */
+const RED = {
+  '#639d6d': '#cf5656',
+  '#7ab17a': '#e58a76',
+  '#407769': '#a33f4d',
+  '#315b5d': '#6d2f42',
+};
+
 const FRAMES = {
-  primary: { up: 'greenButton', down: 'greenButtonDown' },
-  secondary: { up: 'yellowButton', down: 'yellowButtonDown' },
+  primary: { up: 'greenButton', down: 'greenButtonDown', colors: undefined },
+  secondary: {
+    up: 'yellowButton',
+    down: 'yellowButtonDown',
+    colors: undefined,
+  },
+  danger: { up: 'greenButton', down: 'greenButtonDown', colors: RED },
 } as const;
 
 /** The pictures of a button for all its states */
@@ -49,12 +69,12 @@ export function createFace(
   variant: Exclude<ButtonVariant, 'text'>,
   size: Vector
 ): Required<Face> {
-  const { up: upStyle, down: downStyle } = FRAMES[variant];
-  const up = createFrame(upStyle, size);
+  const { up: upStyle, down: downStyle, colors } = FRAMES[variant];
+  const up = createFrame(upStyle, size, undefined, colors);
   return {
     up,
-    down: createFrame(downStyle, size),
-    pressed: createFrame(downStyle, size, PRESSED_SHADE),
+    down: createFrame(downStyle, size, undefined, colors),
+    pressed: createFrame(downStyle, size, PRESSED_SHADE, colors),
     outline: createOutline(up, up.width, up.height),
   };
 }
@@ -97,10 +117,14 @@ export default class Button extends SpriteButton {
     initialPosition: Vector,
     textComponent: Text,
     variant: ButtonVariant = 'primary',
-    { size, label, isLocked = false }: ButtonOptions = {}
+    { size, isLarge = false, label, isLocked = false }: ButtonOptions = {}
   ) {
     const isSized = size !== undefined && variant !== 'text';
-    textComponent.padding = isSized ? new Vector() : new Vector(7, 5);
+    textComponent.padding = isSized
+      ? new Vector()
+      : isLarge
+        ? PADDING_LARGE
+        : PADDING;
 
     let face: Face | undefined;
     if (variant !== 'text') {

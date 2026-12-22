@@ -131,6 +131,22 @@ describe('fitScreen', () => {
     );
   });
 
+  it('leaves nothing empty at the edges when pixels are equally big', () => {
+    const focus = { x: 0, y: 0, width: 300, height: 200 };
+    for (const [width, height] of [
+      [1366, 768],
+      [1001, 701],
+    ]) {
+      const { canvas } = fitScreen({ width, height }, focus, {
+        wholePixels: true,
+      });
+      expect(canvas.x).toBeLessThanOrEqual(0);
+      expect(canvas.y).toBeLessThanOrEqual(0);
+      expect(canvas.x + canvas.width).toBeGreaterThanOrEqual(width);
+      expect(canvas.y + canvas.height).toBeGreaterThanOrEqual(height);
+    }
+  });
+
   it('keeps the focus in the middle and pixels lined up', () => {
     const { view } = fitScreen({ width: 1000, height: 300 }, LEVEL);
     expect(Object.values(view).every(Number.isInteger)).toBe(true);

@@ -24,8 +24,13 @@ export default class FrameLoader {
     this.collorPalletteLoader = new ColorPalletteLoader(loader);
   }
 
-  async getFrame(frameIndex: number): Promise<AnimationFrame> {
-    return this.frameCache.get(frameIndex.toString(10), async () => {
+  /** @param onlyLayer Leaves out all other layers */
+  async getFrame(
+    frameIndex: number,
+    onlyLayer?: string
+  ): Promise<AnimationFrame> {
+    const key = `${frameIndex}:${onlyLayer ?? ''}`;
+    return this.frameCache.get(key, async () => {
       if (!this.loader.data) {
         throw new Error('Aseprite file not loaded!');
       }
@@ -46,10 +51,12 @@ export default class FrameLoader {
         const celChunk = this.followLink(listedCelChunk);
         if (celChunk?.cellType === COMPRESSED_IMAGE_CEL_TYPE) {
           const layer = layers[celChunk.layerIndex];
-          if (
-            (layer.flags & 0x1) === 1 &&
-            !this.loader.ignoredLayerNames.includes(layer.name.value)
-          ) {
+          const name = layer.name.value;
+          const isWanted = onlyLayer
+            ? name === onlyLayer
+            : (layer.flags & 0x1) === 1 &&
+              !this.loader.ignoredLayerNames.includes(name);
+          if (isWanted) {
             const compressedImageCelChunk =
               celChunk.data as unknown as CelChunkCompressedImage;
             const compressedData = compressedImageCelChunk.rawCompressed;

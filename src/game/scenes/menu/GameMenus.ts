@@ -1,4 +1,5 @@
 import { Vector, type Scene } from '@engine/core';
+import { TickEvent } from '@engine/renderer';
 import { LevelProgressionManager, type GameMode } from '@game/progression';
 import { AuthStateManager, SettingsService } from '@game/services';
 import { DeviceSettings } from '@game/settings';
@@ -10,6 +11,8 @@ import RegisterScene from '../auth/RegisterScene';
 import GameLevelScene from '../GameLevelScene';
 import LEVELS from '../level/levels.json';
 import MenuScene from '../MenuScene';
+import type SignScene from '../SignScene';
+import { Island, SpeedCheck, type Place } from './island';
 import LevelMap from './LevelMap';
 import type { MenuItem, MenuOptions } from './Menu';
 import { createSettingsItems } from './settingsItems';
@@ -94,6 +97,9 @@ export class GameMenus {
   private readonly progression = LevelProgressionManager.getInstance();
   /** Counts what was shown, to notice when the player has moved on */
   private page = 0;
+  /** Behind the menus in story mode, if the computer is fast enough */
+  private island: Island | undefined;
+  private speedCheck = this.createSpeedCheck();
 
   /** @param load Shows a scene. Only levels need physics. */
   constructor(
@@ -125,13 +131,58 @@ export class GameMenus {
     }
   }
 
-  private show(scene: Scene, enablePhysics = false): void {
+  private show(scene: SignScene, place: Place): void {
+    const settings = DeviceSettings.getInstance();
+    if (settings.playStyle === 'story' && !settings.isSceneryTooSlow) {
+      this.island ??= this.createIsland();
+      scene.standOn(this.island, place);
+    } else {
+      this.leaveIsland();
+    }
     this.page += 1;
-    this.load(scene, enablePhysics);
+    this.load(scene, false);
   }
 
-  private showMenu(items: MenuItem[], options: MenuOptions = {}): void {
-    this.show(new MenuScene(items, options));
+  private showMenu(
+    place: Place,
+    items: MenuItem[],
+    options: MenuOptions = {}
+  ): void {
+    this.show(new MenuScene(items, options), place);
+  }
+
+  private createIsland(): Island {
+    const island = new Island(place => this.visit(place));
+    island.on(TickEvent, ({ currentTime }) =>
+      this.speedCheck.onFrame(currentTime)
+    );
+    return island;
+  }
+
+  private createSpeedCheck(): SpeedCheck {
+    return new SpeedCheck(() => {
+      DeviceSettings.getInstance().isSceneryTooSlow = true;
+      // The menu stays as it is. The next one has a plain background.
+      this.island?.hideScenery();
+      this.island = undefined;
+    });
+  }
+
+  private leaveIsland(): void {
+    this.island?.leave();
+    this.speedCheck.pause();
+  }
+
+  /** A click on a sign that can be seen from another one */
+  private visit(place: Place): void {
+    if (!AuthStateManager.isAuthenticated) return;
+    const actions: Partial<Record<Place, () => void>> = {
+      beach: () => void this.openMain(),
+      hill: () => void this.openMap(),
+      settings: () => this.openSettings(() => void this.openMain()),
+      profile: () => this.openProfile(),
+    };
+    actions[place]?.();
   }
 
   private async openLogin(email = ''): Promise<void> {
@@ -145,7 +196,7 @@ export class GameMenus {
       onSettings: () =>
         this.openSettings(() => void this.openLogin(scene.email)),
     });
-    this.show(scene);
+    this.show(scene, 'jetty');
   }
 
   private openRegister(email: string): void {
@@ -155,7 +206,7 @@ export class GameMenus {
       onRegisterSuccess: () => this.enter(),
       onLoginRequest: goBack,
     });
-    this.show(scene);
+    this.show(scene, 'jetty');
   }
 
   private nextLevel(mode: GameMode): number {
@@ -219,12 +270,13 @@ export class GameMenus {
             type: 'button',
             label: 'Log out',
             variant: 'text',
-            action: () => void this.logOut(error => this.openMain(error)),
+            action: () =>
+              void this.logOut('beach', error => this.openMain(error)),
           },
         ],
       }
     );
-    this.showMenu(items);
+    this.showMenu('beach', items);
 
     // Only now it is certain whether the last win could be saved
     await this.retry(() => progression.saveAgain(), unsavedCount);
@@ -291,6 +343,7 @@ export class GameMenus {
               ? `Continue - ${name}`
               : name,
         variant: isMain ? 'primary' : 'secondary',
+        isLarge: isMain,
         autofocus: isMain,
         action: () => this.play(mode, level, 'main'),
       });
@@ -321,6 +374,7 @@ export class GameMenus {
       onPlay: level => this.play(mode, level, 'map'),
     });
     this.showMenu(
+      'hill',
       [
         ...(isOpen ? [] : [createClosedText()]),
         {
@@ -341,7 +395,9 @@ export class GameMenus {
     this.progression.setMode(mode);
     const levels = LEVELS_OF[mode];
     const next = levels[levels.findIndex(({ id }) => id === levelId) + 1];
-    this.show(
+    this.leaveIsland();
+    this.page += 1;
+    this.load(
       new GameLevelScene(mode, levelId, {
         finished: this.nextLevel(mode) - 1,
         onExit: () =>
@@ -353,9 +409,23 @@ export class GameMenus {
     );
   }
 
-  private openSettings(onBack: () => void): void {
-    const items = createSettingsItems({ isNarrow: isUprightPhone() });
-    this.showMenu(items, { title: 'Settings', style: 'yellow', onBack });
+  /** @param isPlayStyleFocused After choosing another style, to choose again */
+  private openSettings(onBack: () => void, isPlayStyleFocused = false): void {
+    const items = createSettingsItems({
+      isNarrow: isUprightPhone(),
+      isPlayStyleFocused,
+      onPlayStyleChange: () => {
+        // Whoever asks for the island gets it, even if it was slow before
+        DeviceSettings.getInstance().isSceneryTooSlow = false;
+        this.speedCheck = this.createSpeedCheck();
+        this.openSettings(onBack, true);
+      },
+    });
+    this.showMenu('settings', items, {
+      title: 'Settings',
+      style: 'yellow',
+      onBack,
+    });
   }
 
   private openProfile(message?: string): void {
@@ -384,10 +454,11 @@ export class GameMenus {
     items.push({
       type: 'button',
       label: 'Log out',
-      action: () => void this.logOut(error => this.openProfile(error)),
+      action: () =>
+        void this.logOut('profile', error => this.openProfile(error)),
     });
 
-    this.showMenu(items, {
+    this.showMenu('profile', items, {
       title: 'Profile',
       style: 'yellow',
       onBack: () => void this.openMain(),
@@ -396,6 +467,7 @@ export class GameMenus {
 
   /** Asks before something is lost. The safe answer is the one for Enter. */
   private ask(
+    place: Place,
     title: string,
     lines: string[],
     confirmLabel: string,
@@ -403,6 +475,7 @@ export class GameMenus {
     onCancel: () => void
   ): void {
     this.showMenu(
+      place,
       [
         ...lines.map(text),
         {
@@ -429,6 +502,7 @@ export class GameMenus {
 
   private askToReset(mode: GameMode, done: number): void {
     this.ask(
+      'profile',
       'Start over',
       [
         `You finished ${countLevels(done, `${NAMES[mode]} `)}.`,
@@ -453,7 +527,10 @@ export class GameMenus {
   }
 
   /** @param onStay Shows the menu again, with the reason if there is one */
-  private async logOut(onStay: (error?: string) => void): Promise<void> {
+  private async logOut(
+    place: Place,
+    onStay: (error?: string) => void
+  ): Promise<void> {
     const page = this.page;
     // The last win may still be on its way
     await this.progression.saveAgain();
@@ -466,6 +543,7 @@ export class GameMenus {
       return;
     }
     this.ask(
+      place,
       'Log out',
       [
         `${countLevels(unsavedCount)} ${unsavedCount === 1 ? 'is' : 'are'} not saved yet.`,

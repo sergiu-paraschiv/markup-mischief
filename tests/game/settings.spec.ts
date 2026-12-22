@@ -26,6 +26,25 @@ describe('DeviceSettings', () => {
     }
   );
 
+  it('remembers for a week that the scenery is too slow', () => {
+    vi.useFakeTimers({ now: new Date('2026-05-01') });
+    expect(DeviceSettings.getInstance().isSceneryTooSlow).toBe(false);
+    DeviceSettings.getInstance().isSceneryTooSlow = true;
+    vi.setSystemTime(new Date('2026-05-07'));
+    forget();
+    expect(DeviceSettings.getInstance().isSceneryTooSlow).toBe(true);
+    vi.setSystemTime(new Date('2026-05-09'));
+    expect(DeviceSettings.getInstance().isSceneryTooSlow).toBe(false);
+    // The clock of the computer was wrong
+    vi.setSystemTime(new Date('2020-01-01'));
+    expect(DeviceSettings.getInstance().isSceneryTooSlow).toBe(false);
+
+    vi.setSystemTime(new Date('2026-05-02'));
+    DeviceSettings.getInstance().isSceneryTooSlow = false;
+    expect(DeviceSettings.getInstance().isSceneryTooSlow).toBe(false);
+    vi.useRealTimers();
+  });
+
   it('works without storage', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('blocked');

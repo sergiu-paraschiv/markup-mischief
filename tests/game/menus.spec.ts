@@ -34,6 +34,8 @@ beforeEach(async () => {
   localStorage.clear();
   forget();
   await loadGameAssets();
+  // About the menus themselves. The island behind them has its own tests.
+  DeviceSettings.getInstance().isSceneryTooSlow = true;
   server.reset();
   server.users.push({ $id: 'u1', name: '', ...PLAYER });
   vi.spyOn(console, 'error').mockImplementation(() => undefined);

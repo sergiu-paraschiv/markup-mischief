@@ -34,7 +34,10 @@ http://localhost:4300. Each page also shows how to use its control.
   at least 26 pixels of the art big on phones, which are shown 1.7 times as big
   or more in most menus.
 - **The font can change.** Center words with `text.middle`, which is right for
-  the pixel font and the crisp one.
+  the pixel font and the crisp one. Crisp words are page elements, so they are
+  missing in a node that is `cacheable`. Use `isAlwaysPixels` there.
+- **Red is for leaving.** `Window` puts a red button on its corner for `onBack`
+  and `onClose`. Other buttons with a size can be red too: `variant: 'danger'`.
 - **Callbacks are only for what the player does.** Setting a value from code
   does not call them.
 - **Old browsers.** No `OffscreenCanvas`, no `gap` in flexbox: see

@@ -138,8 +138,10 @@ export function fitScreen(
   }
 
   // The canvas takes all the free space and shows what is around the focus too
-  const width = Math.max(1, Math.floor(free.width / zoom));
-  const height = Math.max(1, Math.floor(free.height / zoom));
+  // With whole pixels nothing may stay empty at the edges, so it goes a bit over
+  const round = wholePixels ? Math.ceil : Math.floor;
+  const width = Math.max(1, round(free.width / zoom));
+  const height = Math.max(1, round(free.height / zoom));
   return {
     zoom,
     touchButtons,

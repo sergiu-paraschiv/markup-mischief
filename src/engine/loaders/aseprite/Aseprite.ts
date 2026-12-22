@@ -26,6 +26,12 @@ export default class Aseprite {
     return this.frameLoader.getFrame(frameIndex);
   }
 
+  /** What is on one layer, even if it is hidden in the file */
+  async getLayerPicture(layerName: string, frameIndex = 0) {
+    const { texture } = await this.frameLoader.getFrame(frameIndex, layerName);
+    return texture;
+  }
+
   async getFrames(startIndex: number, endIndex: number) {
     return this.frameLoader.getFrames(startIndex, endIndex);
   }

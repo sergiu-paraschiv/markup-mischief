@@ -103,6 +103,10 @@ export default class Node2D extends CanvasItem {
     this._position = newPosition;
   }
 
+  get translation(): Vector {
+    return this._translation;
+  }
+
   set translation(newTranslation: Vector) {
     this._translation = newTranslation;
   }

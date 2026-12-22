@@ -31,7 +31,8 @@
       "path": "./sprites/Treasure Hunters/Palm Tree Island/Aseprite/Water Reflect.aseprite"
     },
     "Pirate Ship": {
-      "path": "./sprites/Treasure Hunters/Pirate Ship/Aseprite/TileSets.aseprite"
+      "path": "./sprites/Treasure Hunters/Pirate Ship/Aseprite/TileSets.aseprite",
+      "layers": ["Background"]
     },
     "Pirate Ship Decorations": {
       "path": "./sprites/Treasure Hunters/Pirate Ship/Aseprite/Decorations.aseprite"

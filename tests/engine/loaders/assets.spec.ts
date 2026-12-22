@@ -85,6 +85,16 @@ describe('AssetsLoader', () => {
     ]);
   });
 
+  it('loads layers as pictures, without the other layers', async () => {
+    const loader = new AssetsLoader();
+    await loader.init({ Hero: { path: heroUrl(), layers: ['Grid'] } });
+    const { pictures, animations } = loader.assets['Hero'];
+    expect(readPixels(pictures!['Grid'].toCanvas())).toEqual(['K']);
+    expect(readPixels(animations['Idle'].frames[0].texture.toCanvas())).toEqual(
+      ['.']
+    );
+  });
+
   it('works without characters', async () => {
     const loader = new AssetsLoader();
     await loader.init({});

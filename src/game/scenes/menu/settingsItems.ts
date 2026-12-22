@@ -51,6 +51,9 @@ export interface SettingsItemsOptions {
   /** Below each other, for upright phones */
   isNarrow?: boolean;
   onCharacterChange?: () => void;
+  onPlayStyleChange?: () => void;
+  /** After choosing another style, to choose again */
+  isPlayStyleFocused?: boolean;
 }
 
 /** The settings of this device, for the main menu and for levels */
@@ -58,6 +61,8 @@ export function createSettingsItems({
   isInLevel = false,
   isNarrow = false,
   onCharacterChange,
+  onPlayStyleChange,
+  isPlayStyleFocused = false,
 }: SettingsItemsOptions): MenuItem[] {
   const characters = CharacterSelectionManager.getInstance();
   const settings = DeviceSettings.getInstance();
@@ -87,7 +92,9 @@ export function createSettingsItems({
     {
       type: 'custom',
       element: characterPicker,
-      autofocus: () => characterPicker.selectedButton,
+      autofocus: isPlayStyleFocused
+        ? undefined
+        : () => characterPicker.selectedButton,
     },
     {
       type: 'row',
@@ -101,13 +108,22 @@ export function createSettingsItems({
     const stylePicker = new OptionPicker(
       PLAY_STYLES,
       settings.playStyle,
-      style => (settings.playStyle = style)
+      style => {
+        settings.playStyle = style;
+        onPlayStyleChange?.();
+      }
     );
     items.push({
       type: 'row',
       items: [
         { type: 'text', text: 'Game' },
-        { type: 'custom', element: stylePicker },
+        {
+          type: 'custom',
+          element: stylePicker,
+          autofocus: isPlayStyleFocused
+            ? () => stylePicker.selectedButton
+            : undefined,
+        },
       ],
     });
   }

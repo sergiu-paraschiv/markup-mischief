@@ -1,7 +1,7 @@
 import { Vector } from '@engine/core';
 import { Texture } from '@engine/loaders';
 import Layout9Slice from '../layout/Layout9Slice';
-import { crop, cut, getTile, shade, type SheetName } from './sheets';
+import { crop, cut, getTile, recolor, shade, type SheetName } from './sheets';
 
 /**
  * A frame that fits any size. The pack has 16 pieces for each: 9 for the edges,
@@ -213,7 +213,8 @@ export function getMinSize(style: FrameStyle): Vector {
 export function createFrame(
   style: FrameStyle,
   size: Vector,
-  shadeColor?: string
+  shadeColor?: string,
+  colors?: Record<string, string>
 ): Layout9Slice {
   const art = getArt(style);
   const min = getMinSize(style);
@@ -239,6 +240,9 @@ export function createFrame(
       cutX,
       cutY
     );
+    if (colors) {
+      piece = recolor(piece, colors);
+    }
     return shadeColor ? shade(piece, shadeColor) : piece;
   };
 

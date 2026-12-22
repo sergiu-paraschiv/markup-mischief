@@ -1,6 +1,6 @@
 import { Vector } from '@engine/core';
 import { Node2D } from '@engine/elements';
-import type IconButton from '../controls/IconButton';
+import type CornerButton from '../controls/CornerButton';
 import OutlineGroup from './OutlineGroup';
 import Window, { type WindowOptions } from './Window';
 
@@ -50,10 +50,10 @@ export default class OutlinedWindow extends Node2D {
     window.setContentSize(size.add(PADDING.mul(2)));
 
     const left = Math.max(
-      Window.OVERHANG.x,
+      window.overhang.x,
       Math.ceil(((logo?.width ?? 0) - window.width) / 2)
     );
-    const top = logo ? logo.height - LOGO_OVERLAP : Window.OVERHANG.top;
+    const top = logo ? logo.height - LOGO_OVERLAP : window.overhang.top;
     window.position = new Vector(left + OUTLINE, top + OUTLINE);
     if (logo) {
       logo.position = new Vector(
@@ -71,7 +71,7 @@ export default class OutlinedWindow extends Node2D {
     return this.inside;
   }
 
-  public get backButton(): IconButton | undefined {
+  public get backButton(): CornerButton | undefined {
     return this.window.backButton;
   }
 

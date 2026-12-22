@@ -1,0 +1,567 @@
+import { GlobalContext, Vector } from '@engine/core';
+import { AnimatedSprite, Node2D, Sprite } from '@engine/elements';
+import { MouseButton, MouseButtonAction, MouseInputEvent } from '@engine/input';
+import type { AssetsMap } from '@engine/loaders';
+import { globalRenderCache, TickEvent } from '@engine/renderer';
+import { isUprightPhone, type Rect } from '@game/screen';
+import { DeviceSettings } from '@game/settings';
+import { isPhone, Panel, Ribbon } from '@gui';
+import CharacterSelectionManager, {
+  AVAILABLE_CHARACTERS,
+} from '../../../CharacterSelectionManager';
+import { CHARACTER_ASSET_MAP } from '../../../entities/characters/Player1';
+import { createScenery, GROUND, type ScreenKind } from './scenery';
+
+export type Place = 'jetty' | 'beach' | 'hill' | 'settings' | 'profile';
+
+interface PlaceInfo {
+  ground: number;
+  /** The side of the sign where the captain stands. It never moves. */
+  edge: number;
+  captainOn: 'left' | 'right';
+  title: string;
+  style: 'green' | 'yellow';
+}
+
+const PLACES: Record<Place, PlaceInfo> = {
+  jetty: {
+    ground: GROUND.beach,
+    edge: 410,
+    captainOn: 'right',
+    title: 'Login',
+    style: 'green',
+  },
+  beach: {
+    ground: GROUND.beach,
+    edge: 890,
+    captainOn: 'right',
+    title: 'Markup Mischief',
+    style: 'green',
+  },
+  hill: {
+    ground: GROUND.hill,
+    edge: 1160,
+    captainOn: 'left',
+    title: 'Map',
+    style: 'green',
+  },
+  settings: {
+    ground: GROUND.hold,
+    edge: 890,
+    captainOn: 'right',
+    title: 'Settings',
+    style: 'yellow',
+  },
+  profile: {
+    ground: GROUND.hold,
+    edge: 1160,
+    captainOn: 'left',
+    title: 'Profile',
+    style: 'yellow',
+  },
+};
+const PLACE_NAMES = Object.keys(PLACES) as Place[];
+
+/** How a kind of screen shows the signs, in pixels of the art */
+interface Layout {
+  /**
+   * What is always visible. The biggest usual sign, the map, just fits. All
+   * places use the same size, so that pixels don't change their size on the way.
+   */
+  view: [width: number, height: number];
+  /** From the ground to the sign */
+  gap: number;
+  /** Around a sign */
+  margin: number;
+  /** Free space beside a sign, where the captain stands */
+  beside: number;
+  /** How big the signs usually are. This decides where the camera looks. */
+  signs: Record<Place, [width: number, height: number]>;
+}
+
+const LAYOUTS: Record<ScreenKind, Layout> = {
+  computer: {
+    view: [376, 251],
+    gap: 10,
+    margin: 8,
+    beside: 60,
+    signs: {
+      jetty: [246, 207],
+      beach: [223, 203],
+      hill: [340, 219],
+      settings: [254, 149],
+      profile: [237, 151],
+    },
+  },
+  sideways: {
+    view: [348, 230],
+    gap: 4,
+    margin: 2,
+    beside: 60,
+    signs: {
+      jetty: [246, 207],
+      beach: [225, 206],
+      hill: [340, 220],
+      settings: [254, 151],
+      profile: [237, 154],
+    },
+  },
+  upright: {
+    view: [190, 324],
+    gap: 52, // The captain stands below the sign
+    margin: 2,
+    beside: 0,
+    signs: {
+      jetty: [176, 207],
+      beach: [186, 254],
+      hill: [180, 320],
+      settings: [171, 251],
+      profile: [179, 183],
+    },
+  },
+};
+/** How much of the ground to show */
+const GROUND_HEIGHT = 14;
+
+const TILE = 32;
+const GLIDE_MS = 700;
+/** Where the feet of all characters are in their pictures */
+const FEET = 64;
+/** From the sign to the middle of who stands beside it */
+const CAPTAIN_DISTANCE = 32;
+const PLAYER_DISTANCE = 22;
+/** Where the characters live that the player did not choose */
+const OTHERS_LIVE = [
+  { place: 'hill', x: 1586 },
+  { place: 'profile', x: 1442 },
+] as const;
+const CHARACTER_WIDTH = 24;
+
+const DEPTH = { signs: 5, openSign: 10, characters: 20 };
+
+const getKind = (): ScreenKind =>
+  isUprightPhone() ? 'upright' : isPhone() ? 'sideways' : 'computer';
+
+const wantsNoMotion = () =>
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Somebody who stands there. The middle of the feet is at the place. */
+function createCharacter(asset: string, x: number, ground: number) {
+  const character = new AnimatedSprite(
+    GlobalContext.get<AssetsMap>('assets')[asset].animations['Idle']
+  );
+  character.position = new Vector(
+    Math.round(x - character.width / 2),
+    ground - FEET
+  );
+  return character;
+}
+
+/** Two posts that carry a sign */
+function createPosts(sign: Rect, ground: number): Node2D {
+  const post =
+    GlobalContext.get<AssetsMap>('assets')['Palm Tree Island'].tilemaps[
+      'Objects'
+    ].get(10);
+  const posts = new Node2D();
+  for (const x of [sign.x + 32, sign.x + sign.width - 40]) {
+    // They start behind the sign
+    for (let y = ground - TILE; y > sign.y + sign.height - TILE; y -= TILE) {
+      posts.addChild(new Sprite(post, new Vector(Math.round(x), y)));
+    }
+  }
+  return posts;
+}
+
+/** Drawn once, and then only a picture: it gets no input and has no buttons */
+class Still extends Node2D {
+  private static nextId = 0;
+
+  /** @param id The same for things that look the same */
+  constructor(
+    position: Vector,
+    private readonly content: Node2D,
+    private readonly id = `${Still.nextId++}`
+  ) {
+    super(position);
+    content.position = new Vector();
+    this.addChild(content);
+    this.cacheable = true;
+  }
+
+  override get cacheKey(): string {
+    return `island-still:${this.id}`;
+  }
+
+  /** For pictures that nothing else will show again */
+  public forget(): void {
+    this.remove();
+    globalRenderCache.invalidate(this.cacheKey);
+  }
+
+  /** Nothing in it hears about keys, clicks or time */
+  override dispatchEvent(): void {
+    return;
+  }
+
+  override get width(): number {
+    return this.content.width;
+  }
+
+  override get height(): number {
+    return this.content.height;
+  }
+}
+
+/** What a place shows while its menu is closed: a board with its name */
+function createClosedSign(area: Rect, info: PlaceInfo) {
+  const { x, y, width, height } = area;
+  const board = new Panel(new Vector(), new Vector(width, height), info.style);
+  const ribbon = new Ribbon(new Vector(), info.title.toUpperCase(), {
+    isAlwaysPixels: true,
+  });
+  ribbon.position = new Vector(
+    Math.round((width - ribbon.width) / 2),
+    Math.round((height - ribbon.height) / 2)
+  );
+  board.addChild(ribbon);
+  const id = `${info.title}:${width}x${height}`;
+  return new Still(new Vector(x, y), board, id);
+}
+
+const isIn = ({ x, y, width, height }: Rect, point: Vector) =>
+  point.x >= x && point.x < x + width && point.y >= y && point.y < y + height;
+
+const mix = (from: Vector, to: Vector, t: number) =>
+  from.add(to.sub(from).mul(t));
+
+/**
+ * All menus are signs on one island. It goes along from scene to scene, and
+ * the view glides over it to the place of the next menu, which can be used from
+ * the first moment.
+ */
+export default class Island extends Node2D {
+  private kind = getKind();
+  private scenery: Node2D | undefined;
+  private readonly closedSigns = new Node2D();
+  private readonly characters = new Node2D();
+
+  private place: Place | undefined;
+  private sign: Node2D | undefined;
+  private signHeight = 0;
+  private posts = new Node2D();
+  private leavingPosts: Node2D | undefined;
+  private leavingSign: Still | undefined;
+  private captain: AnimatedSprite | undefined;
+  private leavingCaptain: AnimatedSprite | undefined;
+
+  /** The part of the island that has to be visible, when the view is there */
+  private view: Rect = { x: 0, y: 0, width: 1, height: 1 };
+  /** The middle of what is visible now. Not known after a level. */
+  private camera: Vector | undefined;
+  private glide: { from: Vector; start: number | undefined } | undefined;
+  /**
+   * The middle of the screen. It is set when a sign opens and stays there if the
+   * sign grows, because the screen is only fitted to new scenes.
+   */
+  private frame = new Vector();
+  private isSceneryHidden = false;
+
+  /** @param onVisit Someone clicked the closed sign of another place */
+  constructor(private readonly onVisit: (place: Place) => void) {
+    super();
+    this.addChild(this.closedSigns, DEPTH.signs);
+    this.addChild(this.posts, DEPTH.signs);
+    this.addChild(this.characters, DEPTH.characters);
+    this.on(TickEvent, ({ currentTime }) => this.update(currentTime));
+    this.on(MouseInputEvent, event => this.onMouse(event));
+  }
+
+  /** Opens a sign at a place and lets the view glide there */
+  public open(sign: Node2D, place: Place): void {
+    const oldPlace = this.place;
+    this.closeSign(place);
+
+    const kind = getKind();
+    if (!this.scenery || kind !== this.kind) {
+      this.kind = kind;
+      this.scenery?.remove();
+      this.scenery = createScenery(kind);
+      this.addChild(this.scenery);
+      this.camera = undefined;
+    }
+
+    this.place = place;
+    this.sign = sign;
+    this.addChild(sign, DEPTH.openSign);
+    this.placeSign();
+    this.placeCharacters(oldPlace);
+
+    this.updateClosedSigns(this.leavingSign && oldPlace);
+    this.view = this.getView();
+    this.frame = this.target;
+    this.moveView();
+  }
+
+  private moveView(): void {
+    const { camera, target } = this;
+    const isThere = camera?.x === target.x && camera?.y === target.y;
+    if (camera && !isThere && !wantsNoMotion()) {
+      this.glide = { from: camera, start: undefined };
+      this.look(camera);
+    } else {
+      this.arrive();
+    }
+  }
+
+  /** Before something else is shown. Coming back starts without a glide. */
+  public leave(): void {
+    this.sign?.remove();
+    this.sign = undefined;
+    this.place = undefined;
+    this.camera = undefined;
+    this.forgetLeavingSign();
+  }
+
+  private forgetLeavingSign(): void {
+    this.leavingSign?.forget();
+    this.leavingSign = undefined;
+    this.leavingPosts?.remove();
+    this.leavingPosts = undefined;
+  }
+
+  /** Leaves only the sign, in front of nothing. It stays where it is. */
+  public hideScenery(): void {
+    this.arrive();
+    this.isSceneryHidden = true;
+    this.scenery?.remove();
+    [this.closedSigns, this.posts, this.characters].forEach(part =>
+      part.remove()
+    );
+  }
+
+  /** What the screen has to show */
+  get focus(): Rect {
+    const { width, height } = this.view;
+    const { x, y } = this.frame;
+    return { x: x - width / 2, y: y - height / 2, width, height };
+  }
+
+  private get layout(): Layout {
+    return LAYOUTS[this.kind];
+  }
+
+  /** Where a sign of a size stands */
+  private getSignPlace(place: Place, width: number, height: number): Rect {
+    const { edge, captainOn, ground } = PLACES[place];
+    return {
+      x: captainOn === 'right' ? edge - width : edge,
+      y: ground - this.layout.gap - height,
+      width,
+      height,
+    };
+  }
+
+  private getUsualSign(place: Place): Rect {
+    return this.getSignPlace(place, ...this.layout.signs[place]);
+  }
+
+  private get target(): Vector {
+    const { x, y, width, height } = this.view;
+    return new Vector(x + width / 2, y + height / 2);
+  }
+
+  /** @param size Of the screen, if it is already fitted to the sign */
+  private getView(size?: { width: number; height: number }): Rect {
+    const { layout, sign } = this;
+    const place = this.place!;
+    const { ground, captainOn } = PLACES[place];
+    const { margin, beside } = layout;
+
+    // Usually in the middle: the sign, the captain and a bit of the ground
+    const usual = this.getUsualSign(place);
+    const top = usual.y - margin;
+    const bottom = ground + GROUND_HEIGHT;
+    const middleX =
+      usual.x + (usual.width + (captainOn === 'right' ? beside : -beside)) / 2;
+
+    // The whole sign is what matters, also when it is bigger than usual
+    const actual = this.getSignPlace(place, sign!.width, sign!.height);
+    const left = actual.x - margin;
+    const above = actual.y - margin;
+    const width =
+      size?.width ?? Math.max(layout.view[0], actual.width + 2 * margin);
+    const height =
+      size?.height ?? Math.max(layout.view[1], actual.height + 2 * margin);
+    // Where it is too big, the start with the title matters more
+    const move = (start: number, size: number, from: number, to: number) =>
+      Math.round(Math.min(Math.max(start, to - size), from));
+    return {
+      x: move(
+        middleX - width / 2,
+        width,
+        left,
+        actual.x + actual.width + margin
+      ),
+      y: move(
+        (top + bottom - height) / 2,
+        height,
+        above,
+        actual.y + actual.height + margin
+      ),
+      width,
+      height,
+    };
+  }
+
+  private placeSign(): void {
+    const { sign } = this;
+    const place = this.place!;
+    const area = this.getSignPlace(place, sign!.width, sign!.height);
+    sign!.position = new Vector(area.x, area.y);
+    this.signHeight = area.height;
+
+    if (this.isSceneryHidden) return;
+    this.posts.remove();
+    this.posts = createPosts(area, PLACES[place].ground);
+    this.addChild(this.posts, DEPTH.signs);
+  }
+
+  /** The old sign can still be seen while the view leaves it */
+  private closeSign(nextPlace: Place): void {
+    const { sign, place, camera } = this;
+    this.forgetLeavingSign();
+    if (!sign) return;
+
+    sign.remove();
+    // A picture has no words in the crisp font, because those are page elements
+    const isReadable = DeviceSettings.getInstance().font === 'pixel';
+    if (place !== nextPlace && camera && isReadable && !wantsNoMotion()) {
+      this.leavingSign = new Still(sign.ownPosition, sign);
+      this.addChild(this.leavingSign, DEPTH.openSign);
+      // They stay with their sign, and the next one gets others
+      this.leavingPosts = this.posts;
+      this.posts = new Node2D();
+      this.addChild(this.posts, DEPTH.signs);
+    }
+  }
+
+  /** @param leavingPlace Where the old sign still stands */
+  private updateClosedSigns(leavingPlace?: Place): void {
+    this.closedSigns.removeAllChildren();
+    for (const place of PLACE_NAMES) {
+      if (place === this.place || place === leavingPlace) continue;
+      const area = this.getUsualSign(place);
+      const info = PLACES[place];
+      this.closedSigns.addChild(createPosts(area, info.ground));
+      this.closedSigns.addChild(createClosedSign(area, info));
+    }
+  }
+
+  private placeCharacters(oldPlace: Place | undefined): void {
+    this.characters.removeAllChildren();
+    this.captain = this.createCaptain(this.place!);
+    this.leavingCaptain =
+      oldPlace && oldPlace !== this.place
+        ? this.createCaptain(oldPlace)
+        : undefined;
+
+    const chosen =
+      CharacterSelectionManager.getInstance().getSelectedCharacterType();
+    const beach = this.getUsualSign('beach');
+    const player = createCharacter(
+      CHARACTER_ASSET_MAP[chosen],
+      beach.x - PLAYER_DISTANCE,
+      PLACES.beach.ground
+    );
+    player.flipH = true;
+    this.characters.addChild(player);
+
+    AVAILABLE_CHARACTERS.filter(({ type }) => type !== chosen).forEach(
+      ({ type }, i) => {
+        const { place, x } = OTHERS_LIVE[i];
+        // Some signs are so big that nobody has space beside them
+        const sign = this.getUsualSign(place);
+        if (x - CHARACTER_WIDTH > sign.x + sign.width) {
+          this.characters.addChild(
+            createCharacter(CHARACTER_ASSET_MAP[type], x, PLACES[place].ground)
+          );
+        }
+      }
+    );
+  }
+
+  private createCaptain(place: Place): AnimatedSprite {
+    const { edge, captainOn, ground } = PLACES[place];
+    const sign = this.getUsualSign(place);
+    const isBelow = this.kind === 'upright';
+    const side = captainOn === 'right' ? 1 : -1;
+    const captain = createCharacter(
+      'Captain Clown Nose',
+      isBelow ? sign.x + sign.width / 2 : edge + side * CAPTAIN_DISTANCE,
+      ground
+    );
+    // He looks at the sign
+    captain.flipH = !isBelow && captainOn === 'right';
+    this.characters.addChild(captain);
+    return captain;
+  }
+
+  private update(now: number): void {
+    // Forms grow when they show an error
+    if (this.sign && this.sign.height !== this.signHeight) {
+      this.placeSign();
+      this.view = this.getView(this.view);
+      // A view that is on its way just goes to the new place
+      if (!this.glide) this.moveView();
+    }
+    if (!this.glide) return;
+
+    this.glide.start ??= now;
+    const t = Math.min(1, (now - this.glide.start) / GLIDE_MS);
+    if (t === 1) {
+      this.arrive();
+      return;
+    }
+    this.look(mix(this.glide.from, this.target, t * t * (3 - 2 * t)));
+    // The captain does not walk yet: he disappears here and appears there
+    if (this.leavingCaptain) {
+      this.captain!.opacity = Math.max(0, 2 * t - 1);
+      this.leavingCaptain.opacity = Math.max(0, 1 - 2 * t);
+    }
+  }
+
+  private arrive(): void {
+    this.glide = undefined;
+    this.forgetLeavingSign();
+    this.leavingCaptain?.remove();
+    this.leavingCaptain = undefined;
+    if (this.captain) this.captain.opacity = 1;
+    if (this.place) {
+      if (!this.isSceneryHidden) this.updateClosedSigns();
+      this.look(this.target);
+    }
+  }
+
+  /** Everything is moved, instead of what the renderer shows of the scene */
+  private look(camera: Vector): void {
+    this.camera = camera;
+    const { x, y } = this.frame.sub(camera);
+    this.translation = new Vector(Math.round(x), Math.round(y));
+  }
+
+  private onMouse({ action, button, point }: MouseInputEvent): void {
+    const isPress =
+      action === MouseButtonAction.DOWN && button === MouseButton.LEFT;
+    // Nobody can aim at a sign that moves
+    if (!isPress || this.glide || this.isSceneryHidden) return;
+
+    const spot = point.sub(this.translation);
+    const place = PLACE_NAMES.find(
+      name => name !== this.place && isIn(this.getUsualSign(name), spot)
+    );
+    if (place) {
+      this.onVisit(place);
+    }
+  }
+}

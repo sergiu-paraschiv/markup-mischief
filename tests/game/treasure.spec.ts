@@ -9,6 +9,37 @@ const MODES: GameMode[] = ['html', 'css'];
 beforeEach(loadGameAssets);
 
 describe('Treasure', () => {
+  it.each(['html', 'css'] as const)(
+    'has a dark edge all around, also where the light falls on it: %s',
+    mode => {
+      for (let level = 5; level < 50; level += LEVELS_PER_TREASURE) {
+        const { name, picture } = getTreasure(mode, level);
+        const { width, height } = picture;
+        const rgba = readRGBA(picture.toCanvas());
+        const at = (x: number, y: number) =>
+          x < 0 || y < 0 || x >= width || y >= height
+            ? [0, 0, 0, 0]
+            : [...rgba.slice((y * width + x) * 4, (y * width + x) * 4 + 4)];
+        const light: string[] = [];
+        for (let y = 0; y < height; y += 1) {
+          for (let x = 0; x < width; x += 1) {
+            const [red, green, blue, alpha] = at(x, y);
+            const isAtEdge = [
+              at(x - 1, y),
+              at(x + 1, y),
+              at(x, y - 1),
+              at(x, y + 1),
+            ].some(neighbour => neighbour[3] === 0);
+            if (alpha > 0 && isAtEdge && red + green + blue > 300) {
+              light.push(`${name} ${x},${y}`);
+            }
+          }
+        }
+        expect(light).toEqual([]);
+      }
+    }
+  );
+
   it('is another piece for every ten levels', () => {
     const names = MODES.flatMap(mode =>
       Array.from({ length: 50 }, (_, i) => getTreasure(mode, i + 1).name)

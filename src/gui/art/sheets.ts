@@ -86,6 +86,73 @@ export function shade(texture: Texture, color: string): Texture {
   });
 }
 
+type Pixel = [red: number, green: number, blue: number];
+const toHex = (color: Pixel) =>
+  `#${color.map(part => part.toString(16).padStart(2, '0')).join('')}`;
+
+/** The same picture with other colours. Both are written like #33323d. */
+export function recolor(
+  texture: Texture,
+  colors: Record<string, string>
+): Texture {
+  const { width, height } = texture;
+  if (width === 0) {
+    return texture;
+  }
+  const key = `recolor:${Object.entries(colors).join()}`;
+  return derive(texture, key, width, height, context => {
+    context.drawImage(texture.data, 0, 0);
+    const { data } = context.getImageData(0, 0, width, height);
+    for (let i = 0; i < data.length; i += 4) {
+      const color = colors[toHex([data[i], data[i + 1], data[i + 2]])];
+      if (color && data[i + 3] === 255) {
+        context.fillStyle = color;
+        context.fillRect((i / 4) % width, Math.floor(i / 4 / width), 1, 1);
+      }
+    }
+  });
+}
+
+const EDGE_COLOR = '#33323d';
+/** The sum of red, green and blue. Everything on a dark edge has less. */
+const DARK = 300;
+
+/**
+ * The same picture with a dark edge all around. Shiny things in the pack have a
+ * gap where the light falls on them, which looks broken on some backgrounds.
+ */
+export function closeEdge(texture: Texture): Texture {
+  const { width, height } = texture;
+  if (width === 0) {
+    return texture;
+  }
+  return derive(texture, 'closeEdge', width, height, context => {
+    context.drawImage(texture.data, 0, 0);
+    const { data } = context.getImageData(0, 0, width, height);
+    const isEmpty = (x: number, y: number) =>
+      x < 0 ||
+      y < 0 ||
+      x >= width ||
+      y >= height ||
+      data[(y * width + x) * 4 + 3] === 0;
+    context.fillStyle = EDGE_COLOR;
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const i = (y * width + x) * 4;
+        const isLight = data[i] + data[i + 1] + data[i + 2] > DARK;
+        const isAtEdge =
+          isEmpty(x - 1, y) ||
+          isEmpty(x + 1, y) ||
+          isEmpty(x, y - 1) ||
+          isEmpty(x, y + 1);
+        if (isLight && isAtEdge && !isEmpty(x, y)) {
+          context.fillRect(x, y, 1, 1);
+        }
+      }
+    }
+  });
+}
+
 const TILE = 32;
 /**
  * Where tiles lie on the big sheet: column, row, first tile, number of tiles.

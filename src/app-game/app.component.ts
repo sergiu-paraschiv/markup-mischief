@@ -39,6 +39,19 @@ export class AppComponent implements AfterViewInit, OnDestroy {
   /** Also becomes true when someone touches the screen of a laptop */
   private usesTouch = false;
   private readonly onResize = () => this.fitToScreen();
+  /**
+   * Browsers scroll to what gets the focus, even on the way over the island.
+   * On phones that is needed while typing: the keyboard covers half the screen.
+   */
+  private readonly onScroll = () => {
+    const element = this.gameElement?.nativeElement;
+    const isTyping =
+      this.usesTouch && document.activeElement instanceof HTMLInputElement;
+    if (element && !isTyping) {
+      element.scrollLeft = 0;
+      element.scrollTop = 0;
+    }
+  };
   private readonly onTouch = () => {
     if (!this.usesTouch) {
       this.usesTouch = true;
@@ -120,6 +133,7 @@ export class AppComponent implements AfterViewInit, OnDestroy {
       }
     });
     window.addEventListener('resize', this.onResize);
+    gameElement.addEventListener('scroll', this.onScroll);
     window.addEventListener('touchstart', this.onTouch, { passive: true });
     this.fitToScreen();
 
@@ -140,6 +154,10 @@ export class AppComponent implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     window.removeEventListener('resize', this.onResize);
     window.removeEventListener('touchstart', this.onTouch);
+    this.gameElement?.nativeElement.removeEventListener(
+      'scroll',
+      this.onScroll
+    );
   }
 
   /** Runs for every new scene and every change of the window */

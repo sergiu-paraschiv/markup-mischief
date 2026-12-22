@@ -22,7 +22,7 @@ const withAction = <T extends { action: unknown }>(
 const VARIANTS: ButtonVariant[] = ['primary', 'secondary', 'text'];
 
 function buildFittingButtons(log: Log): Example[] {
-  return VARIANTS.flatMap(variant => [
+  const fitting = VARIANTS.flatMap(variant => [
     {
       caption: `${variant}: try it`,
       isFirst: true,
@@ -35,6 +35,17 @@ function buildFittingButtons(log: Log): Example[] {
       node: freeze(new Button(here(), new Text('Start'), variant), state),
     })),
   ]);
+  return [
+    ...fitting,
+    {
+      caption: 'large',
+      isFirst: true,
+      node: withAction(
+        new Button(here(), new Text('Start'), 'primary', { isLarge: true }),
+        () => log('large button pressed')
+      ),
+    },
+  ];
 }
 
 export const buttonsPage: Page = {
@@ -44,6 +55,8 @@ export const buttonsPage: Page = {
     'Buttons that are as big as their text needs, like in the menus of the game. They look the same while they are pressed and while the mouse is over them, because the game has them like that.',
   code: `const button = new Button(position, new Text('Start'), 'primary')
 button.action = () => start()
+// For what most players want
+new Button(position, new Text('Start'), 'primary', { isLarge: true })
 button.setDisabled(true)`,
   build: buildFittingButtons,
 };

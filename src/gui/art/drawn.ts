@@ -7,6 +7,7 @@ const COLORS: Record<string, string> = {
   y: '#daab76',
   l: '#e8cf8e',
   s: '#b77357',
+  w: '#fbf3e0',
 };
 
 const RADIO = [
@@ -25,6 +26,27 @@ const RADIO = [
   '...######...',
 ];
 const DOT = ['.##.', '####', '####', '.##.'];
+/** For the buttons in the corners of windows. The icons are only half as big. */
+const BACK = [
+  '...##.....',
+  '..#w#.....',
+  '.#ww######',
+  '#wwwwwwww#',
+  '#wwwwwwww#',
+  '.#ww######',
+  '..#w#.....',
+  '...##.....',
+];
+const CLOSE = [
+  '.##..##.',
+  '#ww##ww#',
+  '#wwwwww#',
+  '.#wwww#.',
+  '.#wwww#.',
+  '#wwwwww#',
+  '#ww##ww#',
+  '.##..##.',
+];
 
 const pictures = new Map<string, Texture>();
 
@@ -48,3 +70,5 @@ function draw(name: string, rows: string[]): Texture {
 
 export const drawRadio = () => draw('radio', RADIO);
 export const drawDot = () => draw('dot', DOT);
+export const drawBack = () => draw('back', BACK);
+export const drawClose = () => draw('close', CLOSE);

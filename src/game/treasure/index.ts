@@ -1,7 +1,7 @@
 import { GlobalContext } from '@engine/core';
 import type { AssetsMap, Texture } from '@engine/loaders';
 import type { GameMode } from '@game/progression';
-import { crop } from '@gui';
+import { closeEdge, crop } from '@gui';
 
 /** There is a piece of treasure for this many levels */
 export const LEVELS_PER_TREASURE = 10;
@@ -46,5 +46,6 @@ export function getTreasure(mode: GameMode, level: number): Treasure {
   } = PIECES[mode][Math.ceil(level / LEVELS_PER_TREASURE) - 1];
   const { animations } =
     GlobalContext.get<AssetsMap>('assets')['Pirate Treasure'];
-  return { name, picture: crop(animations[tag].frames[0].texture, ...area) };
+  const picture = crop(animations[tag].frames[0].texture, ...area);
+  return { name, picture: closeEdge(picture) };
 }
