@@ -3,6 +3,7 @@ import { Scene } from '@engine/core';
 import { arrange, PAGES, SAMPLE_SIZE, SAMPLES } from '@src/gallery';
 import { expectGolden } from '@tests/helpers/golden';
 import { setUpGui, useDevice } from '@tests/helpers/gui';
+import { isOldBrowser } from '@tests/helpers/oldBrowser';
 import { Stage } from '@tests/helpers/stage';
 
 const nothing = () => undefined;
@@ -25,7 +26,12 @@ describe('the gallery', () => {
       const { page, height } = arrange(build(nothing), width);
       const stage = new Stage(width, height, { scene: new Scene([page]) });
       stage.render(2);
-      await expectGolden(stage.canvas, `gui/${id}-${device}`);
+      // Inputs are 67.2 pixels high on phones, as in the game. That fraction
+      // is blended a little differently without OffscreenCanvas.
+      const isBlended = id === 'text-inputs' && device === 'phone';
+      if (!(isOldBrowser && isBlended)) {
+        await expectGolden(stage.canvas, `gui/${id}-${device}`);
+      }
     });
   });
 
