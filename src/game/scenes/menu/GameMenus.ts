@@ -4,7 +4,15 @@ import { LevelProgressionManager, type GameMode } from '@game/progression';
 import { AuthStateManager, SettingsService } from '@game/services';
 import { DeviceSettings } from '@game/settings';
 import { isUprightPhone } from '@game/screen';
-import { Group, OptionPicker, ProgressBar, Text } from '@gui';
+import {
+  Group,
+  ProgressBar,
+  RibbonTabs,
+  Text,
+  type IconName,
+  type Tab,
+} from '@gui';
+import CharacterSelectionManager from '../../CharacterSelectionManager';
 import { SETTING_KEYS } from '../../services/appwrite/SettingsService';
 import LoginScene from '../auth/LoginScene';
 import RegisterScene from '../auth/RegisterScene';
@@ -15,8 +23,8 @@ import type SignScene from '../SignScene';
 import { CAPTAIN_LINES } from './captainLines';
 import { Island, SpeedCheck, type Place } from './island';
 import LevelMap from './LevelMap';
-import type { MenuItem, MenuOptions } from './Menu';
-import { createSettingsItems } from './settingsItems';
+import type { MenuItem, MenuOptions, SingleItem } from './Menu';
+import { createCharacterPicture, createSettings } from './settingsItems';
 
 const MODES: GameMode[] = ['html', 'css'];
 const NAMES: Record<GameMode, string> = { html: 'HTML', css: 'CSS' };
@@ -40,16 +48,19 @@ const countLevels = (count: number, name = '') =>
   `${count} ${name}level${count === 1 ? '' : 's'}`;
 
 const text = (words: string): MenuItem => ({ type: 'text', text: words });
+/** Words on a piece of paper */
+const note = (...lines: string[]): MenuItem => ({
+  type: 'card',
+  items: lines.map(text),
+});
 
 /** Why no level can be played */
-const createClosedText = () =>
-  text(
-    SettingsService.isLoaded
-      ? 'The levels are closed right now.'
-      : 'Could not reach the server.'
-  );
+const getClosedText = () =>
+  SettingsService.isLoaded
+    ? 'The levels are closed right now.'
+    : 'Could not reach the server.';
 
-const COLUMN_GAP = 8;
+const COLUMN_GAP = 7;
 
 /** A bar for each mode, with everything in columns */
 function createProgressTable(done: Record<GameMode, number>): Group {
@@ -63,7 +74,7 @@ function createProgressTable(done: Record<GameMode, number>): Group {
       label: `${NAMES[mode]} levels finished`,
       value: done[mode],
       max,
-      length: isUprightPhone() ? 52 : 110,
+      length: 52,
       color: 'green',
     });
     return { name, bar, count };
@@ -234,61 +245,57 @@ export class GameMenus {
     const { unsavedCount } = progression;
     const isOpen = await SettingsService.isPlayEnabled();
 
-    const items: MenuItem[] = message ? [text(message)] : [];
+    const items: MenuItem[] = message ? [note(message)] : [];
     if (isOpen) {
       items.push(...this.createPlayItems());
     } else {
-      items.push(createClosedText(), {
+      items.push(note(getClosedText()), {
         type: 'button',
         label: SettingsService.isLoaded ? 'Check again' : 'Try again',
+        icon: 'hourglass',
+        look: 'main',
         autofocus: true,
         action: () => void this.retry(() => SettingsService.refreshAll()),
       });
     }
-    items.push(
-      {
-        type: 'row',
-        items: [
-          {
-            type: 'button',
-            label: 'Map',
-            icon: 'levels',
-            variant: 'secondary',
-            autofocus: isOpen && !MODES.some(mode => this.canPlay(mode)),
-            action: () => void this.openMap(),
-          },
-          {
-            type: 'button',
-            label: 'Settings',
-            icon: 'settings',
-            variant: 'secondary',
-            action: () => this.openSettings(() => void this.openMain()),
-          },
-          {
-            type: 'button',
-            label: 'Profile',
-            icon: 'trophy',
-            variant: 'secondary',
-            action: () => this.openProfile(),
-          },
-        ],
-      },
-      {
-        type: 'row',
-        items: [
-          { type: 'text', text: shorten(AuthStateManager.userEmail ?? '') },
-          {
-            type: 'button',
-            label: 'Log out',
-            variant: 'text',
-            action: () =>
-              void this.logOut('beach', error => this.openMain(error)),
-          },
-        ],
-      }
-    );
+    items.push(note(shorten(AuthStateManager.userEmail ?? '')));
+
     const canPlay = MODES.some(mode => this.canPlay(mode));
-    this.showMenu('beach', this.chooseLine(isOpen, canPlay, 'main'), items);
+    const tile = (
+      label: string,
+      icon: IconName,
+      action: () => void,
+      autofocus = false
+    ) =>
+      ({
+        type: 'button',
+        look: 'tile',
+        variant: 'secondary',
+        label,
+        icon,
+        action,
+        autofocus,
+      }) as const;
+    const tiles = [
+      tile('Map', 'levels', () => void this.openMap(), isOpen && !canPlay),
+      tile('Settings', 'settings', () =>
+        this.openSettings(() => void this.openMain())
+      ),
+      tile('Profile', 'trophy', () => this.openProfile()),
+    ];
+    this.showMenu('beach', this.chooseLine(isOpen, canPlay, 'main'), items, {
+      paper: 'none',
+      second: isUprightPhone()
+        ? { items: [{ type: 'row', items: tiles }], place: 'below' }
+        : { items: tiles, place: 'right' },
+      ways: [
+        {
+          label: 'Log out',
+          action: () =>
+            void this.logOut('beach', error => this.openMain(error)),
+        },
+      ],
+    });
 
     // Only now it is certain whether the last win could be saved
     await this.retry(() => progression.saveAgain(), unsavedCount);
@@ -331,8 +338,10 @@ export class GameMenus {
 
     if (!isLoaded) {
       items.push(
-        text('Could not load your progress.'),
-        text('This is what this computer remembers:'),
+        note(
+          'Could not load your progress.',
+          'This is what this computer remembers:'
+        ),
         {
           type: 'button',
           label: 'Try again',
@@ -342,29 +351,34 @@ export class GameMenus {
       );
     } else if (unsavedCount > 0) {
       items.push(
-        text(
+        note(
           `${countLevels(unsavedCount)} ${unsavedCount === 1 ? 'is' : 'are'} not saved yet. Will try again.`
         )
       );
     }
     if (modes.length === 0) {
-      items.push(text(`All ${ALL_LEVELS} levels finished!`));
+      items.push(note(`All ${ALL_LEVELS} levels finished!`));
     }
 
     modes.forEach((mode, i) => {
       const level = this.nextLevel(mode);
       const name = `${NAMES[mode]} level ${level}`;
       const isMain = i === 0 && isLoaded;
+      const isStart = level === 1;
+      const start = `Start ${NAMES[mode]}`;
       items.push({
         type: 'button',
-        label:
-          level === 1
-            ? `Start ${NAMES[mode]}`
-            : i === 0
-              ? `Continue - ${name}`
-              : name,
-        variant: isMain ? 'primary' : 'secondary',
-        isLarge: isMain,
+        ...(isMain
+          ? {
+              label: isStart ? start : 'Continue',
+              detail: isStart ? undefined : name,
+              look: 'main',
+            }
+          : {
+              label: isStart ? start : i === 0 ? `Continue - ${name}` : name,
+              variant: 'secondary',
+            }),
+        icon: 'play',
         autofocus: isMain,
         action: () => this.play(mode, level, 'main'),
       });
@@ -378,11 +392,13 @@ export class GameMenus {
     isTabFocused = false
   ): Promise<void> {
     const isOpen = await SettingsService.isPlayEnabled();
-    const tabs = new OptionPicker(
-      MODES.map(value => ({
-        value,
-        label: `${NAMES[value]} ${this.nextLevel(value) - 1}/${LEVELS_OF[value].length}`,
-      })),
+    const createTab = (value: GameMode): Tab<GameMode> => ({
+      value,
+      label: `${NAMES[value]} ${this.nextLevel(value) - 1}/${LEVELS_OF[value].length}`,
+    });
+    const tabs = new RibbonTabs(
+      new Vector(),
+      [createTab('html'), createTab('css')],
       mode,
       value => void this.openMap(value, true)
     );
@@ -398,7 +414,7 @@ export class GameMenus {
       'hill',
       this.chooseLine(isOpen, this.canPlay(mode), 'map'),
       [
-        ...(isOpen ? [] : [createClosedText()]),
+        ...(isOpen ? [] : [text(getClosedText())]),
         {
           type: 'custom',
           element: tabs,
@@ -433,7 +449,7 @@ export class GameMenus {
 
   /** @param isPlayStyleFocused After choosing another style, to choose again */
   private openSettings(onBack: () => void, isPlayStyleFocused = false): void {
-    const items = createSettingsItems({
+    const { items, second } = createSettings({
       isNarrow: isUprightPhone(),
       isPlayStyleFocused,
       onPlayStyleChange: () => {
@@ -446,17 +462,31 @@ export class GameMenus {
     this.showMenu('settings', CAPTAIN_LINES.settings, items, {
       title: 'Settings',
       style: 'yellow',
+      paper: 'none',
+      second,
       onBack,
     });
   }
 
   private openProfile(message?: string): void {
     const done = this.countFinished();
-    const items: MenuItem[] = message ? [text(message)] : [];
-    items.push(text(shorten(AuthStateManager.userEmail ?? '')), {
-      type: 'custom',
-      element: createProgressTable(done),
-    });
+    const items: MenuItem[] = message ? [note(message)] : [];
+    items.push(note(shorten(AuthStateManager.userEmail ?? '')));
+
+    const table: SingleItem = {
+      type: 'card',
+      items: [{ type: 'custom', element: createProgressTable(done) }],
+    };
+    const character =
+      CharacterSelectionManager.getInstance().getSelectedCharacterType();
+    const portrait: SingleItem = {
+      type: 'card',
+      items: [{ type: 'custom', element: createCharacterPicture(character) }],
+    };
+    // Upright phones have no space for it beside the table
+    items.push(
+      isUprightPhone() ? table : { type: 'row', items: [portrait, table] }
+    );
 
     const started = MODES.filter(mode => done[mode] > 0);
     if (started.length > 0) {
@@ -470,18 +500,20 @@ export class GameMenus {
         })),
       });
     }
-    items.push({
-      type: 'button',
-      label: 'Log out',
-      action: () =>
-        void this.logOut('profile', error => this.openProfile(error)),
-    });
 
     const line = started.length > 0 ? 'profile' : 'newProfile';
     this.showMenu('profile', CAPTAIN_LINES[line], items, {
       title: 'Profile',
       style: 'yellow',
+      paper: 'none',
       onBack: () => void this.openMain(),
+      ways: [
+        {
+          label: 'Log out',
+          action: () =>
+            void this.logOut('profile', error => this.openProfile(error)),
+        },
+      ],
     });
   }
 
@@ -498,26 +530,28 @@ export class GameMenus {
       place,
       CAPTAIN_LINES.confirm,
       [
-        ...lines.map(text),
+        note(...lines),
         {
           type: 'row',
           items: [
             {
               type: 'button',
               label: 'Cancel',
+              icon: 'left',
               autofocus: true,
               action: onCancel,
             },
             {
               type: 'button',
               label: confirmLabel,
-              variant: 'secondary',
+              icon: 'close',
+              variant: 'danger',
               action: onConfirm,
             },
           ],
         },
       ],
-      { title, style: 'yellow', onBack: onCancel }
+      { title, style: 'yellow', paper: 'none', onBack: onCancel }
     );
   }
 

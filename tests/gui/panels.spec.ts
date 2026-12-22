@@ -206,12 +206,24 @@ describe('OutlinedWindow', () => {
   const content = new Vector(80, 40);
 
   it('has a size with everything that sticks out, also after a change', () => {
-    const logo = new Group(here(), new Vector(150, 30), [
-      new Panel(here(), new Vector(150, 30), 'paper'),
-    ]);
-    for (const options of [{}, { title: 'HELLO', onBack: vi.fn() }, { logo }]) {
+    const createLogo = () =>
+      new Group(here(), new Vector(150, 30), [
+        new Panel(here(), new Vector(150, 30), 'paper'),
+      ]);
+    const ribbon = [{ text: 'EXIT', onClick: vi.fn() }];
+    for (const options of [
+      {},
+      { title: 'HELLO', onBack: vi.fn() },
+      { logo: createLogo() },
+      { logo: createLogo(), ribbon },
+      { second: { content: new Sign(here(), 'MORE'), place: 'right' }, ribbon },
+      {
+        second: { content: new Sign(here(), 'MORE'), place: 'below' },
+        logo: createLogo(),
+      },
+    ] as const) {
       const window = new OutlinedWindow(here(), content, options);
-      const stage = mount(window, 250, 220);
+      const stage = mount(window, 320, 260);
       for (const size of [content, new Vector(120, 70)]) {
         window.setContentSize(size);
         const { x, y, width, height } = painted(stage);
@@ -221,6 +233,39 @@ describe('OutlinedWindow', () => {
         expect(y + height).toBeLessThanOrEqual(20 + window.height);
       }
     }
+  });
+
+  it('makes a second board fit to the first', () => {
+    const create = (place: 'right' | 'below', first: Vector) => {
+      const second = new Group(here(), new Vector(50, 60));
+      const window = new OutlinedWindow(here(), first, {
+        second: { content: second, place },
+      });
+      mount(window);
+      const boards = [window['window'], window['second']!];
+      return { window, second, boards };
+    };
+    // Whichever is bigger decides
+    for (const first of [content, new Vector(80, 100)]) {
+      const { boards, second, window } = create('right', first);
+      const [a, b] = boards;
+      expect(b.height).toBe(a.height);
+      expect(b.position.y).toBe(a.position.y);
+      expect(b.position.x).toBeGreaterThanOrEqual(a.position.x + a.width);
+      // In the middle
+      for (const [board, node, height] of [
+        [a, window.content, first.height],
+        [b, second, 60],
+      ] as const) {
+        const above = node.position.y - board.content.position.y;
+        const below = board.content.height - height - above;
+        expect(Math.abs(above - below)).toBeLessThanOrEqual(1);
+      }
+    }
+    const [a, b] = create('below', content).boards;
+    expect(b.width).toBe(a.width);
+    expect(b.position.x).toBe(a.position.x);
+    expect(b.position.y).toBeGreaterThanOrEqual(a.position.y + a.height);
   });
 
   it('has a back button only when it does something', () => {

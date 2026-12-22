@@ -256,7 +256,7 @@ describe('The island behind the menus', () => {
     expect(page.island).toBeUndefined();
     page.game.tap('Escape');
     page.find('Exit').click();
-    await vi.waitFor(() => expect(page.names()).toContain('Map'));
+    await vi.waitFor(() => expect(page.names()).toContain('Profile'));
     // There is nothing to come from, so the view does not move
     expect(page.island!['glide']).toBeUndefined();
     expect(cameraOf(page)).toEqual(start0);
@@ -857,7 +857,7 @@ describe('What the captain says', () => {
     page.game.step(2);
     page.game.tap('Escape');
     page.find('Exit').click();
-    await vi.waitFor(() => expect(page.names()).toContain('Map'));
+    await vi.waitFor(() => expect(page.names()).toContain('Profile'));
     page.game.step(2);
     expect(wordsOf(page)).toBe('Where to?');
   });

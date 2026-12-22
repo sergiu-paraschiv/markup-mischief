@@ -2,13 +2,13 @@ import { Element, GlobalContext, Query, Vector } from '@engine/core';
 import { AnimatedSprite, Node2D } from '@engine/elements';
 import type { AssetsMap } from '@engine/loaders';
 import { DeviceSettings, type FontStyle, type PlayStyle } from '@game/settings';
-import { Group, OptionPicker, Text, type Option } from '@gui';
+import { Group, OptionPicker, Sign, Text, type Option } from '@gui';
 import CharacterSelectionManager, {
   AVAILABLE_CHARACTERS,
   type CharacterType,
 } from '../../CharacterSelectionManager';
 import { CHARACTER_ASSET_MAP } from '../../entities/characters/Player1';
-import type { MenuItem } from './Menu';
+import type { MenuItem, MenuOptions, SingleItem } from './Menu';
 
 const FONTS: Option<FontStyle>[] = [
   { value: 'pixel', label: 'Pixel' },
@@ -20,6 +20,9 @@ const PLAY_STYLES: Option<PlayStyle>[] = [
 ];
 
 const PICTURE_BUTTON = new Vector(64, 42);
+const PICTURE_BUTTON_ON_PHONES = new Vector(64, 38);
+/** As wide as the longest name needs */
+const NAME_WIDTH = 92;
 /** How far down in their pictures the characters stand */
 const GROUND = 64;
 /** How big they are, in the middle of their pictures */
@@ -32,7 +35,7 @@ const CHARACTER_SIZES: Record<
   FierceTooth: { width: 33, height: 32 },
 };
 
-function createCharacterPicture(type: CharacterType): Node2D {
+export function createCharacterPicture(type: CharacterType): Node2D {
   const asset = CHARACTER_ASSET_MAP[type];
   const animation =
     GlobalContext.get<AssetsMap>('assets')[asset].animations['Idle'];
@@ -45,7 +48,7 @@ function createCharacterPicture(type: CharacterType): Node2D {
   return new Group(new Vector(), new Vector(width, height), [character]);
 }
 
-export interface SettingsItemsOptions {
+export interface SettingsOptions {
   /** In a level, for what cannot change there */
   isInLevel?: boolean;
   /** Below each other, for upright phones */
@@ -57,28 +60,34 @@ export interface SettingsItemsOptions {
 }
 
 /** The settings of this device, for the main menu and for levels */
-export function createSettingsItems({
+export function createSettings({
   isInLevel = false,
   isNarrow = false,
   onCharacterChange,
   onPlayStyleChange,
   isPlayStyleFocused = false,
-}: SettingsItemsOptions): MenuItem[] {
+}: SettingsOptions): { items: MenuItem[] } & Pick<MenuOptions, 'second'> {
   const characters = CharacterSelectionManager.getInstance();
   const settings = DeviceSettings.getInstance();
 
+  const getName = () =>
+    AVAILABLE_CHARACTERS.find(
+      ({ type }) => type === characters.getSelectedCharacterType()
+    )!.name.toUpperCase();
+  const name = new Sign(new Vector(), getName(), { width: NAME_WIDTH });
   const characterPicker = new OptionPicker(
     AVAILABLE_CHARACTERS.map(({ type, name }) => ({
       value: type,
       label: name,
       picture: {
-        size: PICTURE_BUTTON,
+        size: isNarrow ? PICTURE_BUTTON_ON_PHONES : PICTURE_BUTTON,
         create: () => createCharacterPicture(type),
       },
     })),
     characters.getSelectedCharacterType(),
     type => {
       characters.setSelectedCharacterType(type);
+      name.setText(getName());
       onCharacterChange?.();
     },
     isNarrow ? 'column' : 'row'
@@ -96,13 +105,10 @@ export function createSettingsItems({
         ? undefined
         : () => characterPicker.selectedButton,
     },
-    {
-      type: 'row',
-      items: [
-        { type: 'text', text: 'Font' },
-        { type: 'custom', element: fontPicker },
-      ],
-    },
+    { type: 'custom', element: name },
+  ];
+  const choices: [string, SingleItem][] = [
+    ['Font', { type: 'custom', element: fontPicker }],
   ];
   if (!isInLevel) {
     const stylePicker = new OptionPicker(
@@ -113,21 +119,41 @@ export function createSettingsItems({
         onPlayStyleChange?.();
       }
     );
-    items.push({
-      type: 'row',
-      items: [
-        { type: 'text', text: 'Game' },
-        {
-          type: 'custom',
-          element: stylePicker,
-          autofocus: isPlayStyleFocused
-            ? () => stylePicker.selectedButton
-            : undefined,
-        },
-      ],
-    });
+    choices.push([
+      'Game',
+      {
+        type: 'custom',
+        element: stylePicker,
+        autofocus: isPlayStyleFocused
+          ? () => stylePicker.selectedButton
+          : undefined,
+      },
+    ]);
   }
-  return items;
+
+  const rows = choices.map(
+    ([text, picker]): MenuItem => ({
+      type: 'row',
+      items: [{ type: 'sign', text }, picker],
+    })
+  );
+  if (isNarrow) {
+    // There is not enough height for a second board
+    return { items: [...items, ...rows] };
+  }
+  if (rows.length === 1) {
+    return { items, second: { items: rows, place: 'below' } };
+  }
+  const columns = choices.map(
+    ([text, picker]): SingleItem => ({
+      type: 'column',
+      items: [{ type: 'sign', text }, picker],
+    })
+  );
+  return {
+    items,
+    second: { items: [{ type: 'row', items: columns }], place: 'below' },
+  };
 }
 
 /** Changes the font of everything that is on screen with this element */

@@ -24,12 +24,16 @@ http://localhost:4300. Each page also shows how to use its control.
 - **Sizes are in pixels of the art, on every device.** Never make a part of a
   control bigger: its corners and lines would not fit any more. The game zooms
   whole menus until they fill the screen. Where that does not happen, like in a
-  level, put the control into `new Magnifier(control, getUiScale())`. It
-  enlarges everything: art, words, gaps, and what can be pressed.
+  level, put the control into a `Magnifier`. It enlarges everything: art, words,
+  gaps, and what can be pressed. Levels use 2 on every device
+  (`GameUIManager.ts`), the gallery uses `getUiScale()`.
 - **Menus should be narrow on upright phones**, because then they are shown
   bigger. `isUprightPhone()` in `src/game/screen` tells.
 - **Arrow keys move the focus.** Menus call `moveFocus()` for them. It finds the
-  next button or input by its place on the screen.
+  next button or input by its place on the screen, also on a second board.
+- **One main thing per menu.** `createMainButton()` for it, `createTileButton()`
+  on a second board for what is next to it, and a ribbon over the corner for ways
+  out. `OutlinedWindow` puts these together.
 - **Fingers need 44 pixels.** `coverWithElement(…, true)` makes the element
   at least 26 pixels of the art big on phones, which are shown 1.7 times as big
   or more in most menus.

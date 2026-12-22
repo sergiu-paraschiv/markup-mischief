@@ -10,6 +10,7 @@ import {
   Panel,
   ProgressBar,
   Ribbon,
+  RibbonTabs,
   Sign,
   SlotGrid,
   StepTrail,
@@ -124,7 +125,11 @@ export const windowsPage: Page = {
 })
 window.content.addChild(...)
 // As big as its content, with a light line around everything
-new OutlinedWindow(position, contentSize, { title: 'SETTINGS' })`,
+new OutlinedWindow(position, contentSize, {
+  title: 'SETTINGS',
+  second: { content, place: 'right' },   // another board, or 'below'
+  ribbon: [{ text: 'EXIT', onClick: () => exit() }],
+})`,
   build: log => {
     const plain = new Window(here(), new Vector(150, 110), {
       title: 'OPTIONS',
@@ -173,6 +178,14 @@ new OutlinedWindow(position, contentSize, { title: 'SETTINGS' })`,
       })),
       { caption: 'With an outline', node: outlined },
       { caption: 'With a logo', node: withLogo },
+      ...(['right', 'below'] as const).map(place => ({
+        caption: `Second board: ${place}`,
+        node: new OutlinedWindow(here(), new Vector(70, 40), {
+          title: 'TWO',
+          second: { content: new Sign(here(), 'MORE'), place },
+          ribbon: [{ text: 'EXIT', onClick: () => log('Exit') }],
+        }),
+      })),
     ];
   },
 };
@@ -201,7 +214,11 @@ new Ribbon(position, [
 ], { start: 'torn' })
 new Ribbon(position, [{ text: 'LEVELS', icon: 'levels' }], {
   style: 'scroll', height: 50,
-})`,
+})
+new RibbonTabs(position, [
+  { value: 'html', label: 'HTML' },
+  { value: 'css', label: 'CSS' },
+], 'html', mode => show(mode))`,
   build: log => {
     const button = (text: string) => ({
       text,
@@ -268,6 +285,19 @@ new Ribbon(position, [{ text: 'LEVELS', icon: 'levels' }], {
           { style: 'scroll', height: 70, tails: 'up', end: 'torn' }
         ),
       },
+      ...(['left', 'right'] as const).map((side, i) => ({
+        caption: `tabs, ${side} one`,
+        isFirst: i === 0,
+        node: new RibbonTabs(
+          here(),
+          [
+            { value: 'left', label: 'HTML 22/50' },
+            { value: 'right', label: 'CSS 4/50' },
+          ],
+          side,
+          value => log(`Tab: ${value}`)
+        ),
+      })),
     ];
   },
 };

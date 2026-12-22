@@ -213,7 +213,8 @@ describe('What a scene needs on screen', () => {
         // Covers half of the board on purpose
         ({ width }) => width < 300
       );
-      expect(buttons).toHaveLength(2);
+      // The menu, the solution and the current result
+      expect(buttons).toHaveLength(3);
       const sky = 9 * 32 - 20; // Tags stand on platforms below this
       const rocks = 20 * 32; // Right of the ground
       for (const button of buttons) {
@@ -227,57 +228,67 @@ describe('What a scene needs on screen', () => {
   );
 });
 
-describe('The menu in a level on a phone', () => {
-  it('is twice as big, and fits', async () => {
-    await loadGameAssets();
-    GlobalContext.set('deviceInfo', { isMobile: true } as DeviceInfo);
-    const game = new Game();
-    const scene = game.load(new GameLevelScene('html', 3));
-    const before = Query.childrenByType(SpriteButton, scene);
-    game.step();
-    before
-      .find(button => button.getButtonElement().ariaLabel === 'Menu')!
-      .activate();
-    const buttons = Query.childrenByType(SpriteButton, scene).filter(
-      button => !before.includes(button)
-    );
-    expect(buttons.length).toBeGreaterThan(1);
-    for (const button of buttons) {
-      expect(button.globalScale).toBe(2);
-      expect(inside(rectOf(button), LEVEL)).toBe(true);
+describe('The menus in a level', () => {
+  it.each([true, false])(
+    'are twice as big, and fit (on a phone: %s)',
+    async isMobile => {
+      await loadGameAssets();
+      GlobalContext.set('deviceInfo', { isMobile } as DeviceInfo);
+      const game = new Game();
+      const scene = game.load(new GameLevelScene('html', 3));
+      const before = Query.childrenByType(SpriteButton, scene);
+      const find = (label: string) =>
+        Query.childrenByType(SpriteButton, scene).find(
+          button => button.getButtonElement().ariaLabel === label
+        )!;
+      game.step();
+      for (const label of ['Menu', 'Settings']) {
+        find(label).activate();
+        const buttons = Query.childrenByType(SpriteButton, scene).filter(
+          button => !before.includes(button)
+        );
+        expect(buttons.length).toBeGreaterThan(2);
+        for (const button of buttons) {
+          expect(button.globalScale).toBe(2);
+          expect(inside(rectOf(button), LEVEL)).toBe(true);
+        }
+      }
     }
-  });
+  );
 });
 
-describe('The sign after a win on an upright phone', () => {
-  it('is three times as big, because the level is so small there', async () => {
+describe('The signs in a level on an upright phone', () => {
+  it('are three times as big, because the level is so small there', async () => {
     await loadGameAssets();
     GlobalContext.set('deviceInfo', { isMobile: true });
     vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
     vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(664);
-    const scene = new Game().load(
-      new GameLevelScene('html', 23, { onNext: noop, onMap: noop })
-    );
-    const before = Query.childrenByType(SpriteButton, scene);
-    scene['uiManager']!.showWinMenu();
-    const buttons = Query.childrenByType(SpriteButton, scene).filter(
-      button => !before.includes(button)
-    );
-    expect(buttons).toHaveLength(2);
-    for (const button of buttons) {
-      expect(button.globalScale).toBe(3);
-      expect(inside(rectOf(button), LEVEL)).toBe(true);
+    for (const [open, count] of [
+      ['showWinMenu', 2],
+      ['showPauseMenu', 3],
+    ] as const) {
+      const scene = new Game().load(
+        new GameLevelScene('html', 23, { onNext: noop, onMap: noop })
+      );
+      const before = Query.childrenByType(SpriteButton, scene);
+      scene['uiManager']![open]();
+      const buttons = Query.childrenByType(SpriteButton, scene).filter(
+        button => !before.includes(button)
+      );
+      expect(buttons).toHaveLength(count);
+      for (const button of buttons) {
+        expect(button.globalScale).toBe(3);
+        expect(inside(rectOf(button), LEVEL)).toBe(true);
+      }
     }
   });
 });
 
 describe('The trail in a level', () => {
-  it.each([
-    { device: 'computer', scale: 1 },
-    { device: 'phone', scale: 2 },
-  ])(
-    'is under the floor, beside the name of the level, on a $device',
-    async ({ device, scale }) => {
+  const scale = 2;
+  it.each(['computer', 'phone'])(
+    'is under the floor, beside the name of the level, on a %s',
+    async device => {
       await loadGameAssets();
       GlobalContext.set('deviceInfo', { isMobile: device === 'phone' });
       const scene = new Game().load(new GameLevelScene('html', 50));
@@ -291,7 +302,7 @@ describe('The trail in a level', () => {
       expect(bottom).toBeLessThanOrEqual(LEVEL.y + LEVEL.height);
       expect(place.x).toBeGreaterThan(LEVEL.x);
       const name = Query.childrenByType(Text, scene).find(
-        ({ text }) => text === 'Level 50'
+        ({ text }) => text === 'LEVEL 50'
       )!;
       expect(overlap(place, rectOf(name))).toBe(false);
     }

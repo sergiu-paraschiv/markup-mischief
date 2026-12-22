@@ -99,24 +99,24 @@ const LAYOUTS: Record<ScreenKind, Layout> = {
     margin: 8,
     beside: 60,
     signs: {
-      jetty: [246, 207],
-      beach: [223, 203],
-      hill: [340, 219],
-      settings: [254, 149],
-      profile: [237, 151],
+      jetty: [247, 184],
+      beach: [267, 191],
+      hill: [340, 216],
+      settings: [242, 174],
+      profile: [239, 150],
     },
   },
   sideways: {
     view: [348, 230],
     gap: 4,
     margin: 2,
-    beside: 60,
+    beside: 76,
     signs: {
-      jetty: [246, 207],
-      beach: [225, 206],
-      hill: [340, 220],
-      settings: [254, 151],
-      profile: [237, 154],
+      jetty: [247, 184],
+      beach: [267, 193],
+      hill: [340, 217],
+      settings: [242, 176],
+      profile: [240, 152],
     },
   },
   upright: {
@@ -125,11 +125,11 @@ const LAYOUTS: Record<ScreenKind, Layout> = {
     margin: 2,
     beside: 0,
     signs: {
-      jetty: [176, 207],
-      beach: [186, 254],
-      hill: [180, 320],
-      settings: [171, 251],
-      profile: [179, 183],
+      jetty: [177, 184],
+      beach: [186, 256],
+      hill: [172, 317],
+      settings: [177, 250],
+      profile: [181, 146],
     },
   },
 };
@@ -151,9 +151,13 @@ const OTHERS_LIVE = [
 const CHARACTER_WIDTH = 24;
 
 /** On the beach, between the captain and the hatch */
-const CHEST_X = 966;
-/** Below the sign, where that is above the captain */
-const CHEST_X_UPRIGHT = 874;
+const CHEST_X: Record<ScreenKind, number> = {
+  computer: 960,
+  // The main menu needs almost the whole width
+  sideways: 951,
+  // Below the sign, because that is above the captain
+  upright: 874,
+};
 
 /** From the ground to the tail of a balloon, which is just above his hat */
 const BALLOON_HEIGHT = 31;
@@ -312,12 +316,7 @@ export default class Island extends Node2D {
       this.kind = kind;
       this.scenery?.remove();
       this.scenery = createScenery(kind, !wantsNoMotion());
-      this.chest = new Chest(
-        new Vector(
-          kind === 'upright' ? CHEST_X_UPRIGHT : CHEST_X,
-          getHeight('beach')
-        )
-      );
+      this.chest = new Chest(new Vector(CHEST_X[kind], getHeight('beach')));
       this.scenery.addChild(this.chest);
       this.addChild(this.scenery);
       this.camera = undefined;

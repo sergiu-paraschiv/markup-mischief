@@ -30,6 +30,7 @@ The choice is in the settings, and a switch on the server decides how the game s
 ## Menus and settings
 
 - Done: new menus with the GUI library: one click to continue, arrow keys and Escape, and a message for everything that can go wrong. The rest of the design is in `docs/menu-ux.md`.
+- Done: menus that look like the samples of the art pack, with boards next to each other, ribbons and one big button. In a level they are as big as outside.
 - Done: a settings menu, from the main menu and in the middle of a level, to switch character and font (pixel or crisp).
 - Done: a profile page to log out and to reset progress per mode. Resetting asks first.
 - Graphics level, for slow computers. On the first run the game detects a low frame rate and lowers it automatically.

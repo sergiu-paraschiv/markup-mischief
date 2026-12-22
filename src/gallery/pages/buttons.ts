@@ -3,6 +3,8 @@ import {
   ArrowButton,
   Button,
   createIconWordButton,
+  createMainButton,
+  createTileButton,
   IconButton,
   Icon,
   PictureButton,
@@ -67,7 +69,7 @@ export const pictureButtonsPage: Page = {
   id: 'picture-buttons',
   name: 'Picture buttons',
   about:
-    'Buttons with anything on them, like the characters in the settings. An icon with a word is as high as a button with only a word.',
+    'Buttons with anything on them, like the characters in the settings. An icon with a word is as high as a button with only a word. The main button is for what most players want, and tiles are for a few choices next to it.',
   code: `new PictureButton(position, picture, new Vector(64, 42), {
   label: 'Crabby',     // for screen readers
   onClick: () => choose(),
@@ -75,9 +77,13 @@ export const pictureButtonsPage: Page = {
 createIconWordButton(position, 'settings', {
   label: 'Settings',
   onClick: () => open(),
+})
+createTileButton(position, 'levels', new Vector(52, 32), { label: 'Map' })
+createMainButton(position, new Vector(150, 42), {
+  icon: 'play', label: 'Continue', detail: 'HTML level 23',
 })`,
-  build: log =>
-    (['primary', 'secondary'] as const).flatMap(variant => [
+  build: log => [
+    ...(['primary', 'secondary'] as const).flatMap(variant => [
       {
         caption: 'try it',
         isFirst: true,
@@ -117,6 +123,25 @@ createIconWordButton(position, 'settings', {
         ),
       })),
     ]),
+    {
+      caption: 'main button',
+      isFirst: true,
+      node: createMainButton(here(), new Vector(150, 42), {
+        icon: 'play',
+        label: 'Continue',
+        detail: 'HTML level 23',
+        variant: 'primary',
+        onClick: () => log('Continue pressed'),
+      }),
+    },
+    {
+      caption: 'tile',
+      node: createTileButton(here(), 'levels', new Vector(52, 32), {
+        label: 'Map',
+        onClick: () => log('Map pressed'),
+      }),
+    },
+  ],
 };
 
 const caps = (text: string) => new Text(text, 1, 'caps');

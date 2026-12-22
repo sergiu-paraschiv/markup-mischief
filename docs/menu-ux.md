@@ -372,6 +372,20 @@ After step 3 the course has everything it needs. If the walks turn out to be ann
 - The pack has no small ships, so they are drawn (`farShips.ts`), as pale as things far away are.
 - **A chest on the beach opens and closes** when you press it, with the mouse or a finger. It is only for fun, so the keyboard skips it. It stays as it is while you look at other menus.
 
+### A second look
+
+The menus worked, but each was one paper with buttons on it, and in a level they were tiny. Now they are put together like the samples in the gallery. The pictures higher up show the older look; the current one is in `tests/goldens/game`.
+
+- **Things lie on the bare wood.** Papers are pinned to it, and only where there is something to read. The map stays one big paper.
+- **A second board** in the same outline has what is next to the main thing: Map, Settings and Profile on the main menu, font and mode in Settings. On upright phones it is below.
+- **One big button** per menu, in the letters of titles: Continue, Next level, Login.
+- **A ribbon over the corner** is the way out: Log out, Exit, Register.
+- **A ribbon in two parts** switches between two views: HTML and CSS on the map, the solution and the current result in a level.
+- **Settings** has the name of the chosen character on a sign. **Profile** has a picture of them.
+- **Resetting** has a red button, because it cannot be undone.
+- **In a level everything is twice as big**, on computers too, which makes it about as big as the menus outside. The pause menu also shows how far the treasure is. Exit is its only way out of the level.
+- **Arrow keys** go from board to board, also when nothing there is in the same row.
+
 ## Decided
 
 By you, on 22 December 2026:

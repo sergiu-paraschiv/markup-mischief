@@ -287,14 +287,24 @@ describe('Main menu', () => {
     vi.advanceTimersByTime(100);
     const focused = () => nameOf(document.activeElement!);
     expect(focused()).toBe('Start HTML');
-    const seen = ['ArrowDown', 'ArrowDown', 'ArrowRight', 'ArrowUp'].map(
-      key => {
-        page.game.tap(key);
+    const press = (...keys: string[]) =>
+      keys.map(key => {
+        page.game.tap(`Arrow${key}`);
         return focused();
-      }
-    );
-    expect(seen.slice(0, 3)).toEqual(['Start CSS', 'Settings', 'Profile']);
-    expect(seen[3]).toBe('Start CSS');
+      });
+    // To the second board and back, and down to the ribbon
+    expect(press('Down', 'Right', 'Left')).toEqual([
+      'Start CSS',
+      'Settings',
+      'Start CSS',
+    ]);
+    expect(press('Up', 'Right', 'Down', 'Down', 'Down')).toEqual([
+      'Start HTML',
+      'Map',
+      'Settings',
+      'Profile',
+      'Log out',
+    ]);
 
     // Nothing has the focus after a click next to the menu
     (document.activeElement as HTMLElement).blur();
@@ -629,8 +639,10 @@ describe('Settings', () => {
         name => page.find(name)!.getAttribute('aria-pressed') === 'true'
       );
     expect(chosen()).toEqual(['Pink Star']);
+    expect(page.texts()).toContain('PINK STAR');
     page.press('Crabby');
     expect(chosen()).toEqual(['Crabby']);
+    expect(page.texts()).toContain('CRABBY');
     forget();
     expect(
       CharacterSelectionManager.getInstance().getSelectedCharacterType()
@@ -656,7 +668,16 @@ describe('Settings', () => {
     expect(crisp()).toEqual([]);
     page.press('Crisp');
     expect(crisp()).toEqual(
-      ['SETTINGS', 'Font', 'Pixel', 'Crisp', 'Game', 'Story', 'Minimal'].sort()
+      [
+        'SETTINGS',
+        'PINK STAR',
+        'FONT',
+        'Pixel',
+        'Crisp',
+        'GAME',
+        'Story',
+        'Minimal',
+      ].sort()
     );
     expect(places()).toEqual(before);
     page.press('Pixel');
@@ -701,7 +722,7 @@ describe('Profile', () => {
   it('only offers to reset what there is', async () => {
     finish('css', 2);
     const page = await openProfile();
-    expect(page.names()).toEqual(['Reset CSS', 'Log out', 'Back']);
+    expect(page.names()).toEqual(['Reset CSS', 'Back', 'Log out']);
   });
 
   it('asks before resetting, and Enter is the safe answer', async () => {

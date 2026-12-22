@@ -60,6 +60,75 @@ const ICON_GAP = 4;
 /** The same as around the text of a button */
 const PADDING = new Vector(7, 5);
 
+const TILE_GAP = 3;
+
+/** An icon above a word, for a few choices of the same size */
+export function createTileButton(
+  position: Vector,
+  iconName: IconName,
+  size: Vector,
+  options: PictureButtonOptions
+): PictureButton {
+  const icon = new Icon(iconName);
+  const word = new Text(options.label);
+  word.isReadAloud = false;
+  const width = Math.max(icon.width, word.width);
+  icon.position = new Vector(Math.floor((width - icon.width) / 2), 0);
+  word.position = new Vector(
+    Math.floor((width - word.width) / 2),
+    icon.height + TILE_GAP
+  );
+  const content = new Vector(width, icon.height + TILE_GAP + word.height);
+  return new PictureButton(
+    position,
+    new Group(new Vector(), content, [icon, word]),
+    size,
+    options
+  );
+}
+
+const DETAIL_GAP = 5;
+
+export interface MainButtonOptions extends PictureButtonOptions {
+  icon: IconName;
+  /** Says more in a second line */
+  detail?: string;
+}
+
+/** The big one, for what most players want, in the letters of titles */
+export function createMainButton(
+  position: Vector,
+  size: Vector,
+  { icon: iconName, detail, label, ...options }: MainButtonOptions
+): PictureButton {
+  const icon = new Icon(iconName);
+  const title = new Text(label.toUpperCase(), 0, 'hero');
+  const titleWidth = icon.width + ICON_GAP + title.width;
+  const line = detail ? new Text(detail) : undefined;
+  const width = Math.max(titleWidth, line?.width ?? 0);
+
+  const left = Math.floor((width - titleWidth) / 2);
+  icon.position = new Vector(left, Math.floor(title.middle - icon.middle));
+  title.position = new Vector(left + icon.width + ICON_GAP, 0);
+  const lines: Text[] = [icon, title];
+  let { height } = title;
+  if (line) {
+    line.position = new Vector(
+      Math.floor((width - line.width) / 2),
+      height + DETAIL_GAP
+    );
+    height += DETAIL_GAP + line.height;
+    lines.push(line);
+  }
+  lines.forEach(text => (text.isReadAloud = false));
+  return new PictureButton(
+    position,
+    new Group(new Vector(), new Vector(width, height), lines),
+    size,
+    { ...options, label: detail ? `${label} - ${detail}` : label }
+  );
+}
+
 /** An icon and a word, as high as the buttons that only have a word */
 export function createIconWordButton(
   position: Vector,

@@ -264,9 +264,16 @@ describe('Preview', () => {
     game.tap('Control');
     expect(shown(scene)).toBe(scene['winChecker']!.getCurrentHtml());
     expect(shown(scene)).not.toBe('<a> text </a>');
-    click(ui(scene)['solutionToggleButton']);
+    const press = (label: string) =>
+      [...game.root.querySelectorAll('button')]
+        .find(button => nameOf(button) === label)!
+        .click();
+    press('Solution');
     game.step();
     expect(shown(scene)).toBe('<a> text </a>');
+    press('Current result');
+    game.step();
+    expect(shown(scene)).not.toBe('<a> text </a>');
   });
 
   it('includes the CSS in CSS mode', () => {
@@ -278,13 +285,18 @@ describe('Preview', () => {
   });
 
   it('does not flip the preview with space after clicking "Solution"', async () => {
-    const { scene } = play();
-    const button = ui(scene)['solutionToggleButton']!.getButtonElement();
+    const { scene, game } = play();
+    const button = [...game.root.querySelectorAll('button')].find(
+      button => nameOf(button) === 'Current result'
+    )!;
     button.focus(); // what a click does
     button.click();
-    const before = ui(scene)['showSolutionToggle'];
+    game.step();
+    // Longer than it takes to give the focus to something
+    await new Promise(resolve => setTimeout(resolve, 150));
+    expect(document.activeElement).toBe(document.body);
     await userEvent.keyboard(' ');
-    expect(ui(scene)['showSolutionToggle'] !== before).toBe(false);
+    expect(ui(scene)['solutionTabs']!.selected).toBe('result');
   });
 });
 
@@ -319,8 +331,40 @@ describe('Menus', () => {
     openAndClick(built, 0);
     expect(ui(built.scene).isPauseMenuShown()).toBe(false);
     expect(built.onExit).not.toHaveBeenCalled();
-    openAndClick(built, 2);
+    built.game.tap('Escape');
+    click(byLabel(built.scene, 'Exit'));
     expect(built.onExit).toHaveBeenCalledTimes(1);
+    expect(built.onMap).not.toHaveBeenCalled();
+  });
+
+  it('has only one way out of the level', () => {
+    const { game, scene } = play();
+    const before = new Set(Query.childrenByType(SpriteButton, scene));
+    game.tap('Escape');
+    const names = Query.childrenByType(SpriteButton, scene)
+      .filter(button => !before.has(button))
+      .map(button => nameOf(button.getButtonElement()));
+    expect(names).toEqual(['Continue - HTML level 1', 'Settings', 'Exit']);
+  });
+
+  it.each([
+    { finished: 22, text: '8 more levels to the Blue Diamond' },
+    { finished: 30, text: 'You found the Blue Diamond!' },
+  ])('says how far it is: $text', ({ finished, text }) => {
+    const { game, scene } = play('html', 23, true, false, finished);
+    game.tap('Escape');
+    const texts = Query.childrenByType(Text, scene).map(({ text }) => text);
+    expect(texts).toContain(text);
+    expect(texts).toContain('HTML level 23');
+  });
+
+  it('only has the number in minimal mode', () => {
+    DeviceSettings.getInstance().playStyle = 'minimal';
+    const { game, scene } = play('html', 23, true, false, 22);
+    game.tap('Escape');
+    const texts = Query.childrenByType(Text, scene).map(({ text }) => text);
+    expect(texts).toContain('22 of 50 done');
+    expect(Query.childrenByType(StepTrail, scene)).toHaveLength(0);
   });
 
   const byLabel = (scene: GameLevelScene, label: string) =>
@@ -333,25 +377,28 @@ describe('Menus', () => {
     const { game, scene } = built;
     openAndClick(built, 1);
     expect(byLabel(scene, 'Crabby')).toBeDefined();
-    expect(byLabel(scene, 'Continue')).toBeUndefined();
+    expect(byLabel(scene, 'Continue - HTML level 1')).toBeUndefined();
     // It decides about everything around the levels
     expect(byLabel(scene, 'Minimal')).toBeUndefined();
     click(byLabel(scene, 'Back'));
-    expect(byLabel(scene, 'Continue')).toBeDefined();
+    expect(byLabel(scene, 'Continue - HTML level 1')).toBeDefined();
     click(byLabel(scene, 'Settings'));
     game.tap('Escape');
     expect(byLabel(scene, 'Crabby')).toBeUndefined();
-    expect(byLabel(scene, 'Continue')).toBeDefined();
+    expect(byLabel(scene, 'Continue - HTML level 1')).toBeDefined();
     game.tap('Escape');
     expect(ui(scene).isPauseMenuShown()).toBe(false);
     // And from the settings to the menu again, not to them
     game.tap('Escape');
-    expect(byLabel(scene, 'Continue')).toBeDefined();
+    expect(byLabel(scene, 'Continue - HTML level 1')).toBeDefined();
   });
 
   it('crisp text shows at once, but not through the menu', () => {
     const built = play('html', 1, true, true);
-    const levelName = () => ui(built.scene)['levelNameText']!.position;
+    const levelName = () =>
+      Query.childrenByType(Text, built.scene).find(
+        ({ text }) => text === 'LEVEL 1'
+      )!.position;
     const before = levelName();
     openAndClick(built, 1);
     click(byLabel(built.scene, 'Crisp'));
@@ -360,7 +407,7 @@ describe('Menus', () => {
     const find = (label: string) => texts.find(e => e.textContent === label)!;
     expect(find('Crisp').style.clipPath).toBe('');
     expect(find('Menu')).toBeUndefined(); // that button is hidden
-    expect(find('Solution')).toBeDefined();
+    expect(find('SOLUTION')).toBeDefined();
     expect(levelName()).toEqual(before);
     click(byLabel(built.scene, 'Pixel'));
     built.game.step();

@@ -1,6 +1,6 @@
 import { Node2D } from '@engine/elements';
 import { Vector, GlobalContext } from '@engine/core';
-import LayoutFlex, { FixedSizeLayoutFlex } from '../layout/LayoutFlex';
+import LayoutFlex from '../layout/LayoutFlex';
 import Box from '../layout/Box';
 import Group from '../layout/Group';
 import Layout3Slice from '../layout/Layout3Slice';
@@ -8,8 +8,9 @@ import OutlinedWindow from '../panels/OutlinedWindow';
 import Text from '../text/Text';
 import { wrapWords } from '../text/wrapWords';
 import { AssetsMap } from '@engine/loaders';
-import Button from './Button';
+import { createMainButton } from './PictureButton';
 import Input from './Input';
+import type SpriteButton from './SpriteButton';
 
 export interface FormLayoutConfig {
   title: string;
@@ -36,14 +37,15 @@ export interface FormLayoutConfig {
 
 /** The pieces of paper are wider than what is drawn on them */
 const PAPER_BESIDE_ERROR = 18;
+const MAIN_BUTTON = new Vector(120, 28);
 const ERROR_LINE_HEIGHT = 16;
 
 export default class FormLayout extends Node2D {
   private readonly window: OutlinedWindow;
   private formLayout: LayoutFlex;
   private inputElements = new Map<string, Input>();
-  private mainButton: Button;
-  private secondaryButtons: Button[] = [];
+  private mainButton: SpriteButton;
+  private secondaryButtons: SpriteButton[] = [];
   private errorPlaceholder: Box;
   private formElement: HTMLFormElement;
   private autofocusInput: Input | undefined;
@@ -105,71 +107,33 @@ export default class FormLayout extends Node2D {
     this.formLayout.addChild(this.errorPlaceholder);
 
     // Main action button
-    const mainButtonText = new Text(config.mainAction.label);
-    this.mainButton = new Button(new Vector(0, 0), mainButtonText, 'primary');
+    this.mainButton = createMainButton(new Vector(), MAIN_BUTTON, {
+      icon: 'right',
+      label: config.mainAction.label,
+      variant: 'primary',
+    });
     this.formLayout.addChild(this.mainButton);
 
     // Set button type to submit and append to form
     this.mainButton.setButtonType('submit');
     this.formElement.appendChild(this.mainButton.getButtonElement());
 
-    // Secondary action buttons (text variant) - horizontal layout
-    if (config.secondaryActions && config.secondaryActions.length > 0) {
-      let secondaryActionsWidth = 0;
-      let secondaryActionsHeight = 0;
-
-      // Create buttons
-      for (const action of config.secondaryActions) {
-        const buttonText = new Text(action.label);
-        const button = new Button(new Vector(0, 0), buttonText, 'text');
-        button.action = action.onAction;
-        this.secondaryButtons.push(button);
-        secondaryActionsWidth += button.width;
-        secondaryActionsHeight = Math.max(
-          secondaryActionsHeight,
-          button.height
-        );
-      }
-
-      // Add gap between buttons
-      const buttonGap = 8;
-      secondaryActionsWidth += buttonGap * (this.secondaryButtons.length - 1);
-
-      // Create horizontal layout for secondary actions with fixed size
-      const secondaryActionsLayout = new FixedSizeLayoutFlex(
-        new Vector(0, 0),
-        new Vector(secondaryActionsWidth, secondaryActionsHeight)
-      );
-      secondaryActionsLayout.flexDirection = 'row';
-      secondaryActionsLayout.alignItems = 'center';
-      secondaryActionsLayout.justifyContent = 'center';
-      secondaryActionsLayout.gap = buttonGap;
-
-      for (const button of this.secondaryButtons) {
-        secondaryActionsLayout.addChild(button);
-      }
-
-      // Wrap in container with margin
-      const topMargin = 8;
-      const bottomMargin = 8;
-      const secondaryActionsContainer = new Group(
-        new Vector(0, 0),
-        new Vector(
-          secondaryActionsWidth,
-          secondaryActionsHeight + topMargin + bottomMargin
-        )
-      );
-      secondaryActionsLayout.position = new Vector(0, topMargin);
-      secondaryActionsContainer.addChild(secondaryActionsLayout);
-
-      this.formLayout.addChild(secondaryActionsContainer);
-    }
-
+    const { secondaryActions: actions } = config;
     this.window = new OutlinedWindow(new Vector(), this.formLayout.size, {
       title: config.title.toUpperCase(),
       paper: 'paper',
       onBack: config.backAction,
+      ribbon: actions?.length
+        ? actions.map(({ label, onAction }) => ({
+            text: label.toUpperCase(),
+            label,
+            onClick: onAction,
+          }))
+        : undefined,
     });
+    this.secondaryButtons = (actions ?? []).map(
+      (_, i) => this.window.ribbon!.getButton(i)!
+    );
     this.window.content.addChild(this.formLayout);
     this.addChild(this.window);
   }

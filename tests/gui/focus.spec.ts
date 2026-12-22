@@ -96,4 +96,52 @@ describe('moveFocus', () => {
     expect(moveFocus(root, 'down')).toBe(false);
     expect(document.activeElement).toBe(document.body);
   });
+
+  it('goes to what is beside it on another board, and down its column', () => {
+    // [      ]  X
+    // [ main ]  Y
+    //   low     Z
+    //             out
+    const size = (width: number, height: number) => ({
+      size: new Vector(width, height),
+    });
+    const sized = (x: number, y: number, name: string, w = 30, h = 20) =>
+      new Button(new Vector(x, y), new Text(name), 'primary', size(w, h));
+    const main = sized(0, 5, 'main', 100, 50);
+    const low = sized(30, 62, 'low');
+    const others = [
+      sized(110, 0, 'X'),
+      sized(110, 30, 'Y'),
+      sized(110, 60, 'Z'),
+      sized(125, 90, 'out'),
+    ];
+    const root = new Group(new Vector(), new Vector(160, 120), [
+      main,
+      low,
+      ...others,
+    ]);
+    mount(root, 220, 200);
+    const go = (from: Button, ...way: FocusDirection[]) => {
+      from.getButtonElement().focus();
+      return way.map(direction => {
+        moveFocus(root, direction);
+        return document.activeElement!.getAttribute('aria-label');
+      });
+    };
+    expect(go(main, 'down', 'right', 'left', 'up')).toEqual([
+      'low',
+      'Z',
+      'low',
+      'main',
+    ]);
+    // Neither is in its row, and the second one is nearer
+    expect(go(main, 'right', 'left')).toEqual(['Y', 'main']);
+    expect(go(others[0], 'down', 'down', 'down', 'down')).toEqual([
+      'Y',
+      'Z',
+      'out',
+      'out',
+    ]);
+    expect(go(others[0], 'right', 'up')).toEqual(['X', 'X']);
+  });
 });

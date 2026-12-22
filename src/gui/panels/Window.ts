@@ -34,7 +34,7 @@ const CORNERS = {
 const TITLE_OVERHANG = 8;
 
 /** Hides page elements that are behind something, like texts */
-function createMask(): HTMLElement {
+export function createMask(): HTMLElement {
   const mask = document.createElement('div');
   mask.setAttribute('data-mask', 'true');
   mask.setAttribute('aria-hidden', 'true');

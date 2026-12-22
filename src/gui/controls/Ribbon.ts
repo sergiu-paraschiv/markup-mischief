@@ -8,7 +8,7 @@ import {
   type RibbonEnd,
   type RibbonStyle,
 } from '../art/ribbons';
-import { crop } from '../art/sheets';
+import { crop, shade } from '../art/sheets';
 import Icon, { type IconName } from '../text/Icon';
 import Text from '../text/Text';
 import ArtButton from './ArtButton';
@@ -27,6 +27,10 @@ export interface RibbonSection {
   /** Makes the section a button */
   onClick?: () => void;
   isDisabled?: boolean;
+  /** What screen readers say. By default the text. */
+  label?: string;
+  /** Darker, for one that is behind the others. Only for buttons. */
+  isShaded?: boolean;
 }
 
 export interface RibbonOptions {
@@ -64,6 +68,7 @@ const PADDING = 6;
 /** Where the words on a scroll start */
 const SCROLL_TOP = 9;
 const ICON_DISTANCE = 8;
+const BEHIND_SHADE = 'rgba(91, 40, 50, 0.3)';
 
 /**
  * A ribbon with a title, or with more than one section at different heights.
@@ -139,10 +144,11 @@ export default class Ribbon extends Node2D {
 
   private createButton(section: RibbonSection, place: Place): SectionButton {
     const { x, y, width, height } = place;
+    const paper = crop(this.picture.texture, x, y, width, height);
     const button = new SectionButton(
       new Vector(x, y),
-      crop(this.picture.texture, x, y, width, height),
-      section.text
+      section.isShaded ? shade(paper, BEHIND_SHADE) : paper,
+      section.label ?? section.text
     );
     button.action = section.onClick;
     button.setDisabled(section.isDisabled ?? false);

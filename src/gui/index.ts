@@ -49,6 +49,9 @@ export { default as ArtButton } from './controls/ArtButton';
 export {
   default as PictureButton,
   createIconWordButton,
+  createMainButton,
+  createTileButton,
+  type MainButtonOptions,
   type PictureButtonOptions,
 } from './controls/PictureButton';
 export { ARROW_KEYS, moveFocus, type FocusDirection } from './controls/focus';
@@ -72,6 +75,7 @@ export {
   type RadioGroupOptions,
 } from './controls/RadioGroup';
 export { default as OptionPicker, type Option } from './controls/OptionPicker';
+export { default as RibbonTabs, type Tab } from './controls/RibbonTabs';
 export { default as Slider, type SliderOptions } from './controls/Slider';
 export { default as Input } from './controls/Input';
 export { default as FormLayout } from './controls/FormLayout';

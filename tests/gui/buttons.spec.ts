@@ -6,11 +6,14 @@ import {
   Button,
   getUiScale,
   createIconWordButton,
+  createMainButton,
+  createTileButton,
   Icon,
   IconButton,
   Magnifier,
   PictureButton,
   Ribbon,
+  RibbonTabs,
   SlotGrid,
   Text,
   type SpriteButton,
@@ -311,5 +314,84 @@ describe('SlotGrid', () => {
     grid.selected = 3;
     grid.focus();
     await vi.waitFor(() => expect(document.activeElement).toBe(buttons[3]));
+  });
+});
+
+describe('RibbonTabs', () => {
+  const create = (keepsFocus?: boolean) => {
+    const onSelect = vi.fn();
+    const tabs = new RibbonTabs(
+      here(),
+      [
+        { value: 1, label: 'One' },
+        { value: 2, label: 'Two', description: 'Number two' },
+      ],
+      1,
+      onSelect,
+      keepsFocus
+    );
+    const stage = mount(tabs);
+    // Drawing brings the new buttons to the page
+    const buttons = () => {
+      stage.render();
+      return [...document.querySelectorAll('button')];
+    };
+    return {
+      tabs,
+      onSelect,
+      press: (name: string) =>
+        buttons()
+          .find(b => nameOf(b) === name)!
+          .click(),
+      pressed: () =>
+        buttons()
+          .filter(button => button.getAttribute('aria-pressed') === 'true')
+          .map(nameOf),
+    };
+  };
+
+  it('has one chosen part, which is in front, and says so', () => {
+    const { tabs, onSelect, press, pressed } = create();
+    const { size } = tabs;
+    expect(pressed()).toEqual(['One']);
+    press('Number two');
+    expect(pressed()).toEqual(['Number two']);
+    expect(tabs.selected).toBe(2);
+    expect(onSelect.mock.calls).toEqual([[2]]);
+    expect(tabs.size).toEqual(size);
+    // The higher one is in front
+    expect(tabs.selectedButton.ownPosition.y).toBe(0);
+  });
+
+  it('does not report what the code does', () => {
+    const { tabs, onSelect, pressed } = create();
+    tabs.selected = 2;
+    expect(pressed()).toEqual(['Number two']);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])('can keep the focus: %s', async keepsFocus => {
+    const { tabs, press, pressed } = create(keepsFocus);
+    press('Number two');
+    expect(pressed()).toEqual(['Number two']);
+    await new Promise(resolve => setTimeout(resolve, 150));
+    const button = tabs.selectedButton.getButtonElement();
+    expect(document.activeElement === button).toBe(keepsFocus);
+  });
+});
+
+describe('Big buttons', () => {
+  it('say everything that is on them, and have their size', () => {
+    const size = new Vector(150, 42);
+    const main = (detail?: string) =>
+      createMainButton(here(), size, { icon: 'play', label: 'Go on', detail });
+    expect(nameOf(main('Level 3').getButtonElement())).toBe('Go on - Level 3');
+    expect(nameOf(main().getButtonElement())).toBe('Go on');
+    expect(main('Level 3').size).toEqual(size);
+    const tile = createTileButton(here(), 'levels', new Vector(52, 32), {
+      label: 'Map',
+    });
+    expect(nameOf(tile.getButtonElement())).toBe('Map');
+    expect(tile.size).toEqual(new Vector(52, 32));
   });
 });
