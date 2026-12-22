@@ -38,6 +38,7 @@ export default class CanvasRenderer {
 
   private rootElement?: Element;
   private workLoop: WorkLoop;
+  private origin = new Vector(0, 0);
 
   // Render statistics (current frame)
   private renderCount = 0;
@@ -79,7 +80,9 @@ export default class CanvasRenderer {
     this.context.imageSmoothingEnabled = false;
   }
 
-  setViewport(viewport: Vector): void {
+  /** Sets how much of the scene is visible and the point in the top left */
+  setViewport(viewport: Vector, origin = new Vector(0, 0)): void {
+    this.origin = origin;
     this.canvas.width = viewport.width;
     this.canvas.height = viewport.height;
     // Resizing resets the context
@@ -104,11 +107,14 @@ export default class CanvasRenderer {
     x -= containerRect.left;
     y -= containerRect.top;
 
-    return new Vector(Math.round(x / this.zoom), Math.round(y / this.zoom));
+    return new Vector(
+      Math.round(x / this.zoom + this.origin.x),
+      Math.round(y / this.zoom + this.origin.y)
+    );
   }
 
   localToGlobalPoint(point: Vector): Vector {
-    return new Vector(point.x * this.zoom, point.y * this.zoom);
+    return point.sub(this.origin).mul(this.zoom);
   }
 
   setRootElement(element: Element): void {
@@ -401,7 +407,10 @@ export default class CanvasRenderer {
     if (!this.rootElement.isHidden) {
       this.placeChildren(this.rootElement, 0, 0, 0, 1, placed);
     }
+    this.context.save();
+    this.context.translate(-this.origin.x, -this.origin.y);
     this.drawAll(this.context, placed);
+    this.context.restore();
 
     this.updateDOMElements(placed);
 
@@ -418,8 +427,8 @@ export default class CanvasRenderer {
       const canvasRect = this.canvas.getBoundingClientRect();
       const rootRect = this.rootDOM.getBoundingClientRect();
       const origin = new Vector(
-        canvasRect.left - rootRect.left,
-        canvasRect.top - rootRect.top
+        canvasRect.left - rootRect.left - this.origin.x * this.zoom,
+        canvasRect.top - rootRect.top - this.origin.y * this.zoom
       );
       for (const item of withDOM) {
         this.updateDOMElementPosition(item, origin);

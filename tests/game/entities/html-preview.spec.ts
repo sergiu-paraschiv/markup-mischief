@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { drawHTML } from 'rasterizehtml';
 import { Vector } from '@engine/core';
 import { HtmlPreview } from '@game/entities';
+import { LEVELS } from '@game/scenes';
+import type { LevelData } from '@src/game/scenes/level/LevelData';
 import { pixelAt } from '@tests/helpers/pixels';
 
 // Real rasterizeHTML by default; single tests replace it to look at the input.
@@ -37,6 +39,52 @@ describe('HtmlPreview', () => {
     expect(lastHtml()).toContain(
       '<body><p> <img src="/sample-img.png" /> </p> <img src="/sample-img.png" /></body>'
     );
+  });
+
+  it('has room for the solution of every level', async () => {
+    stub();
+    const page = document.createElement('iframe');
+    page.style.cssText = 'width: 1200px; height: 1040px; border: 0';
+    document.body.appendChild(page);
+    const levels = [...LEVELS.htmlLevels, ...LEVELS.cssLevels];
+    const tooBig: string[] = [];
+    expect(levels).toHaveLength(100);
+
+    for (const level of levels) {
+      const css = (level as LevelData).css?.tags.join(' ') ?? '';
+      new HtmlPreview(v(0, 0), v(300, 260), level.html.tags.join(' '), css);
+      const doc = page.contentDocument!;
+      doc.open();
+      doc.write(lastHtml());
+      doc.close();
+
+      const boxes: { left: number; right: number; bottom: number }[] = [];
+      const range = doc.createRange();
+      const texts = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+      while (texts.nextNode()) {
+        if (texts.currentNode.textContent!.trim()) {
+          range.selectNodeContents(texts.currentNode);
+          boxes.push(...range.getClientRects());
+        }
+      }
+      doc
+        .querySelectorAll('img, button')
+        .forEach(e => boxes.push(...e.getClientRects()));
+      doc.querySelectorAll('li').forEach(li => {
+        // The number or bullet is left of the box
+        const { left, right, bottom } = li.getBoundingClientRect();
+        const { fontSize } = page.contentWindow!.getComputedStyle(li);
+        boxes.push({ left: left - 1.5 * parseFloat(fontSize), right, bottom });
+      });
+
+      const fits = boxes.every(
+        ({ left, right, bottom }) => left > 0 && right < 1200 && bottom < 1040
+      );
+      if (boxes.length === 0 || !fits) {
+        tooBig.push(`${css && 'CSS '}${level.id} ${level.name}`);
+      }
+    }
+    expect(tooBig).toEqual([]);
   });
 
   it('enlarges pixel sizes in the CSS', () => {

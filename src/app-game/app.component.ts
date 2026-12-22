@@ -6,7 +6,7 @@ import {
   OnDestroy,
 } from '@angular/core';
 import { Engine, SceneLoadedEvent } from '@engine';
-import { GlobalContext, Vector } from '@engine/core';
+import { GlobalContext, Scene, Vector } from '@engine/core';
 import { Keyboard, Mouse, TouchButton } from '@engine/input';
 import { CanvasRenderer } from '@engine/renderer';
 import { PhysicsSimulation } from '@engine/physics';
@@ -23,6 +23,7 @@ import {
 } from '@game/scenes';
 import { LevelProgressionManager, GameMode } from '@game/progression';
 import { AuthStateManager, SettingsService } from '@game/services';
+import { fitScreen, getFocus } from '@game/screen';
 import { TouchControlsComponent } from './touch-controls.component';
 
 import ASSETS from '../assets.json';
@@ -44,7 +45,16 @@ export class AppComponent implements AfterViewInit, OnDestroy {
 
   private renderer?: CanvasRenderer;
   private viewport = new Vector(768, 512);
-  private resizeListener?: () => void;
+  private scene?: Scene;
+  /** Also becomes true when someone touches the screen of a laptop */
+  private usesTouch = false;
+  private readonly onResize = () => this.fitToScreen();
+  private readonly onTouch = () => {
+    if (!this.usesTouch) {
+      this.usesTouch = true;
+      this.fitToScreen();
+    }
+  };
 
   constructor() {
     GlobalContext.set('viewport', this.viewport);
@@ -73,42 +83,25 @@ export class AppComponent implements AfterViewInit, OnDestroy {
       throw new Error('Game canvas not found!');
     }
 
-    this.resizeListener = () => this.onResize(gameElement);
-    window.addEventListener('resize', this.resizeListener);
+    this.renderer = new CanvasRenderer(canvasElement, gameElement, 1);
 
-    // Calculate initial zoom
-    const zoom = this.calculateZoom(gameElement);
+    const touchButton = new TouchButton();
+    this.touchControlsComponent?.setCallback((key, pressed) => {
+      if (pressed) {
+        touchButton.pressKey(key);
+      } else {
+        touchButton.releaseKey(key);
+      }
+    });
 
-    this.renderer = new CanvasRenderer(canvasElement, gameElement, zoom);
-
-    // Create input devices - add TouchButton for mobile
-    const deviceInfo = GlobalContext.get('deviceInfo');
     const inputDevices: InputDevice[] = [
+      touchButton,
       new Keyboard(document.documentElement),
       new Mouse(
         canvasElement,
         this.renderer.globalToLocalPoint.bind(this.renderer)
       ),
     ];
-
-    // Add TouchButton input device for mobile/touch devices
-    if (deviceInfo?.isMobile || deviceInfo?.hasTouch) {
-      const touchButton = new TouchButton();
-      inputDevices.push(touchButton);
-
-      // Register callback with TouchControls component
-      if (this.touchControlsComponent) {
-        this.touchControlsComponent.setCallback(
-          (key: string, pressed: boolean) => {
-            if (pressed) {
-              touchButton.pressKey(key);
-            } else {
-              touchButton.releaseKey(key);
-            }
-          }
-        );
-      }
-    }
 
     const engine = new Engine(
       this.viewport,
@@ -125,28 +118,24 @@ export class AppComponent implements AfterViewInit, OnDestroy {
     // dbgr.enableFlexDebugLines = true;
     // dbgr.enableRenderGraph = true;
 
-    // Listen for scene changes to show/hide touch controls
-    // Only show controls on mobile/touch devices
-    const shouldShowControls = deviceInfo?.isMobile || deviceInfo?.hasTouch;
-    if (shouldShowControls) {
-      engine.on(SceneLoadedEvent, event => {
-        if (event instanceof SceneLoadedEvent) {
-          const isGameLevel = event.scene instanceof GameLevelScene;
-          if (isGameLevel) {
-            this.touchControlsComponent?.show();
-          } else {
-            this.touchControlsComponent?.hide();
-          }
-        }
-      });
-    }
+    this.usesTouch =
+      DeviceDetection.isMobilePhone() ||
+      DeviceDetection.isTablet() ||
+      window.matchMedia('(pointer: coarse)').matches;
+
+    engine.on(SceneLoadedEvent, event => {
+      if (event instanceof SceneLoadedEvent) {
+        this.scene = event.scene;
+        this.fitToScreen();
+      }
+    });
+    window.addEventListener('resize', this.onResize);
+    window.addEventListener('touchstart', this.onTouch, { passive: true });
+    this.fitToScreen();
 
     engine.start(60, 60);
 
-    const loadingScene = new LoadingScene(
-      ASSETS.loading,
-      ASSETS.chars['Chars']
-    );
+    const loadingScene = new LoadingScene(ASSETS.loading);
     engine.loadScene(loadingScene);
 
     await loadingScene.run();
@@ -367,27 +356,40 @@ export class AppComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    if (this.resizeListener) {
-      window.removeEventListener('resize', this.resizeListener);
-    }
+    window.removeEventListener('resize', this.onResize);
+    window.removeEventListener('touchstart', this.onTouch);
   }
 
-  private calculateZoom(gameElement: HTMLElement): number {
-    const containerWidth = gameElement.clientWidth;
-    const containerHeight = gameElement.clientHeight;
+  /** Runs for every new scene and every change of the window */
+  private fitToScreen(): void {
+    const gameElement = this.gameElement?.nativeElement;
+    const canvasElement = this.canvasElement?.nativeElement;
+    if (!this.renderer || !gameElement || !canvasElement) return;
 
-    const zoomX = containerWidth / this.viewport.width;
-    const zoomY = containerHeight / this.viewport.height;
+    const { clientWidth: width, clientHeight: height } = gameElement;
+    if (width === 0 || height === 0) return;
 
-    return Math.min(zoomX, zoomY);
-  }
+    const isLevel = this.scene instanceof GameLevelScene;
+    const { canvas, view, zoom, touchButtons } = fitScreen(
+      { width, height },
+      getFocus(this.scene, this.viewport),
+      {
+        touch: isLevel && this.usesTouch,
+        maxZoom: isLevel ? undefined : 3,
+        wholePixels: !isLevel,
+        devicePixelRatio: window.devicePixelRatio,
+      }
+    );
 
-  private onResize(gameElement: HTMLElement): void {
-    if (!this.renderer) return;
+    this.renderer.setZoom(zoom);
+    this.renderer.setViewport(
+      new Vector(view.width, view.height),
+      new Vector(view.x, view.y)
+    );
+    canvasElement.style.left = `${canvas.x}px`;
+    canvasElement.style.top = `${canvas.y}px`;
 
-    const newZoom = this.calculateZoom(gameElement);
-
-    this.renderer.setZoom(newZoom);
-    this.renderer.setViewport(this.viewport);
+    const isTooSmall = touchButtons.length > 0 && height > width && zoom < 0.7;
+    this.touchControlsComponent?.show(touchButtons, isTooSmall);
   }
 }

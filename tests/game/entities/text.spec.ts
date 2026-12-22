@@ -2,9 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GlobalContext, Vector } from '@engine/core';
 import { Sprite } from '@engine/elements';
 import { HighResText, Text } from '@game/entities';
+import { getGlyph } from '@src/game/entities/pixelFont';
 import { loadGameAssets } from '@tests/helpers/gameAssets';
 import { expectGolden } from '@tests/helpers/golden';
-import { readRGBA } from '@tests/helpers/pixels';
+import { readPixels, readRGBA } from '@tests/helpers/pixels';
 import { Stage } from '@tests/helpers/stage';
 
 const v = (x: number, y: number) => new Vector(x, y);
@@ -14,28 +15,83 @@ describe('Text', () => {
   beforeEach(() => loadGameAssets());
 
   it('places one sprite per letter, side by side', () => {
-    const chars = GlobalContext.get('chars')['Chars'];
-    const text = new Text('ab1', 2);
-    const width = chars['a'].width;
-    expect(letters(text).map(l => l.texture)).toEqual([
-      chars['a'],
-      chars['b'],
-      chars['1'],
-    ]);
-    expect(letters(text).map(l => l.ownPosition.x)).toEqual([
+    const glyphs = ['a', 'l', '1'].map(getGlyph);
+    const [a, l, one] = glyphs.map(({ width }) => width);
+    const text = new Text('al1', 2);
+    expect(letters(text).map(({ texture }) => texture)).toEqual(glyphs);
+    expect(letters(text).map(({ ownPosition }) => ownPosition.x)).toEqual([
       0,
-      width + 2,
-      2 * (width + 2),
+      a + 2,
+      a + 2 + l + 2,
     ]);
-    expect(text.size).toEqual(v(3 * width + 4, chars['a'].height));
+    expect(text.size).toEqual(v(a + l + one + 4, 10));
   });
 
-  it('ignores case and shows a placeholder for unknown characters', () => {
-    const chars = GlobalContext.get('chars')['Chars'];
-    expect(letters(new Text('A'))[0].texture).toBe(chars['a']);
-    const unknown = letters(new Text('漢'))[0].texture;
-    expect(unknown).toBeDefined();
-    expect(unknown).not.toBe(chars['a']);
+  it('has small letters, capitals and a box for unknown characters', () => {
+    const texture = (text: string) => letters(new Text(text))[0].texture;
+    expect(texture('A')).not.toBe(texture('a'));
+    expect(texture('漢')).toBe(texture('é'));
+    expect(texture('漢')).not.toBe(texture('a'));
+    // Names that every object has are not letters
+    expect(getGlyph('constructor')).toBe(texture('漢'));
+  });
+
+  it('has only capitals in the font for titles', () => {
+    const chars = GlobalContext.get('chars')['CharsHero'];
+    const textures = (text: string) =>
+      letters(new Text(text, 0, 'hero')).map(l => l.texture);
+    expect(textures('Aa')).toEqual([chars['a'], chars['a']]);
+    expect(textures('漢')).toEqual([chars['__unknown__']]);
+  });
+
+  it('has a different picture for every character on a keyboard', () => {
+    const chars = [
+      ...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789',
+      ...`.,:;!?'"-+=/()<>{}#%&*@_$^~[]|`,
+      '\\',
+      '`',
+    ];
+    const pictures = chars.map(char => {
+      const canvas = getGlyph(char).toCanvas();
+      const { width, height } = canvas;
+      const data = readRGBA(canvas);
+      const rows = Array.from({ length: height }, (_, y) =>
+        Array.from({ length: width }, (_, x) =>
+          data[(y * width + x) * 4 + 3] ? '#' : '.'
+        ).join('')
+      );
+      // Nothing empty at the sides, or letters would stand apart
+      expect(
+        rows.some(r => r.startsWith('#')),
+        char
+      ).toBe(true);
+      expect(
+        rows.some(r => r.endsWith('#')),
+        char
+      ).toBe(true);
+      expect(height, char).toBe(10);
+      return rows.join('/');
+    });
+    expect(new Set(pictures).size).toBe(chars.length);
+  });
+
+  it('draws letters pixel by pixel', () => {
+    const text = new Text('gi');
+    text.fillColor = '#ff0000';
+    const stage = new Stage(7, 10);
+    stage.scene.addChild(text);
+    expect(readPixels(stage.render().canvas)).toEqual([
+      '.......',
+      '......R',
+      '.......',
+      '.RRRR.R',
+      'R...R.R',
+      'R...R.R',
+      'R...R.R',
+      '.RRRR.R',
+      '....R..',
+      '.RRR...',
+    ]);
   });
 
   it('adds padding on every side', () => {
@@ -125,10 +181,10 @@ describe('Text', () => {
   it('draws every character of both fonts', async () => {
     const stage = new Stage(300, 150);
     const lines = [
-      'abcdefghijklm',
-      'nopqrstuvwxyz',
-      '0123456789',
-      '!?.,:;-<>/()',
+      'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+      'abcdefghijklmnopqrstuvwxyz',
+      '0123456789 !?.,:;-+=<>/(){}',
+      `The "quick" brown_fox's 50% & #1 @*`,
     ];
     lines.forEach((line, i) => {
       const regular = new Text(line);

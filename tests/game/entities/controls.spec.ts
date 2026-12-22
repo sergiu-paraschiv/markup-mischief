@@ -162,25 +162,25 @@ describe('Button', () => {
     const label = new Text('Play');
     const { width, height } = label.size;
     const button = new Button(v(3, 4), label);
-    expect(button.size).toEqual(v(width + 12, height + 12));
+    expect(button.size).toEqual(v(width + 14, height + 10));
     expect(button.position).toEqual(v(3, 4));
   });
 
   it('presses its label down a pixel while active', () => {
     const label = new Text('Play');
     const button = new Button(v(0, 0), label);
-    expect(label.ownPosition).toEqual(v(0, -1));
-    mouse(button, 'mouseenter');
     expect(label.ownPosition).toEqual(v(0, 0));
+    mouse(button, 'mouseenter');
+    expect(label.ownPosition).toEqual(v(0, 1));
     mouse(button, 'mouseleave');
-    expect(label.ownPosition).toEqual(v(0, -1));
+    expect(label.ownPosition).toEqual(v(0, 0));
   });
 
   it('greys its label out while disabled', () => {
     const label = new Text('Play');
     const button = new Button(v(0, 0), label);
     button.setDisabled(true);
-    expect(label.fillColor).toBe('rgba(128, 128, 128, 0.5)');
+    expect(label.fillColor).toBe('rgba(51, 50, 61, 0.5)');
     button.setDisabled(false);
     expect(label.fillColor).toBeUndefined();
   });

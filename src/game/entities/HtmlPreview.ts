@@ -88,6 +88,10 @@ export default class HtmlPreview extends Node2D {
               border: ${2 * scale}px solid #000000;
             }
 
+            ul, ol {
+              padding-left: ${40 * scale}px;
+            }
+
             a {
               color: blue;
               text-decoration: underline;

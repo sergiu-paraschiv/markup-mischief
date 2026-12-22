@@ -3,6 +3,7 @@ import { CharacterGrabEvent, Character, Player1 } from '@game/entities';
 import { TickEvent } from '@engine/renderer';
 import { KeyboardInputEvent, KeyAction } from '@engine/input';
 import { LevelProgressionManager, type GameMode } from '@game/progression';
+import type { Rect } from '@game/screen';
 import { CharacterSelectionManager } from '@game';
 import { LevelData, LevelsData } from './level/LevelData';
 import LEVELS_DATA from './level/levels.json';
@@ -16,6 +17,9 @@ import { GameUIManager } from './level/GameUIManager';
  * Handles common functionality for both HTML and CSS game modes
  */
 export default class GameLevelScene extends Scene {
+  /** Everything but the outermost rocks */
+  readonly focus: Rect = { x: 8, y: 4, width: 752, height: 504 };
+
   private currentLevel: LevelData;
   private mode: GameMode;
   private onExit?: () => void;

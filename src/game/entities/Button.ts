@@ -9,7 +9,7 @@ import SpriteButton from './SpriteButton';
 export type ButtonVariant = 'primary' | 'secondary' | 'text';
 
 const OUTLINE_DEFAULT = 'rgba(0, 0, 0, 0.3)';
-const TEXT_DISABLED = 'rgba(128, 128, 128, 0.5)';
+const TEXT_DISABLED = 'rgba(51, 50, 61, 0.5)';
 
 const TILE_INDEXES = {
   primary: {
@@ -73,13 +73,12 @@ export default class Button extends SpriteButton {
     textComponent: Text,
     variant: ButtonVariant = 'primary'
   ) {
-    textComponent.position = new Vector(0, -1);
-    textComponent.padding = new Vector(6, 6);
+    textComponent.padding = new Vector(7, 5);
 
     // Scale up buttons on mobile devices for better touch targets
     const deviceInfo = GlobalContext.get<DeviceInfo>('deviceInfo');
     if (deviceInfo?.isMobile) {
-      textComponent.scale = new Vector(1.7, 1.7);
+      textComponent.scale = new Vector(2, 2);
     }
 
     const assets = GlobalContext.get<AssetsMap>('assets');

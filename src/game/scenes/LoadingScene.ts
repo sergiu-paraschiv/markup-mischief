@@ -8,25 +8,13 @@ export default class Loading extends Scene {
   private progressText?: Text;
   private contentLayout?: FixedSizeLayoutFlex;
 
-  constructor(
-    private loadingAssetPath: string,
-    private charsAssetInfo: CharsInfo['string']
-  ) {
+  constructor(private loadingAssetPath: string) {
     super();
   }
 
   public async run() {
     const assetsLoader = new AssetsLoader();
-    await assetsLoader.init(
-      {
-        Loading: {
-          path: this.loadingAssetPath,
-        },
-      },
-      { Chars: this.charsAssetInfo }
-    );
-
-    GlobalContext.set('chars', assetsLoader.chars);
+    await assetsLoader.init({ Loading: { path: this.loadingAssetPath } });
 
     const animation = new AnimatedSprite(
       assetsLoader.assets['Loading'].animations['Big Map']

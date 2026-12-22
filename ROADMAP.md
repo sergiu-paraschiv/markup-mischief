@@ -34,10 +34,11 @@ The game is used in a university course for an extra point. Students get one hou
 
 ## Screen
 
-- Responsive game board, without the empty space around the platforms.
+- Done: menus and levels fit every screen, and the touch buttons have a place of their own.
+- Still open: the empty space around the platforms, mostly in HTML mode, where they take 10 of the 22 columns. A narrower board would make everything bigger, but needs new walls and scenery.
 - Full-screen mode.
 - A better way to show the solution board. It must always be on screen, and fully visible in every level.
-- A new, more readable pixel font. The current one is about 5 pixels tall and has capitals only, so `<a>` shows as `<A>`.
+- Done: a more readable pixel font with small letters (`src/game/entities/pixelFont.ts`). The big font for titles still has capitals only.
 
 ## Livelier levels
 
@@ -53,7 +54,7 @@ This is where GPU rendering and shaders come in. They stay an optional layer: th
 
 - Late levels are limited by physics, not drawing. In CSS level 50, physics took about 29 ms per frame in tests and drawing about 5 ms; 60 FPS allows 16.7 ms in total. Lowering the graphics level won't fix that, so physics needs to get faster.
 - After one failed save, every later win is recorded one level too low (`PROG-2` in `tests/game/services.spec.ts`). Fix this early, because the course depends on it.
-- All 100 solutions fit the solution board as of 22 December 2026, measured in Chrome outside the game. The tallest is HTML level 47, at 246 of 260 pixels. An automated check is still to be added.
+- All 100 solutions fit the solution board as of 22 December 2026, measured in Chrome outside the game. The tallest is HTML level 47, at 246 of 260 pixels. A test now checks all of them, with their list numbers.
 
 ## Art we already have
 
@@ -77,7 +78,7 @@ Still to draw:
 - The sun.
 - A flag that goes up and down. The pack's flag only waves, fixed to its pole.
 
-The current font has `.`, `,` and `?` drawn, but they aren't in the character map in `src/assets.json`.
+The pixel font is drawn in `src/game/entities/pixelFont.ts` and has every character on a keyboard. The title font has only capitals, digits and `-`.
 
 ## Suggestions, not decided
 

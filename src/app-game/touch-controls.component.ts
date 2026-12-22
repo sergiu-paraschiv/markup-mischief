@@ -1,266 +1,123 @@
-import { Component, OnDestroy, ElementRef, ChangeDetectorRef } from '@angular/core';
+import { ChangeDetectorRef, Component, inject } from '@angular/core';
+import { TOUCH_KEYS, type TouchButtonPlace } from '@game/screen';
+
+const LABELS: Record<string, { icon: string; name: string }> = {
+  [TOUCH_KEYS.left]: { icon: '←', name: 'Move left' },
+  [TOUCH_KEYS.right]: { icon: '→', name: 'Move right' },
+  [TOUCH_KEYS.up]: { icon: '↑', name: 'Jump' },
+  [TOUCH_KEYS.down]: { icon: '↓', name: 'Drop down' },
+  [TOUCH_KEYS.grab]: { icon: 'GRAB', name: 'Grab or release' },
+};
 
 /**
- * TouchControls Angular Component
- * On-screen virtual buttons for mobile devices
- * Renders outside the canvas as pure DOM elements
+ * On-screen buttons for devices without a keyboard. fitScreen() decides where
+ * they go, so that they never cover the board.
  */
 @Component({
   selector: 'app-touch-controls',
   standalone: true,
   template: `
-    <div class="touch-controls-container" [class.visible]="isVisible">
-      <div class="button-group dpad">
-        <button class="touch-btn up" data-key="ArrowUp" data-interactive="true">
-          ↑
-        </button>
-        <button
-          class="touch-btn left"
-          data-key="ArrowLeft"
-          data-interactive="true">
-          ←
-        </button>
-        <button
-          class="touch-btn down"
-          data-key="ArrowDown"
-          data-interactive="true">
-          ↓
-        </button>
-        <button
-          class="touch-btn right"
-          data-key="ArrowRight"
-          data-interactive="true">
-          →
-        </button>
-      </div>
-      <div class="button-group action">
-        <button class="touch-btn grab" data-key=" " data-interactive="true">
-          GRAB
-        </button>
-      </div>
-    </div>
+    @for (button of buttons; track button.key) {
+      <button
+        type="button"
+        class="touch-btn"
+        tabindex="-1"
+        [class.word]="labels[button.key].icon.length > 1"
+        [class.pressed]="pressed.has(button.key)"
+        [attr.aria-label]="labels[button.key].name"
+        [style.left.px]="button.x"
+        [style.top.px]="button.y"
+        [style.width.px]="button.width"
+        [style.height.px]="button.height"
+        (pointerdown)="press(button.key)"
+        (pointerup)="release(button.key)"
+        (pointercancel)="release(button.key)"
+        (lostpointercapture)="release(button.key)"
+        (pointerleave)="release(button.key)"
+        (mousedown)="$event.preventDefault()"
+        (contextmenu)="$event.preventDefault()">
+        {{ labels[button.key].icon }}
+      </button>
+    }
+    @if (showTurnHint) {
+      <p class="hint">Turn your device sideways for a bigger board</p>
+    }
   `,
   styles: [
     `
-      .touch-controls-container {
-        position: fixed;
-        bottom: 20px;
-        left: 0;
-        right: 0;
-        display: none;
-        justify-content: space-between;
-        padding: 0 20px;
-        pointer-events: none;
-        z-index: 2000;
-        gap: 10px;
-      }
-
-      .touch-controls-container.visible {
-        display: flex;
-      }
-
-      .button-group {
-        display: flex;
-        align-items: center;
-        pointer-events: none;
-      }
-
-      .button-group.dpad {
-        display: grid;
-        grid-template-columns: repeat(3, 60px);
-        grid-template-rows: repeat(2, 60px);
-        gap: 5px;
-      }
-
-      .button-group.action {
-        display: flex;
-        align-items: center;
-      }
-
       .touch-btn {
-        width: 60px;
-        height: 60px;
-        font-size: 24px;
-        font-weight: bold;
+        position: fixed;
+        z-index: 2000;
+        padding: 0;
+        box-sizing: border-box;
+        font: bold 24px sans-serif;
         border: 2px solid rgba(255, 255, 255, 0.3);
         border-radius: 8px;
         background: rgba(0, 0, 0, 0.6);
         color: white;
         cursor: pointer;
+        -webkit-user-select: none;
         user-select: none;
+        -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent;
         touch-action: none;
-        pointer-events: auto;
-        transition: all 0.1s;
       }
 
-      .touch-btn.up {
-        grid-column: 2;
-        grid-row: 1;
-      }
-
-      .touch-btn.left {
-        grid-column: 1;
-        grid-row: 2;
-      }
-
-      .touch-btn.down {
-        grid-column: 2;
-        grid-row: 2;
-      }
-
-      .touch-btn.right {
-        grid-column: 3;
-        grid-row: 2;
-      }
-
-      .touch-btn.grab {
-        width: 80px;
-        height: 80px;
+      .touch-btn.word {
         font-size: 14px;
       }
 
-      .touch-btn:active,
       .touch-btn.pressed {
         background: rgba(100, 150, 255, 0.8);
-        transform: scale(0.95);
+      }
+
+      .hint {
+        position: fixed;
+        top: 16px;
+        left: 16px;
+        right: 16px;
+        margin: 0;
+        text-align: center;
+        font: 16px sans-serif;
+        color: white;
+        pointer-events: none;
       }
     `,
   ],
 })
-export class TouchControlsComponent implements OnDestroy {
-  isVisible = false;
-  private buttons: HTMLButtonElement[] = [];
-  private isInitialized = false;
-  private onControlCallback?: (key: string, pressed: boolean) => void;
-  private eventListeners = new Map<
-    HTMLButtonElement,
-    {
-      touchstart: (e: Event) => void;
-      touchend: (e: Event) => void;
-      touchcancel: (e: Event) => void;
-      mousedown: (e: Event) => void;
-      mouseup: (e: Event) => void;
-      mouseleave: (e: Event) => void;
-      contextmenu: (e: Event) => void;
-      dragstart: (e: Event) => void;
-    }
-  >();
+export class TouchControlsComponent {
+  protected readonly labels = LABELS;
+  protected readonly pressed = new Set<string>();
+  protected buttons: TouchButtonPlace[] = [];
+  protected showTurnHint = false;
 
-  // eslint-disable-next-line @angular-eslint/prefer-inject
-  constructor(
-    private elementRef: ElementRef,
-    private cdr: ChangeDetectorRef
-  ) {}
+  private onKey?: (key: string, pressed: boolean) => void;
+  private readonly changeDetector = inject(ChangeDetectorRef);
 
-  ngOnDestroy(): void {
-    this.cleanup();
-  }
-
-  /**
-   * Set the callback to be called when buttons are pressed/released
-   */
+  /** Called whenever a button is pressed or released */
   setCallback(callback: (key: string, pressed: boolean) => void): void {
-    this.onControlCallback = callback;
+    this.onKey = callback;
   }
 
-  private ensureInitialized(): void {
-    if (this.isInitialized) return;
-    this.setupButtons();
-    this.isInitialized = true;
+  /** Shows exactly these buttons, so none if the list is empty */
+  show(buttons: TouchButtonPlace[], showTurnHint: boolean): void {
+    if (buttons.length === 0) {
+      // A button that disappears never tells that it was released
+      this.pressed.forEach(key => this.release(key));
+    }
+    this.buttons = buttons;
+    this.showTurnHint = showTurnHint;
+    this.changeDetector.markForCheck();
   }
 
-  private setupButtons(): void {
-    const container = this.elementRef.nativeElement.querySelector(
-      '.touch-controls-container'
-    );
-    if (!container) return;
-
-    this.buttons = Array.from(container.querySelectorAll('.touch-btn'));
-
-    this.buttons.forEach(button => {
-      const key = button.getAttribute('data-key');
-      if (!key) return;
-
-      const handlePress = (e: Event) => {
-        e.preventDefault();
-        e.stopPropagation();
-        button.classList.add('pressed');
-        this.onControlCallback?.(key, true);
-      };
-
-      const handleRelease = (e: Event) => {
-        e.preventDefault();
-        e.stopPropagation();
-        button.classList.remove('pressed');
-        this.onControlCallback?.(key, false);
-      };
-
-      const preventDefault = (e: Event) => e.preventDefault();
-
-      const listeners = {
-        touchstart: handlePress,
-        touchend: handleRelease,
-        touchcancel: handleRelease,
-        mousedown: handlePress,
-        mouseup: handleRelease,
-        mouseleave: handleRelease,
-        contextmenu: preventDefault,
-        dragstart: preventDefault,
-      };
-
-      this.eventListeners.set(button, listeners);
-
-      // Add event listeners
-      button.addEventListener('touchstart', listeners.touchstart, {
-        passive: false,
-      });
-      button.addEventListener('touchend', listeners.touchend, {
-        passive: false,
-      });
-      button.addEventListener('touchcancel', listeners.touchcancel, {
-        passive: false,
-      });
-      button.addEventListener('mousedown', listeners.mousedown);
-      button.addEventListener('mouseup', listeners.mouseup);
-      button.addEventListener('mouseleave', listeners.mouseleave);
-      button.addEventListener('contextmenu', listeners.contextmenu);
-      button.addEventListener('dragstart', listeners.dragstart);
-    });
+  protected press(key: string): void {
+    this.pressed.add(key);
+    this.onKey?.(key, true);
   }
 
-  private cleanup(): void {
-    this.buttons.forEach(button => {
-      const listeners = this.eventListeners.get(button);
-      if (!listeners) return;
-
-      button.removeEventListener('touchstart', listeners.touchstart);
-      button.removeEventListener('touchend', listeners.touchend);
-      button.removeEventListener('touchcancel', listeners.touchcancel);
-      button.removeEventListener('mousedown', listeners.mousedown);
-      button.removeEventListener('mouseup', listeners.mouseup);
-      button.removeEventListener('mouseleave', listeners.mouseleave);
-      button.removeEventListener('contextmenu', listeners.contextmenu);
-      button.removeEventListener('dragstart', listeners.dragstart);
-    });
-
-    this.eventListeners.clear();
-    this.buttons = [];
-  }
-
-  /**
-   * Show the touch controls
-   */
-  show(): void {
-    this.ensureInitialized();
-    this.isVisible = true;
-    this.cdr.markForCheck();
-  }
-
-  /**
-   * Hide the touch controls
-   */
-  hide(): void {
-    this.isVisible = false;
-    this.cdr.markForCheck();
+  protected release(key: string): void {
+    if (this.pressed.delete(key)) {
+      this.onKey?.(key, false);
+    }
   }
 }

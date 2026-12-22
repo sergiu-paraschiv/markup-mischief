@@ -147,13 +147,21 @@ export class GameUIManager {
 
     const solutionBoard = new SolutionBoard(new Vector(0, 0), this.htmlPreview);
 
-    this.solutionToggleButtonText = new Text('Solution         ');
+    // The button gets the size of its longest text
+    this.solutionToggleButtonText = new Text('Current result');
     this.solutionToggleButton = new Button(
       new Vector(0, 0),
       this.solutionToggleButtonText,
       'secondary'
     );
-    this.solutionToggleButton.translation = new Vector(-4, -24);
+    this.solutionToggleButtonText.setText('Solution');
+    // Hangs on the frame like a sign. The big one for phones would cover tags
+    // there, so it goes beside the board, where only sky is.
+    const { height } = this.solutionToggleButton;
+    this.solutionToggleButton.translation = GlobalContext.get('deviceInfo')
+      ?.isMobile
+      ? new Vector(-solutionBoard.width - 8, -solutionBoard.height)
+      : new Vector(-4, -4 - height);
     this.solutionToggleButton.action = () => {
       // Without this, the space that grabs a tag would also press the button
       this.solutionToggleButton?.blur();

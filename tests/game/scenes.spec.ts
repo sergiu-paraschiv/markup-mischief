@@ -18,6 +18,7 @@ import {
   LOADING,
   loadGameAssets,
 } from '@tests/helpers/gameAssets';
+import { getGlyph } from '@src/game/entities/pixelFont';
 import { expectGolden } from '@tests/helpers/golden';
 
 const EMAIL = 'player@example.test';
@@ -81,7 +82,7 @@ describe('MainMenuScene', () => {
 describe('LoadingScene', () => {
   it('shows an animation and the progress while loading the real assets', async () => {
     const game = new Game();
-    const scene = game.load(new LoadingScene(LOADING, CHARS['Chars']));
+    const scene = game.load(new LoadingScene(LOADING));
     await scene.run();
     const text = scene['progressText'] as Text;
     const seen: string[] = [];
@@ -104,7 +105,7 @@ describe('LoadingScene', () => {
   });
 
   it('can report progress before it is set up', () => {
-    const scene = new LoadingScene(LOADING, CHARS['Chars']);
+    const scene = new LoadingScene(LOADING);
     expect(() => scene['updateProgress'](50)).not.toThrow();
   });
 });
@@ -285,10 +286,8 @@ describe('Login and registration', () => {
   }
 
   it('has a letter for every character in its messages', () => {
-    const chars = GlobalContext.get('chars')['Chars'];
     for (const char of `.,?!'`) {
-      expect(chars[char], char).toBeDefined();
-      expect(chars[char], char).not.toBe(chars['__unknown__']);
+      expect(getGlyph(char), char).not.toBe(getGlyph('unknown'));
     }
   });
 

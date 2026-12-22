@@ -22,7 +22,7 @@ export default class PlayerSwitchButton extends SpriteButton {
     // Scale up buttons on mobile devices for better touch targets
     const deviceInfo = GlobalContext.get<DeviceInfo>('deviceInfo');
     if (deviceInfo?.isMobile) {
-      textComponent.scale = new Vector(1.7, 1.7);
+      textComponent.scale = new Vector(2, 2);
     }
 
     const assets = GlobalContext.get<AssetsMap>('assets');

@@ -329,7 +329,7 @@ export default class FormLayout extends Node2D {
     );
 
     // Position error text on top of background with padding
-    errorText.position = new Vector(startCapWidth, 15);
+    errorText.position = new Vector(startCapWidth, 13);
 
     // Create container for background + text with proper dimensions
     const errorContainer = new SizedContainer(

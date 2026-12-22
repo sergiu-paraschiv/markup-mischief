@@ -67,7 +67,7 @@ export default class MainMenu extends Node2D {
       let element: Node2D;
 
       if (menuItem.type === 'button') {
-        const buttonText = new Text(menuItem.label, 2);
+        const buttonText = new Text(menuItem.label);
         const button = new Button(
           new Vector(0, 0),
           buttonText,
@@ -81,7 +81,7 @@ export default class MainMenu extends Node2D {
           this.autofocusButton = button;
         }
       } else if (menuItem.type === 'text') {
-        element = new Text(menuItem.text, 0);
+        element = new Text(menuItem.text);
       } else {
         element = menuItem.element;
       }

@@ -1,6 +1,7 @@
 import { GlobalContext, Scene, Vector } from '@engine/core';
 import { FixedSizeLayoutFlex, FormLayout } from '@game/entities';
 import { AuthStateManager } from '@game/services';
+import { focusOnCenter, Rect } from '@game/screen';
 import { SceneLoadedEvent } from '@engine';
 
 export interface RegisterSceneCallbacks {
@@ -78,6 +79,11 @@ export default class RegisterScene extends Scene {
     this.on(SceneLoadedEvent, () => {
       this.formLayout.triggerAutofocus();
     });
+  }
+
+  get focus(): Rect {
+    // The margin has room for an error message
+    return focusOnCenter(GlobalContext.get('viewport'), this.formLayout, 24);
   }
 
   private setupKeyboardShortcuts(): void {

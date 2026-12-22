@@ -2,17 +2,17 @@ import { Vector, GlobalContext } from '@engine/core';
 import { Node2D, Sprite } from '@engine/elements';
 import { CharsMap, Char, AssetsMap } from '@engine/loaders';
 import { Texture } from '@engine/loaders';
+import { getGlyph } from './pixelFont';
 
 type TextStyle = 'regular' | 'hero';
 
-const STYLE_CONFIG = {
-  regular: {
-    charsMapKey: 'Chars',
-  },
-  hero: {
-    charsMapKey: 'CharsHero',
-  },
-};
+/** The big font for titles. It only has capitals. */
+function getHeroGlyphs(text: string): Texture[] {
+  const chars = GlobalContext.get<CharsMap>('chars')['CharsHero'];
+  return [...text.toLowerCase()]
+    .map(char => chars[char] ?? chars[Char.UNKNOWN])
+    .filter(texture => texture !== undefined);
+}
 
 export default class Text extends Node2D {
   private _width = 0;
@@ -98,18 +98,8 @@ export default class Text extends Node2D {
 
   public setText(text: string): void {
     this._text = text;
-    const charsMap = GlobalContext.get<CharsMap>('chars');
-    const config = STYLE_CONFIG[this.style];
-    const chars = text.toLowerCase().split('');
-
-    this.textures = chars
-      .map(char => {
-        return (
-          charsMap[config.charsMapKey][char] ||
-          charsMap[config.charsMapKey][Char.UNKNOWN]
-        );
-      })
-      .filter(item => item !== undefined);
+    this.textures =
+      this.style === 'regular' ? [...text].map(getGlyph) : getHeroGlyphs(text);
 
     this.setTextFromTextures();
   }
