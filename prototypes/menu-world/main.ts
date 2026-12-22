@@ -113,7 +113,7 @@ const loader = new AssetsLoader();
 await loader.init(ASSETS.dynamic, ASSETS.chars as never);
 GlobalContext.set('assets', loader.assets);
 GlobalContext.set('chars', loader.chars);
-await loadShipWalls();
+await loadShipWalls(ASSETS.dynamic['Pirate Ship'].path);
 
 const renderer = new CanvasRenderer(canvas, root, 1);
 const scene = new Scene();

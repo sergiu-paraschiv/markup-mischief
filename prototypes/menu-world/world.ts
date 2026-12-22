@@ -1,7 +1,7 @@
 import { GlobalContext, Vector } from '@engine/core';
 import { Node2D, SpriteMash, type SpriteMashData } from '@engine/elements';
-import { Texture, type AssetsMap } from '@engine/loaders';
-import type { AnyContext2D } from '@engine/utils';
+import { Aseprite, Texture, type AssetsMap } from '@engine/loaders';
+import { createCanvas, type AnyContext2D } from '@engine/utils';
 import { Platform } from '@game/entities';
 
 export const TILE = 32;
@@ -30,6 +30,9 @@ export const PLANKS = [25.7 * TILE, 21.4 * TILE];
 
 const HOLD = { left: 19, right: 48, top: 19, bottom: 29 };
 const SEA_BED = 21;
+/** The tiles of the ship's inside, at the top left of their layer */
+const WALL_COLUMNS = 19;
+const WALL_ROWS = 13;
 const JETTY = { left: 4, right: 17 };
 
 type Item = SpriteMashData['layers'][number][number];
@@ -268,7 +271,13 @@ function createData(): SpriteMashData {
         // The rounded corners of the rock let a little of the wall through
         if (y > 17 && x >= HOLD.left - 1 && x <= HOLD.right + 1) {
           back.push(
-            tile('Pirate Ship', 'Back Wall', 8 * 19 + 2, x * TILE, y * TILE)
+            tile(
+              'Pirate Ship',
+              'Back Wall',
+              8 * WALL_COLUMNS + 2,
+              x * TILE,
+              y * TILE
+            )
           );
         }
         continue;
@@ -282,7 +291,7 @@ function createData(): SpriteMashData {
           tile(
             'Pirate Ship',
             'Back Wall',
-            row * 19 + column,
+            row * WALL_COLUMNS + column,
             x * TILE,
             y * TILE
           )
@@ -344,25 +353,21 @@ function createData(): SpriteMashData {
   return { numLayers: 5, layers: [sky, far, back, ground, front] };
 }
 
-async function loadImage(path: string): Promise<HTMLImageElement> {
-  const image = new Image();
-  image.src = `./sprites/Treasure Hunters/${path}`;
-  await image.decode();
-  return image;
-}
-
-/** The pack has a ship from the inside, but only as PNG. The game can't load that yet. */
-export async function loadShipWalls(): Promise<void> {
-  const image = await loadImage(
-    'Pirate Ship/Sprites/Tilesets/Terrain and Back Wall (32x32).png'
-  );
+/**
+ * The ship from the inside is on the layer "Background" of TileSets.aseprite.
+ * That is a picture, not a tilemap, so AssetsLoader leaves it out. The engine
+ * can read it as a frame, and here it is cut into tiles.
+ */
+export async function loadShipWalls(path: string): Promise<void> {
+  const file = await Aseprite.load(path);
+  file.ignoreLayers(['Grid', 'Platforms', 'Foreground']);
+  const { data } = (await file.getFrame(0)).texture;
   const tiles = new Map<number, Texture>();
-  for (let row = 0; row < 13; row += 1) {
-    for (let column = 0; column < 19; column += 1) {
-      const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = TILE;
-      canvas.getContext('2d')!.drawImage(image, -column * TILE, -row * TILE);
-      tiles.set(row * 19 + column, Texture.fromImage(canvas));
+  for (let row = 0; row < WALL_ROWS; row += 1) {
+    for (let column = 0; column < WALL_COLUMNS; column += 1) {
+      const { canvas, context } = createCanvas(TILE, TILE);
+      context.drawImage(data, -column * TILE, -row * TILE);
+      tiles.set(row * WALL_COLUMNS + column, Texture.fromImage(canvas));
     }
   }
   GlobalContext.get<AssetsMap>('assets')['Pirate Ship'].tilemaps['Back Wall'] =

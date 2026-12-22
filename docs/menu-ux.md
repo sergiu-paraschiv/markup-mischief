@@ -204,16 +204,39 @@ _Main alternative:_ only in Profile. The main menu is calmer, but students forge
 - **Walking to a place.** A list of steps (run, jump, fall) without physics. The prototype has one, about 200 lines.
 - **Unused signs as one picture.** The engine can already do this. It matters, because the store for ready-made pictures holds only 100, and the map alone has 50 numbers.
 - **Focus without scrolling.** The browser scrolls the page when a button outside the screen gets the focus. Newer browsers can switch this off. Safari 14 can't, so the game has to scroll back there.
-- **Loading the walls of the hold.** They are only a PNG, and the game loads scenery from Aseprite files.
+- **Loading the walls of the hold.** They are in `TileSets.aseprite`, on the layer "Background". That layer is a picture, not a tilemap, so `AssetsLoader` leaves it out. The engine can already read it as a frame; what is missing is a way to list it in `assets.json` and cut it into tiles. The prototype does this in about 20 lines.
 
 ### Art
 
-Almost everything is in the pack: ground, jetty, hold, palms, ships, flag, helm, barrels, treasure. The captain has the four animations that are needed: standing, running, jumping, falling.
+All art in the pictures comes from the Aseprite files in `public/sprites/Treasure Hunters`, read by the game's own loader. No PNG is used, and no Aseprite file has to change.
+
+| For                              | File                                              | Tilemap, layer or tag                                                    |
+| -------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------ |
+| Sky, sea, clouds                 | `Palm Tree Island (ArtBoard)`                     | Tilemaps "Sky and Water", "Clouds"                                       |
+| Glitter on the water             | `Water Reflect`                                   | "Big", "Medium", "Small"                                                 |
+| Ground and rock                  | `Palm Tree Island (ArtBoard)`                     | Tilemaps "Terrain", "Grass"                                              |
+| Palms                            | `Palm Tree Island (ArtBoard)`, `Palm Tree`        | Tilemaps "Palm Trees Front", "Palm Trees Back"; tags "P Front", "P Back" |
+| Jetty, hatch, shelves            | `TileSets` (Pirate Ship)                          | Tilemap "Platforms"                                                      |
+| Posts of the jetty and the signs | `Palm Tree Island (ArtBoard)`                     | Tilemap "Objects", tile 10                                               |
+| Walls of the hold                | `TileSets` (Pirate Ship)                          | Layer "Background", see above                                            |
+| Chains in the hold               | `Decorations` (Pirate Ship)                       | "Small", "Big"                                                           |
+| Flag, helm                       | `Flag`, `Ship Helm`                               | "Flag"; "Idle"                                                           |
+| Ships                            | `Merchant Ship`                                   | "Ship Idle" with the sail "Wind" or "No Wind"                            |
+| Crate, barrel                    | `Merchant Ship`                                   | The "Idle" tags inside "Box" and "Barrel"                                |
+| Treasure, coin on the map        | `Pirate Treasure`                                 | The coin, diamond, potion, bottle and skull tags; "Idle" is the open map |
+| Captain                          | `Captain Clown Nose`                              | "Idle", "Run", "Jump", "Fall"                                            |
+| Dust when he runs                | `Dust Particles`                                  | "Run"                                                                    |
+| Characters                       | `Pink Star`, `Crabby`, `Fierce Tooth`             | "Idle"                                                                   |
+| Signs, buttons                   | `Wood and Paper Boards`, `Wood and Paper Buttons` | Tilemap "Wood and Paper"                                                 |
+
+The captain's file has one more tag, "Ground", for landing. His sword and knocked-out animations are only PNGs. The menus don't need them.
 
 Still to draw:
 
-- A real speech balloon. The prototype uses a strip of paper.
-- Perhaps a ladder and a climbing captain. The pack has neither. Until then he jumps up over two shelves, which looks fine to me.
+- **A speech balloon for text.** `Dialogue.aseprite` only has the small "!", "?" and "Dead" bubbles. The prototype uses a strip of paper from `Wood and Paper Boards`.
+- **Perhaps a ladder and a climbing captain.** The pack has neither. Until then he jumps up over two shelves, which looks fine to me.
+
+Useful for later, in the same files: a door that opens, candles and windows (`Decorations`), a chest that opens (`Chest`), the four small map pieces and a big map that unfolds (`Pirate Treasure`).
 
 Nothing here needs shadows, light or shaders. They can be added later.
 

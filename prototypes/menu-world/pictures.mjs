@@ -29,15 +29,17 @@ const STATES = ['first', 'done', 'closed', 'offline', 'unsaved'];
 
 const browser = await chromium.launch({ channel: 'chrome' });
 
-async function open(screen, query = '') {
+async function open(screen, query = '', stopClock = false) {
   const page = await (await browser.newContext(screen)).newPage();
   const failed = new Promise((_, reject) => page.on('pageerror', reject));
   failed.catch(() => undefined);
+  if (stopClock) await page.clock.install();
   await page.goto(`${URL}${query}`);
   await Promise.race([
     failed,
     page.waitForFunction(() => window.prototype, null, { timeout: 40_000 }),
   ]);
+  if (stopClock) await page.clock.pauseAt(Date.now() + 1000);
   const shoot = async (name, prepare, argument) => {
     if (only && !name.includes(only)) return;
     await page.evaluate(prepare, argument);
@@ -57,27 +59,23 @@ const show = ({ place, state = 'some', confirm }) => {
   prototype.finish();
 };
 
-/** Four moments of one walk, next to each other */
+/**
+ * Four moments of one walk, next to each other. The clock of the page stands
+ * still in between, so a busy computer can't change the picture.
+ */
 async function takeWalk() {
   if (only && !'walk'.includes(only)) return;
-  const { page } = await open(SCREENS.computer, '&place=main');
-  await page.waitForTimeout(300);
-  await page.evaluate(() => {
-    window.prototype.goTo('settings');
-    window.start = performance.now();
-  });
+  const { page } = await open(SCREENS.computer, '&place=main', true);
+  await page.clock.runFor(300);
+  await page.evaluate(() => window.prototype.goTo('settings'));
   const images = [];
+  let last = 0;
   for (const moment of [0, 250, 500, 950]) {
-    await page.waitForFunction(
-      at => performance.now() - window.start >= at,
-      moment
-    );
-    const at = await page.evaluate(
-      () => (performance.now() - window.start) / 1000
-    );
+    if (moment > last) await page.clock.runFor(moment - last);
+    last = moment;
     const image = await page.screenshot();
     images.push(
-      `<figure><img src="data:image/png;base64,${image.toString('base64')}"><figcaption>${at.toFixed(1)} s</figcaption></figure>`
+      `<figure><img src="data:image/png;base64,${image.toString('base64')}"><figcaption>${moment / 1000} s</figcaption></figure>`
     );
   }
   await takeDrawing(
