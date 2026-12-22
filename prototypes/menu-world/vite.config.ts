@@ -14,7 +14,7 @@ export default defineConfig({
   server: { port: 4310, strictPort: true, fs: { allow: [root] } },
   resolve: {
     alias: [
-      { find: /^@(engine|game)$/, replacement: `${src}/$1/index.ts` },
+      { find: /^@(engine|game|gui)$/, replacement: `${src}/$1/index.ts` },
       { find: /^@(engine|game)\/(.+)$/, replacement: `${src}/$1/$2/index.ts` },
       { find: /^engine\/(.+)$/, replacement: `${src}/engine/$1` },
       { find: /^@src\/(.+)$/, replacement: `${src}/$1` },

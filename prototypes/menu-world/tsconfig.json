@@ -12,6 +12,7 @@
       "@engine/*": ["engine/*/index.ts"],
       "@game": ["game/index.ts"],
       "@game/*": ["game/*/index.ts"],
+      "@gui": ["gui/index.ts"],
       "@src/*": ["*"]
     }
   },

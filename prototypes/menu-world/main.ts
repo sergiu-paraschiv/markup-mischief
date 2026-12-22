@@ -6,13 +6,23 @@
 import { Engine } from '@engine';
 import { GlobalContext, Scene, Vector } from '@engine/core';
 import { AnimatedSprite, Node2D } from '@engine/elements';
-import { Keyboard, Mouse } from '@engine/input';
+import { Keyboard, Mouse, TouchButton } from '@engine/input';
 import { AssetsLoader, type AssetsMap } from '@engine/loaders';
 import { PhysicsSimulation } from '@engine/physics';
 import { CanvasRenderer, TickEvent } from '@engine/renderer';
 import { DeviceDetection } from '@engine/utils';
-import { FormLayout, Platform } from '@game/entities';
-import { fitScreen } from '@game/screen';
+import { Platform } from '@game/entities';
+import { GameLevelScene } from '@game/scenes';
+import { fitScreen, TOUCH_KEYS, type TouchButtonPlace } from '@game/screen';
+import {
+  FormLayout,
+  getUiScale,
+  isPhone,
+  Magnifier,
+  OptionPicker,
+  ProgressBar,
+  type SpriteButton,
+} from '@gui';
 import ASSETS from '@src/assets.json';
 import {
   Balloon,
@@ -22,13 +32,12 @@ import {
   Picture,
   PictureButton,
   PlaceBoard,
-  ProgressBar,
   Words,
-  ICONS,
   button,
   iconButton,
 } from './boards';
 import { Captain, type Spot } from './captain';
+import { StepTrail, WinSign } from './level';
 import {
   createWorld,
   GROUND,
@@ -157,8 +166,9 @@ let position = new Vector();
 let now = performance.now();
 let walkStart = 0;
 let isLoggedIn = place !== 'login';
+/** The level that is played, instead of the menus */
+let current: GameLevelScene | undefined;
 
-const isPhone = () => !!GlobalContext.get('deviceInfo')?.isMobile;
 const isUpright = () => innerHeight > innerWidth;
 const has = (state: string) => player.state === state;
 const nextLevel = (mode: Mode) =>
@@ -172,18 +182,14 @@ function playLabel(mode: Mode): string {
 }
 
 function createBoards(): Record<PlaceId, PlaceBoard> {
-  const maxWidth = isPhone()
-    ? isUpright()
-      ? 270
-      : 420
-    : isUpright()
-      ? 210
-      : 360;
+  // What is narrower is shown bigger on an upright phone
+  const maxWidth = isUpright() ? 138 : 260;
   const text = (content: string) => new Words(content, maxWidth);
   const back = () => goTo('main');
   // The only place that can be reached without an account
   const leaveSettings = () => goTo(isLoggedIn ? 'main' : 'login');
 
+  const inputWidth = isUpright() ? maxWidth : 200;
   const login = new FormBoard(
     new FormLayout(new Vector(0, 0), {
       title: ' ',
@@ -192,14 +198,14 @@ function createBoards(): Record<PlaceId, PlaceBoard> {
           key: 'email',
           placeholder: 'Email',
           type: 'email',
-          width: 200,
+          width: inputWidth,
           autofocus: true,
         },
         {
           key: 'password',
           placeholder: 'Password',
           type: 'password',
-          width: 200,
+          width: inputWidth,
         },
       ],
       mainAction: { label: 'Login', onAction: () => goTo('main') },
@@ -218,7 +224,7 @@ function createBoards(): Record<PlaceId, PlaceBoard> {
       : player.mode;
   const second: Mode = first === 'html' ? 'css' : 'html';
   const mainRows: Node2D[][] = [];
-  let mainFocus: PictureButton | ReturnType<typeof button> | undefined;
+  let mainFocus: SpriteButton | undefined;
   if (has('closed')) {
     mainFocus = button('Check again', () => undefined);
     mainRows.push([text('The levels are closed right now.')], [mainFocus]);
@@ -257,11 +263,11 @@ function createBoards(): Record<PlaceId, PlaceBoard> {
       ]);
     }
   }
-  const mapButton = iconButton(ICONS.map, 'Map', () => goTo('map'));
+  const mapButton = iconButton('levels', 'Map', () => goTo('map'));
   mainRows.push([
     mapButton,
-    iconButton(ICONS.settings, 'Settings', () => goTo('settings')),
-    iconButton(ICONS.profile, 'Profile', () => goTo('profile')),
+    iconButton('settings', 'Settings', () => goTo('settings')),
+    iconButton('trophy', 'Profile', () => goTo('profile')),
   ]);
   mainRows.push([
     text('student@example.com'),
@@ -275,19 +281,17 @@ function createBoards(): Record<PlaceId, PlaceBoard> {
     autofocus: mainFocus ?? mapButton,
   });
 
-  const modes = (['html', 'css'] as Mode[]).map(mode => {
-    const count = `${NAMES[mode]} ${nextLevel(mode) - 1}/${LEVELS}`;
-    const isShown = mode === player.mode;
-    return button(
-      count,
-      () => {
-        player.mode = mode;
-        rebuild();
-      },
-      isShown ? 'primary' : 'secondary',
-      isShown
-    );
-  });
+  const modes = new OptionPicker(
+    (['html', 'css'] as Mode[]).map(mode => ({
+      value: mode,
+      label: `${NAMES[mode]} ${nextLevel(mode) - 1}/${LEVELS}`,
+    })),
+    player.mode,
+    mode => {
+      player.mode = mode;
+      rebuild();
+    }
+  );
   const map = new MapBoard({
     levels: LEVELS,
     next: nextLevel(player.mode),
@@ -299,47 +303,44 @@ function createBoards(): Record<PlaceId, PlaceBoard> {
     play: level => play(player.mode, level),
   });
 
-  const pick = <T extends 'font' | 'style'>(key: T, options: string[]) =>
-    options.map(option =>
-      button(
-        option,
-        () => {
-          player[key] = option;
-          rebuild();
-        },
-        player[key] === option ? 'primary' : 'secondary',
-        player[key] === option
-      )
+  const pick = (key: 'font' | 'style', options: string[]) =>
+    new OptionPicker(
+      options.map(option => ({ value: option, label: option })),
+      player[key],
+      option => (player[key] = option)
     );
   const crew = CREW.map(([id, name, asset, width, height]) => {
     const frame = loader.assets[asset].animations['Idle'].frames[0].texture;
+    const isChosen = player.crew === id;
     const picture = new Picture(asset, 'Idle', {
       x: Math.floor((frame.width - width) / 2),
       y: 64 - height + 2,
       width,
       height: height - 2,
     });
-    return new PictureButton(
+    const result = new PictureButton(
       new Vector(64, 42),
       picture,
-      player.crew === id ? 'primary' : 'secondary',
+      isChosen ? 'primary' : 'secondary',
       name,
       () => {
         player.crew = id;
         rebuild();
       }
     );
+    result.getButtonElement().setAttribute('aria-pressed', `${isChosen}`);
+    return result;
   });
   const settings = new MenuBoard({
     title: 'Settings',
-    wood: 'secondary',
+    style: 'yellow',
     maxWidth,
     back: leaveSettings,
     autofocus: crew[CREW.findIndex(([id]) => id === player.crew)],
     rows: [
       crew,
-      [text('Font'), ...pick('font', ['Pixel', 'Crisp'])],
-      [text('Game'), ...pick('style', ['Story', 'Minimal'])],
+      [text('Font'), pick('font', ['Pixel', 'Crisp'])],
+      [text('Game'), pick('style', ['Story', 'Minimal'])],
     ],
   });
 
@@ -352,7 +353,7 @@ function createBoards(): Record<PlaceId, PlaceBoard> {
     });
     profile = new MenuBoard({
       title: 'Start over',
-      wood: 'secondary',
+      style: 'yellow',
       maxWidth,
       autofocus: cancel,
       back: () => {
@@ -363,7 +364,7 @@ function createBoards(): Record<PlaceId, PlaceBoard> {
         [
           new Words(
             `You finished ${nextLevel(mode) - 1} ${NAMES[mode]} levels. Going back to level 1 cannot be undone.`,
-            Math.min(maxWidth, isPhone() ? 400 : 200)
+            Math.min(maxWidth, 200)
           ),
         ],
         [
@@ -385,7 +386,13 @@ function createBoards(): Record<PlaceId, PlaceBoard> {
       const done = nextLevel(mode) - 1;
       return [
         text(NAMES[mode]),
-        new ProgressBar(110, done / LEVELS),
+        new ProgressBar(new Vector(), {
+          label: `${NAMES[mode]} levels finished`,
+          value: done,
+          max: LEVELS,
+          length: isUpright() ? 52 : 110,
+          color: 'green',
+        }),
         text(`${done} of ${LEVELS}`),
       ];
     };
@@ -404,7 +411,7 @@ function createBoards(): Record<PlaceId, PlaceBoard> {
     const logOut = button('Log out', () => goTo('login'));
     profile = new MenuBoard({
       title: 'Profile',
-      wood: 'secondary',
+      style: 'yellow',
       maxWidth,
       back,
       rows: [
@@ -436,12 +443,13 @@ function getFocus(id: PlaceId) {
   const { x, y } = board.ownPosition;
   const ground = GROUND[PLACES[id].ground];
   const beside = isUpright() ? 0 : 60;
+  const margin = isPhone() ? 2 : 6;
   const onLeft = PLACES[id].captainOn === 'left';
   return {
-    x: x - 6 - (onLeft ? beside : 0),
-    y: y - 6,
-    width: board.width + 12 + beside,
-    height: ground + 8 - (y - 6),
+    x: x - margin - (onLeft ? beside : 0),
+    y: y - margin,
+    width: board.width + 2 * margin + beside,
+    height: ground + margin + 2 - (y - margin),
   };
 }
 
@@ -454,7 +462,7 @@ function rebuild(): void {
     const left = captainOn === 'right' ? edge - board.width : edge;
     board.position = new Vector(
       left,
-      GROUND[ground] - board.height - (isUpright() ? 52 : 10)
+      GROUND[ground] - board.height - (isUpright() ? 52 : isPhone() ? 4 : 10)
     );
     boardLayer.addChild(createPosts(board, GROUND[ground]));
     boardLayer.addChild(board);
@@ -594,6 +602,21 @@ function centreOf(id: PlaceId): Vector {
 /** One zoom for the whole world, so that the pixels never change their size */
 function fit(): void {
   const screen = { width: innerWidth, height: innerHeight };
+  if (current) {
+    const fitting = fitScreen(screen, current.focus, { touch: isPhone() });
+    const { canvas: at, view: area } = fitting;
+    renderer.setZoom(fitting.zoom);
+    renderer.setViewport(
+      new Vector(area.width, area.height),
+      new Vector(area.x, area.y)
+    );
+    canvas.style.left = `${at.x}px`;
+    canvas.style.top = `${at.y}px`;
+    showTouchButtons(fitting.touchButtons);
+    return;
+  }
+  canvas.style.left = canvas.style.top = '0';
+  showTouchButtons([]);
   if (query.has('world')) {
     zoom = Number(query.get('world')) || 1;
     view = new Vector(WORLD.width, WORLD.height);
@@ -672,18 +695,102 @@ function finish(): void {
   dressUp();
 }
 
-function play(mode: Mode, level: number): void {
+/** The real level of the game, with the progress on top */
+function play(mode: Mode, level: number): GameLevelScene {
   player.mode = mode;
-  const cover = document.createElement('button');
-  cover.textContent = `${NAMES[mode]} level ${level} starts here, at once. Click to come back.`;
-  cover.style.cssText =
-    'position:fixed;inset:0;z-index:4000;border:0;background:#33323d;color:#fff;font:20px sans-serif';
-  cover.onclick = () => {
-    cover.remove();
-    boards[place].focus();
+  const isReplay = level < nextLevel(mode);
+  const isPlain = player.style === 'Minimal';
+  const reward = TREASURE[mode][Math.ceil(level / 10) - 1];
+  const step = ((level - 1) % 10) + 1;
+  const leave = () => leaveLevel(level === LEVELS || level % 10 === 0);
+  const next = () => (level < LEVELS ? play(mode, level + 1) : leave());
+  const levelScene = new GameLevelScene(mode, level, () => leaveLevel(), next);
+  current = levelScene;
+
+  let trail: StepTrail | undefined;
+  if (!isPlain) {
+    // In the rock below the floor, where no tag and no character can be
+    const scale = getUiScale();
+    trail = new StepTrail({
+      done: isReplay ? 10 : step - 1,
+      here: step,
+      reward,
+      // The name of the level is bigger on phones too
+      width: (isPhone() ? 500 : 560) / scale,
+      on: 'rock',
+    });
+    const magnifier = new Magnifier(trail, scale);
+    magnifier.position = new Vector(44, 502 - magnifier.height / 2);
+    levelScene.addChild(magnifier, 600);
+  }
+
+  // The game asks for its own win menu here
+  const ui = levelScene['uiManager']!;
+  ui.showWinMenu = () => {
+    if (ui['winMenu']) return;
+    ui['menuButton']!.isVisible = false;
+    if (!isReplay) {
+      trail?.show(step, 0);
+      player.next = { html: nextLevel('html'), css: nextLevel('css') };
+      player.next[mode] = level + 1;
+      player.state = state.value = 'some';
+    }
+    const sign = new WinSign({
+      name: `${NAMES[mode]} ${level}`,
+      level,
+      levels: LEVELS,
+      reward,
+      isReplay,
+      isPlain,
+      next,
+      toMap: () => leaveLevel(true),
+    });
+    // An upright phone shows the whole level very small
+    const scale = isPhone() && isUpright() ? 3 : getUiScale();
+    const magnifier = new Magnifier(sign, scale);
+    magnifier.position = new Vector(
+      Math.floor((768 - magnifier.width) / 2),
+      Math.floor((512 - magnifier.height) / 2)
+    );
+    ui['winMenu'] = magnifier;
+    levelScene.addChild(magnifier, 1000);
+    requestAnimationFrame(() => requestAnimationFrame(() => sign.focus()));
   };
-  document.body.append(cover);
-  cover.focus();
+
+  engine.loadScene(levelScene, true);
+  fit();
+  return levelScene;
+}
+
+/** Back to the sign the level was started from, or to the map */
+function leaveLevel(toMap = false): void {
+  current = undefined;
+  engine.loadScene(scene);
+  if (toMap) place = 'map';
+  rebuild();
+  finish();
+}
+
+/** Like in the game, but plain page elements */
+function showTouchButtons(places: TouchButtonPlace[]): void {
+  document.querySelectorAll('.touch').forEach(element => element.remove());
+  const icons: Record<string, string> = {
+    [TOUCH_KEYS.left]: '\u2190',
+    [TOUCH_KEYS.right]: '\u2192',
+    [TOUCH_KEYS.up]: '\u2191',
+    [TOUCH_KEYS.down]: '\u2193',
+    [TOUCH_KEYS.grab]: 'GRAB',
+  };
+  for (const { key, x, y, width, height } of places) {
+    const element = document.createElement('button');
+    element.className = 'touch';
+    element.textContent = icons[key];
+    element.tabIndex = -1;
+    element.style.cssText = `left:${x}px;top:${y}px;width:${width}px;height:${height}px`;
+    element.onpointerdown = () => touch.pressKey(key);
+    element.onpointerup = element.onpointerleave = () => touch.releaseKey(key);
+    document.body.append(element);
+  }
 }
 
 scene.on(TickEvent, ({ currentTime }: TickEvent) => {
@@ -715,6 +822,7 @@ scene.on(TickEvent, ({ currentTime }: TickEvent) => {
 canvas.addEventListener(
   'mousedown',
   event => {
+    if (current) return;
     // Nobody can aim at a sign that moves: the first press only ends the walk
     const wasMoving = isMoving();
     if (captain.isWalking || wasMoving) finish();
@@ -738,6 +846,7 @@ canvas.addEventListener(
 );
 
 window.addEventListener('keydown', event => {
+  if (current) return;
   if ((captain.isWalking || isMoving()) && now > walkStart + 50) finish();
   if (event.key === 'Escape') {
     boards[place].back?.();
@@ -750,17 +859,17 @@ window.addEventListener('keydown', event => {
     ArrowDown: [0, 1],
   }[event.key];
   const { buttons } = boards[place];
-  const current = buttons.find(
+  const focused = buttons.find(
     b => b.getButtonElement() === document.activeElement
   );
   if (!direction || buttons.length === 0) return;
   event.preventDefault();
-  if (!current) {
+  if (!focused) {
     boards[place].focus();
     return;
   }
   const middle = (b: (typeof buttons)[0]) => b.position.add(b.size.div(2));
-  const from = middle(current);
+  const from = middle(focused);
   let best: (typeof buttons)[0] | undefined;
   let bestCost = Infinity;
   for (const candidate of buttons) {
@@ -768,7 +877,7 @@ window.addEventListener('keydown', event => {
     const ahead = way.x * direction[0] + way.y * direction[1];
     const aside =
       Math.abs(way.x * direction[1]) + Math.abs(way.y * direction[0]);
-    if (candidate !== current && ahead > 4 && ahead + 3 * aside < bestCost) {
+    if (candidate !== focused && ahead > 4 && ahead + 3 * aside < bestCost) {
       best = candidate;
       bestCost = ahead + 3 * aside;
     }
@@ -777,6 +886,10 @@ window.addEventListener('keydown', event => {
 });
 
 window.addEventListener('resize', () => {
+  if (current) {
+    fit();
+    return;
+  }
   if (rooms !== roomsFor()) {
     rooms = roomsFor();
     scene.removeChild(world);
@@ -818,29 +931,30 @@ rebuild();
 captain.walkTo(captainSpot(place), now);
 finish();
 const physics = new PhysicsSimulation();
+const touch = new TouchButton();
 const engine = new Engine(new Vector(768, 512), renderer, physics, [
+  touch,
   new Keyboard(document.documentElement),
   new Mouse(canvas, renderer.globalToLocalPoint.bind(renderer)),
 ]);
 engine.loadScene(scene);
 fit();
-renderer.start(60);
-/** A real level in the same window, to compare what it costs */
-async function loadLevel(mode: Mode, level: number) {
-  const { GameLevelScene } = await import('@game/scenes');
-  const levelScene = new GameLevelScene(mode, level);
-  physics.start(60);
-  engine.loadScene(levelScene, true);
-  return levelScene;
-}
+engine.start(60, 60);
+const win = () => current?.['uiManager']?.showWinMenu();
+document.querySelector<HTMLButtonElement>('#win')!.onclick = win;
 Object.assign(window, {
   prototype: {
     boards: () => boards,
-    loadLevel,
+    play,
+    win,
     spot: captainSpot,
     get place() {
       return place;
     },
+    get level() {
+      return current;
+    },
+    nextLevel,
     goTo,
     finish,
     player,

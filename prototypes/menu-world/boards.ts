@@ -1,40 +1,86 @@
-import { GlobalContext, Vector } from '@engine/core';
+import { GlobalContext, Query, Vector } from '@engine/core';
 import { AnimatedSprite, Node2D, Sprite } from '@engine/elements';
-import { Texture, type AssetsMap } from '@engine/loaders';
-import { createCanvas, type AnyContext2D } from '@engine/utils';
+import type { AssetsMap } from '@engine/loaders';
+import type { AnyContext2D } from '@engine/utils';
+import { wrapWords } from '@game/screen';
 import {
-  Board,
   Button,
   FormLayout,
-  Layout9Slice,
+  Icon,
+  isPhone,
+  OutlineGroup,
+  Panel,
+  Ribbon,
   SpriteButton,
   Text,
+  Window,
   type ButtonVariant,
-} from '@game/entities';
+  type IconName,
+  type WindowOptions,
+} from '@gui';
+
+export const animations = (asset: string) =>
+  GlobalContext.get<AssetsMap>('assets')[asset].animations;
+
+/** How far the title and the back button of a window stand out */
+const OVERHANG = { x: 5, top: 9, bottom: 1 };
+/** Free space around everything in a window */
+const PADDING = new Vector(4, 5);
+
+const middle = (space: number, size: number) => Math.floor((space - size) / 2);
 
 /** Only drawn while it is not in use: one picture, without any real buttons */
 export abstract class PlaceBoard extends Node2D {
-  readonly buttons: SpriteButton[] = [];
   autofocus: SpriteButton | undefined;
   back: (() => void) | undefined;
+  isClosed = false;
+  private area = new Vector();
   private static nextId = 0;
   private readonly id = PlaceBoard.nextId++;
-  isClosed = false;
-  private overhang = 0;
 
   /**
-   * The picture of a board starts at its place, so nothing may stand out at
-   * the left or at the top, like the ribbon and the white line do.
+   * A window of the library around content of a known size, with one white line
+   * around everything. The picture of a board starts at its place, so nothing
+   * may stand out at the left or at the top.
    */
-  protected makeRoom(size: Vector): Vector {
-    for (const child of this.children) {
-      if (child instanceof Node2D) {
-        child.position = child.ownPosition.add(
-          new Vector(1, this.overhang + 1)
-        );
-      }
-    }
-    return size.add(new Vector(2, this.overhang + 2));
+  protected addWindow(
+    content: Vector,
+    options: WindowOptions,
+    logo?: Logo
+  ): Node2D {
+    const space = content.add(PADDING.mul(2));
+    const probe = new Window(new Vector(), new Vector(200, 200), options);
+    const border = probe.size.sub(probe.content.size);
+    const window = new Window(new Vector(), space.add(border), options);
+    if (window.backButton) this.autofocus ??= window.backButton;
+
+    // Without this, the solution picture of a level shines through the title
+    const ribbon = window.children.find(child => child instanceof Ribbon);
+    if (ribbon) ribbon.attachedDOM = createMask();
+
+    const side = logo ? middle(logo.width - window.width, 0) + 1 : 0;
+    const left = Math.max(OVERHANG.x, side);
+    const top = logo ? logo.height - 6 : OVERHANG.top;
+    window.position = new Vector(left, top);
+    if (logo) logo.position = new Vector(middle(window.width, logo.width), 0);
+    if (logo) logo.position = logo.ownPosition.add(new Vector(left, 1));
+
+    this.area = window.size.add(new Vector(2 * left, top + OVERHANG.bottom));
+    this.addChild(
+      new OutlineGroup(
+        new Vector(),
+        this.area,
+        logo ? [window, logo] : [window],
+        '#fbf3e0'
+      )
+    );
+    const inside = new Node2D(PADDING);
+    window.content.addChild(inside);
+    return inside;
+  }
+
+  get buttons(): readonly SpriteButton[] {
+    return Query.childrenByType(SpriteButton, this);
   }
 
   set isInUse(isInUse: boolean) {
@@ -43,51 +89,18 @@ export abstract class PlaceBoard extends Node2D {
 
   /** Until the captain comes there, a place only has a sign with its name */
   close(title: string): void {
-    const size = this.size;
+    const size = this.size.sub(new Vector(2 * OVERHANG.x, OVERHANG.top));
     this.removeAllChildren();
-    this.addChild(new Board(new Vector(0, 0), size, 'primary', true, 'none'));
-    const ribbon = new Ribbon(title);
+    const panel = new Panel(new Vector(OVERHANG.x, OVERHANG.top), size);
+    const ribbon = new Ribbon(new Vector(), title.toUpperCase());
     ribbon.position = new Vector(
-      Math.floor((size.x - ribbon.width) / 2),
-      Math.floor((size.y - ribbon.height) / 2)
+      middle(size.x, ribbon.width),
+      middle(size.y, ribbon.height)
     );
-    this.addChild(ribbon);
+    panel.addChild(ribbon);
+    this.addChild(panel);
     this.cacheable = true;
     this.isClosed = true;
-  }
-
-  /** The sign itself, with what sticks out at its top, and a line around it */
-  protected addFrame(
-    size: Vector,
-    wood: 'primary' | 'secondary',
-    head: Ribbon | Logo,
-    overhang: number
-  ): void {
-    this.overhang = overhang;
-    const at = new Vector(Math.floor((size.x - head.width) / 2), -overhang);
-    const place = (copy: Ribbon | Logo) => {
-      copy.position = at;
-      return copy;
-    };
-    // The corners of the wood stand out a little
-    const left = Math.min(0, at.x);
-    const area = new Vector(
-      Math.max(size.x, at.x + head.width) - left,
-      size.y + overhang
-    );
-    const halo = createHalo(new Vector(left, -overhang), area, () => [
-      new Board(new Vector(0, 0), size, wood, false, 'none'),
-      place(head.copy()),
-    ]);
-    // One picture for all of it
-    const board = new Board(new Vector(0, 0), size, wood);
-    const by = new Vector(1 - left, 1 + overhang);
-    for (const child of [halo, board, place(head)]) {
-      child.position = child.ownPosition.add(by);
-    }
-    const frame = new Still(area.add(new Vector(2, 2)), [halo, board, head]);
-    frame.position = new Vector(0, 0).sub(by);
-    this.addChild(frame);
   }
 
   override get cacheKey() {
@@ -105,33 +118,23 @@ export abstract class PlaceBoard extends Node2D {
     // Safari 14 does not know it, the game would have to scroll back there.
     this.autofocus?.getButtonElement().focus({ preventScroll: true });
   }
-}
 
-const animations = (asset: string) =>
-  GlobalContext.get<AssetsMap>('assets')[asset].animations;
-const isPhone = () => !!GlobalContext.get('deviceInfo')?.isMobile;
-
-/**
- * The name a text of the game is cached under leaves out its padding and the
- * codes of its icons. So a title would get the picture of a button with the
- * same word, and all icons would look the same.
- */
-class Label extends Text {
-  private codes = '';
-  override setTextFromCodes(...args: Parameters<Text['setTextFromCodes']>) {
-    this.codes = args[0].join();
-    super.setTextFromCodes(...args);
+  override get width() {
+    return this.area.x;
   }
-  override get cacheKey() {
-    const key = super.cacheKey;
-    return key && `label:${this.codes}:${key}`;
+  override get height() {
+    return this.area.y;
   }
 }
 
-const uiTile = (id: number) =>
-  GlobalContext.get<AssetsMap>('assets')['Wood and Paper UI'].tilemaps[
-    'Wood and Paper'
-  ].get(id)!;
+/** Hides page elements that are behind something, like `Window` does */
+function createMask(): HTMLElement {
+  const mask = document.createElement('div');
+  mask.setAttribute('data-mask', 'true');
+  mask.setAttribute('aria-hidden', 'true');
+  mask.style.pointerEvents = 'none';
+  return mask;
+}
 
 /** Things that never change, drawn as one picture */
 class Still extends Node2D {
@@ -155,113 +158,52 @@ class Still extends Node2D {
   }
 }
 
-/** The white line around everything that can be used, as in the pack's samples */
-function createHalo(
-  position: Vector,
-  size: Vector,
-  make: () => Node2D[]
-): Node2D {
-  const around = [-1, 0, 1].flatMap(x => [-1, 0, 1].map(y => new Vector(x, y)));
-  const copies = around.map(by => {
-    const copy = new Node2D(by.add(new Vector(1, 1)).sub(position));
-    copy.fillColor = '#fbf3e0';
-    for (const child of make()) {
-      child.fillColor = '#fbf3e0';
-      copy.addChild(child);
-    }
-    return copy;
-  });
-  const halo = new Still(size.add(new Vector(2, 2)), copies);
-  halo.position = position.sub(new Vector(1, 1));
-  return halo;
-}
-
-const RIBBON = { left: 23, right: 20, body: 12, height: 17 };
-
-/** A title on a ribbon */
-export class Ribbon extends Node2D {
-  private readonly area: Vector;
-  constructor(private readonly title: string) {
+/** Lines of text below each other, all in the middle */
+class Lines extends Node2D {
+  constructor(
+    private readonly texts: Text[],
+    private readonly gap: number
+  ) {
     super();
-    const scale = isPhone() ? 2 : 1;
-    const text = new Label();
-    text.scale = new Vector(scale, scale);
-    text.setText(title);
-    const middle = text.width + 6 * scale;
-    const add = (id: number, x: number, from: number, width: number) => {
-      const sprite = new Sprite(cut(id, from, 11, width, RIBBON.height));
-      sprite.position = new Vector(x, 0);
-      sprite.scale = new Vector(scale, scale);
-      this.addChild(sprite);
-    };
-    add(9, 0, 4, RIBBON.left);
-    for (let x = 0; x < middle; x += 1) {
-      if (x % (32 * scale) === 0) {
-        const width = Math.min(32, Math.ceil((middle - x) / scale));
-        add(15, RIBBON.left * scale + x, 0, width);
-      }
-    }
-    const right = RIBBON.left * scale + Math.ceil(middle / scale) * scale;
-    add(10, right, 0, RIBBON.right);
-    text.position = new Vector(
-      RIBBON.left * scale + 3 * scale,
-      Math.round((RIBBON.body * scale - text.height) / 2)
-    );
-    this.addChild(text);
-    this.area = new Vector(right + RIBBON.right * scale, RIBBON.height * scale);
-  }
-  copy(): Ribbon {
-    return new Ribbon(this.title);
-  }
-  override get width() {
-    return this.area.x;
-  }
-  override get height() {
-    return this.area.y;
-  }
-}
-
-const cuts = new Map<string, Texture>();
-/** A part of a tile of the big interface sheet */
-function cut(id: number, x: number, y: number, width: number, height: number) {
-  const key = [id, x, y, width, height].join();
-  if (!cuts.has(key)) {
-    const { canvas, context } = createCanvas(width, height);
-    context.drawImage(uiTile(id).data, -x, -y);
-    cuts.set(key, Texture.fromImage(canvas));
-  }
-  return cuts.get(key);
-}
-
-/** The name of the game in the big letters */
-class Logo extends Node2D {
-  private readonly area: Vector;
-  constructor(private readonly lines: string[]) {
-    super();
-    const texts = lines.map(line => {
-      const text = new Text(undefined, 1, 'hero');
-      text.scale = new Vector(2, 2);
-      text.setText(line);
-      return text;
-    });
-    const width = Math.max(...texts.map(text => text.width));
     texts.forEach((text, i) => {
       text.position = new Vector(
-        Math.floor((width - text.width) / 2),
-        i * (text.height + 2)
+        middle(this.width, text.width),
+        i * (text.height + gap)
       );
       this.addChild(text);
     });
-    this.area = new Vector(width, lines.length * (texts[0].height + 2) - 2);
-  }
-  copy(): Logo {
-    return new Logo(this.lines);
   }
   override get width() {
-    return this.area.x;
+    return Math.max(...this.texts.map(text => text.width));
   }
   override get height() {
-    return this.area.y;
+    const [{ height }] = this.texts;
+    return this.texts.length * (height + this.gap) - this.gap;
+  }
+}
+
+/** The name of the game in the big letters */
+class Logo extends Lines {
+  constructor(title: string) {
+    const texts = title.split(' ').map(word => {
+      const text = new Text(word, 1, 'hero');
+      text.scale = new Vector(2, 2);
+      return text;
+    });
+    super(texts, 2);
+  }
+}
+
+/** Text as big as the buttons, in several lines if it is too long for one */
+export class Words extends Lines {
+  constructor(content: string, maxWidth: number) {
+    const lines = wrapWords(content, maxWidth, line => new Text(line).width);
+    const texts = lines.map(line => {
+      const text = new Text(line);
+      text.isReadAloud = true;
+      return text;
+    });
+    super(texts, 4);
   }
 }
 
@@ -270,13 +212,11 @@ export class Picture extends Node2D {
   constructor(
     asset: string,
     name: string,
-    private box: { x: number; y: number; width: number; height: number },
-    options: { scale?: number; color?: string } = {}
+    private box: { x: number; y: number; width: number; height: number }
   ) {
     super();
     const sprite = new AnimatedSprite(animations(asset)[name]);
     sprite.position = new Vector(-box.x, -box.y);
-    if (options.color) sprite.fillColor = options.color;
     this.addChild(sprite);
   }
   override get width() {
@@ -287,314 +227,150 @@ export class Picture extends Node2D {
   }
 }
 
-/** Text as big as the buttons, in several lines if it is too long for one */
-export class Words extends Node2D {
-  private readonly lines: Text[] = [];
-  constructor(content: string, maxWidth: number) {
-    super();
-    const create = (line: string) => {
-      const text = new Label();
-      if (isPhone()) text.scale = new Vector(2, 2);
-      text.setText(line);
-      return text;
-    };
-    let line = '';
-    for (const word of content.split(' ')) {
-      const longer = line ? `${line} ${word}` : word;
-      if (line && create(longer).width > maxWidth) {
-        this.lines.push(create(line));
-        line = word;
-      } else {
-        line = longer;
-      }
-    }
-    this.lines.push(create(line));
-    this.lines.forEach((text, i) => {
-      text.position = new Vector(
-        Math.floor((this.width - text.width) / 2),
-        i * (text.height + 4)
-      );
-      this.addChild(text);
-    });
-  }
-  override get width() {
-    return Math.max(...this.lines.map(line => line.width));
-  }
-  override get height() {
-    return this.lines.length * (this.lines[0].height + 4) - 4;
-  }
-}
-
 export function button(
   label: string,
   action: () => void,
-  variant: ButtonVariant = 'primary',
-  isPressed?: boolean
+  variant: ButtonVariant = 'primary'
 ): Button {
-  const result = new Button(new Vector(0, 0), new Text(label), variant);
+  const result = new Button(new Vector(), new Text(label), variant);
   result.action = action;
-  if (isPressed !== undefined) {
-    result.getButtonElement().setAttribute('aria-pressed', `${isPressed}`);
-  }
   return result;
 }
 
-const BUTTON_TILES = {
-  primary: [14, 15, 16, 23, 24, 25, 32, 33, 34],
-  secondary: [18, 19, 20, 27, 28, 29, 36, 37, 38],
-  primaryHover: [52, 53, 54, 23, 24, 25, 60, 61, 62],
-  secondaryHover: [56, 57, 58, 27, 28, 29, 64, 65, 66],
-};
-
-function createSlice(ids: number[], size: Vector): Layout9Slice {
-  const tiles =
-    GlobalContext.get<AssetsMap>('assets')['Wood and Paper UI - Buttons']
-      .tilemaps['Wood and Paper'];
-  const [a, b, c, d, e, f, g, h, i] = ids.map(id => tiles.get(id));
-  return new Layout9Slice(size, a, b, c, d, e, f, g, h, i);
-}
-
-/** Icons in the font of the pack */
-export const ICONS = { map: 72, settings: 76, profile: 84, coin: 52 };
-
-/** A small picture and a word */
-class Labelled extends Node2D {
-  private readonly parts: Text[];
-  constructor(icon: number, label: string) {
-    super();
-    const scale = isPhone() ? 2 : 1;
-    const picture = new Label();
-    const text = new Label();
-    picture.scale = text.scale = new Vector(scale, scale);
-    picture.setTextFromCodes([icon]);
-    text.setText(label);
-    this.parts = [picture, text];
-    picture.position = new Vector(
-      0,
-      Math.floor((text.height - picture.height) / 2)
+/** A button of any size with something on it. The library only has texts. */
+export class PictureButton extends Button {
+  private place: Vector | undefined;
+  constructor(
+    size: Vector,
+    private readonly picture: Node2D,
+    variant: 'primary' | 'secondary',
+    label: string,
+    action: () => void
+  ) {
+    super(new Vector(), new Text(), variant, { size, label });
+    this.action = action;
+    this.place = new Vector(
+      middle(size.x, picture.width),
+      middle(size.y - 2, picture.height)
     );
-    text.position = new Vector(picture.width + 4 * scale, 0);
+    picture.position = this.place;
     this.addChild(picture);
-    this.addChild(text);
+    // The same shadow as the buttons that fit their text
+    this.restOutline = 'rgba(0, 0, 0, 0.3)';
+    this.updateVisualState();
   }
-  override get width() {
-    const [, text] = this.parts;
-    return text.ownPosition.x + text.width;
-  }
-  override get height() {
-    return this.parts[1].height;
+  protected override updateVisualState(): void {
+    super.updateVisualState();
+    const isDown = this._isFocused || this._isHovered || this._isPressed;
+    if (this.place)
+      this.picture.position = this.place.add(new Vector(0, isDown ? 1 : 0));
   }
 }
 
+/** An icon and a word, as big as the buttons that only have a word */
 export function iconButton(
-  icon: number,
+  name: IconName,
   label: string,
   action: () => void
 ): PictureButton {
-  const content = new Labelled(icon, label);
-  // As big as the buttons that only have text
-  const { height } = button(label, action, 'secondary');
-  const size = new Vector(content.width + (isPhone() ? 28 : 14), height);
-  return new PictureButton(size, content, 'secondary', label, action);
+  const icon = new Icon(name);
+  const word = new Text(label);
+  word.isReadAloud = false;
+  icon.position = new Vector(0, Math.floor(word.middle - icon.middle));
+  word.position = new Vector(icon.width + 4, 0);
+  const both = new Still(
+    new Vector(word.ownPosition.x + word.width, word.height),
+    [icon, word]
+  );
+  const { height } = button(label, action);
+  const size = new Vector(both.width + 14, height);
+  return new PictureButton(size, both, 'secondary', label, action);
 }
-
-/** A button of any size with something on it */
-export class PictureButton extends SpriteButton {
-  constructor(
-    size: Vector,
-    content: Node2D | undefined,
-    variant: 'primary' | 'secondary',
-    name: string,
-    action: () => void
-  ) {
-    const slice = (ids: number[], by = 0) => {
-      const result = createSlice(ids, size.add(new Vector(by * 2, by * 2)));
-      result.position = new Vector(-by, -by);
-      return result;
-    };
-    const outline = slice(BUTTON_TILES[variant], 1);
-    outline.fillColor = 'rgba(0, 0, 0, 0.3)';
-    super(
-      new Vector(0, 0),
-      outline,
-      slice(BUTTON_TILES[variant]),
-      slice(BUTTON_TILES[`${variant}Hover`])
-    );
-    if (content) {
-      content.position = new Vector(
-        Math.floor((size.x - content.width) / 2),
-        Math.floor((size.y - content.height) / 2)
-      );
-      this.addChild(content);
-    }
-    this.getButtonElement().setAttribute('aria-label', name);
-    this.action = action;
-  }
-}
-
-/** How much of something is done */
-export class ProgressBar extends Node2D {
-  constructor(
-    private _width: number,
-    private share: number
-  ) {
-    super();
-  }
-  override get width() {
-    return this._width;
-  }
-  override get height() {
-    return 9;
-  }
-  override draw(context: AnyContext2D) {
-    const { x, y } = this.position;
-    const fill = (
-      color: string,
-      left: number,
-      top: number,
-      width: number,
-      height: number
-    ) => {
-      context.fillStyle = color;
-      context.fillRect(x + left, y + top, width, height);
-    };
-    fill('#33323d', 1, 0, this._width - 2, 9);
-    fill('#33323d', 0, 1, this._width, 7);
-    fill('#a3605a', 2, 2, this._width - 4, 5);
-    const done = Math.round((this._width - 4) * this.share);
-    fill('#5a9c62', 2, 2, done, 5);
-    fill('#8cc27a', 2, 2, done, 2);
-  }
-}
-
-type Wood = 'primary' | 'secondary';
 
 export interface BoardOptions {
   title: string;
   rows: Node2D[][];
   maxWidth: number;
-  /** Green wood outdoors, light wood in the ship */
-  wood?: Wood;
+  /** Green wood outdoors, yellow wood in the ship */
+  style?: 'green' | 'yellow';
   /** The big letters instead of a ribbon */
   hasLogo?: boolean;
-  /** Two items at most: left and right */
   back?: () => void;
   autofocus?: SpriteButton;
 }
 
 const GAP = 8;
-const PADDING = { x: 24, top: 18, bottom: 22 };
+/** A finger needs a little more between the rows */
+const getGap = () => (isPhone() ? 9 : GAP);
+const addUp = (items: Node2D[], gap: number) =>
+  items.reduce((sum, item) => sum + item.width + gap, -gap);
 
 /** Title, rows of controls, and an arrow to go back */
 export class MenuBoard extends PlaceBoard {
-  private area: Vector;
-
-  constructor({
-    title,
-    rows,
-    maxWidth,
-    back,
-    autofocus,
-    wood = 'primary',
-    hasLogo = false,
-  }: BoardOptions) {
+  constructor(options: BoardOptions) {
     super();
+    const { title, rows, maxWidth, back, autofocus } = options;
     this.back = back;
     this.autofocus = autofocus;
-    const content = new Node2D();
-    const head = hasLogo ? new Logo(title.split(' ')) : new Ribbon(title);
-    const gap = isPhone() ? 10 : GAP;
+    const gap = getGap();
 
     // Rows that are too long go on in the next line
     const lines: Node2D[][] = [];
     for (const row of rows) {
       let line: Node2D[] = [];
-      let width = -gap;
       for (const item of row) {
-        if (line.length > 0 && width + gap + item.width > maxWidth) {
+        if (line.length > 0 && addUp([...line, item], gap) > maxWidth) {
           lines.push(line);
           line = [];
-          width = -gap;
         }
         line.push(item);
-        width += gap + item.width;
       }
       lines.push(line);
     }
-    const lineWidth = (line: Node2D[]) =>
-      line.reduce((sum, item) => sum + item.width + gap, -gap);
-    const width = Math.max(head.width - PADDING.x, ...lines.map(lineWidth));
-    let y = hasLogo ? 8 : head.height - 12;
+    const width = Math.max(...lines.map(line => addUp(line, gap)));
+    let y = options.hasLogo ? 7 : 0;
     for (const line of lines) {
       const height = Math.max(...line.map(item => item.height));
-      let x = Math.floor((width - lineWidth(line)) / 2);
+      let x = middle(width, addUp(line, gap));
       for (const item of line) {
-        item.position = new Vector(
-          x,
-          Math.floor(y + (height - item.height) / 2)
-        );
-        content.addChild(item);
+        item.position = new Vector(x, y + middle(height, item.height));
         x += item.width + gap;
-        if (item instanceof SpriteButton) this.buttons.push(item);
       }
       y += height + gap;
     }
-    this.area = new Vector(
-      width + 2 * PADDING.x,
-      y - gap + PADDING.top + PADDING.bottom
+    const inside = this.addWindow(
+      new Vector(width, y - gap),
+      {
+        style: options.style,
+        paper: 'paper',
+        title: options.hasLogo ? undefined : title.toUpperCase(),
+        onBack: back,
+      },
+      options.hasLogo ? new Logo(title) : undefined
     );
-    this.addFrame(this.area, wood, head, hasLogo ? head.height - 12 : 7);
-    content.position = new Vector(PADDING.x, PADDING.top);
-    this.addChild(content);
-    this.addBackButton();
-    this.area = this.makeRoom(this.area);
-  }
-
-  private addBackButton(): void {
-    if (this.back) {
-      const backButton = createBackButton(this.back);
-      this.addChild(backButton);
-      this.buttons.push(backButton);
-      this.autofocus ??= backButton;
-    }
-  }
-  override get width() {
-    return this.area.x;
-  }
-  override get height() {
-    return this.area.y;
+    for (const item of lines.flat()) inside.addChild(item);
   }
 }
 
-function createBackButton(action: () => void): Button {
-  const text = new Label();
-  text.setTextFromCodes([53]);
-  const result = new Button(new Vector(0, 0), text, 'secondary');
-  result.getButtonElement().setAttribute('aria-label', 'Back');
-  result.action = action;
-  return result;
-}
+/** The space the form keeps free around its content */
+const FORM_PADDING = 16;
 
-/** The form the game has today */
+/** The form of the library, with its title on a ribbon like everywhere else */
 export class FormBoard extends PlaceBoard {
-  private area: Vector;
   constructor(
     private readonly form: FormLayout,
     title: string
   ) {
     super();
-    this.area = form.size;
-    this.addFrame(this.area, 'primary', new Ribbon(title), 7);
-    // Its own wall is too dark for the words on it, the frame has paper
+    const free = new Vector(FORM_PADDING, FORM_PADDING);
+    const inside = this.addWindow(form.size.sub(free.mul(2)), {
+      paper: 'paper',
+      title: title.toUpperCase(),
+    });
+    // Its own board has no paper
     form.children[0].isVisible = false;
-    this.addChild(form, 1);
-    this.area = this.makeRoom(this.area);
-  }
-  override get width() {
-    return this.area.x;
-  }
-  override get height() {
-    return this.area.y;
+    form.position = new Vector().sub(free);
+    inside.addChild(form);
   }
   /** It waits for its input by itself */
   private wasFocused = false;
@@ -607,8 +383,8 @@ export class FormBoard extends PlaceBoard {
   }
 }
 
-/** A dashed line from level to level, like on the paper itself */
-class Trail extends Node2D {
+/** A dashed line from point to point, like on the paper with the map */
+export class Trail extends Node2D {
   constructor(
     private points: Vector[],
     private color: string
@@ -642,7 +418,7 @@ export interface MapOptions {
   next: number;
   columns: number;
   isClosed: boolean;
-  header: Node2D[];
+  header: Node2D;
   /** One for every ten levels */
   treasure: string[];
   play: (level: number) => void;
@@ -650,152 +426,101 @@ export interface MapOptions {
 }
 
 export class MapBoard extends PlaceBoard {
-  private area: Vector;
-  private readonly stillPart: Still;
-  private readonly slots: Node2D[] = [];
-
-  constructor({
-    levels,
-    next,
-    columns,
-    isClosed,
-    header,
-    treasure,
-    play,
-    back,
-  }: MapOptions) {
+  constructor(options: MapOptions) {
     super();
-    this.back = back;
-    // Big enough for a finger on a phone
-    const cell = isPhone()
-      ? new Vector(columns > 5 ? 44 : 56, 44)
-      : new Vector(columns > 5 ? 30 : 44, 30);
-    const node = new Vector(cell.x - 5, cell.y - 6);
+    const { levels, next, columns, isClosed, header, treasure } = options;
+    this.back = options.back;
+    // Big enough for a finger on a phone. Upright, all of it is shown bigger.
+    const isNarrow = isPhone() && columns === 5;
+    const cell = isNarrow
+      ? new Vector(26, 24)
+      : new Vector(30, isPhone() ? 30 : 28);
+    const face = new Vector(cell.x - 6, cell.y - 7);
+    const top = header.height + 7;
+    const width = Math.max(columns * cell.x, header.width);
+    const left = middle(width, columns * cell.x);
     const rows = Math.ceil(levels / columns);
-    const headerHeight = Math.max(...header.map(item => item.height));
-    const head = new Ribbon('Map');
-    const margin = { x: 26, top: head.height + 8, bottom: 22 };
-    this.area = new Vector(
-      columns * cell.x + 2 * margin.x,
-      margin.top + headerHeight + 10 + rows * cell.y + margin.bottom
-    );
-    this.addFrame(this.area, 'primary', head, 7);
-
-    let x = Math.floor(
-      (this.area.x -
-        header.reduce((sum, item) => sum + item.width + GAP, -GAP)) /
-        2
-    );
-    for (const item of header) {
-      item.position = new Vector(
-        x,
-        margin.top + Math.floor((headerHeight - item.height) / 2)
-      );
-      this.addChild(item);
-      x += item.width + GAP;
-      if (item instanceof SpriteButton) this.buttons.push(item);
-    }
+    const area = new Vector(width, top + rows * cell.y - 4);
+    const inside = this.addWindow(area, {
+      paper: 'map',
+      title: 'MAP',
+      onBack: options.back,
+    });
+    this.autofocus = undefined;
+    header.position = new Vector(middle(width, header.width), 0);
+    inside.addChild(header);
 
     const place = (level: number) => {
       const row = Math.floor((level - 1) / columns);
       const column = (level - 1) % columns;
       return new Vector(
-        margin.x + (row % 2 === 0 ? column : columns - 1 - column) * cell.x,
-        margin.top + headerHeight + 10 + row * cell.y
+        left + (row % 2 === 0 ? column : columns - 1 - column) * cell.x + 3,
+        top + row * cell.y
       );
     };
     const centers = Array.from({ length: levels }, (_, n) =>
-      place(n + 1).add(
-        new Vector(Math.floor(cell.x / 2), Math.floor(cell.y / 2))
-      )
+      place(n + 1).add(new Vector(middle(face.x, 0), middle(face.y, 0)))
     );
     // Everything that can't be used is one picture: drawing 50 numbers one by
     // one in every frame is too slow
-    const still: Node2D[] = [
+    const still = new Still(area, [
       new Trail(centers.slice(Math.max(0, next - 1)), 'rgba(91, 40, 50, 0.3)'),
       new Trail(centers.slice(0, next), '#5b2832'),
-    ];
-    this.stillPart = new Still(this.area, still);
-    this.addChild(this.stillPart);
+    ]);
+    inside.addChild(still);
 
     for (let level = 1; level <= levels; level += 1) {
-      const text = new Label();
-      if (isPhone()) text.scale = new Vector(2, 2);
-      text.setText(`${level}`);
-      const at = place(level).add(
-        new Vector(Math.floor((cell.x - node.x) / 2), 3)
-      );
+      const at = place(level);
       const reward = level % 10 === 0 ? treasure[level / 10 - 1] : undefined;
+      const isNext = level === next;
+      const isLocked = level > next || isClosed;
+      const entry = new Button(
+        at,
+        new Text(`${level}`),
+        level < next ? 'primary' : 'secondary',
+        {
+          size: face,
+          label: `Level ${level}, ${isNext ? 'next' : 'finished'}`,
+        }
+      );
+      if (isLocked) {
+        // Not a button: only its place on the map
+        entry.opacity = 0.5;
+        still.addChild(entry);
+      } else {
+        entry.action = () => options.play(level);
+        inside.addChild(entry);
+        if (isNext) this.autofocus = entry;
+      }
+      const corner = at.add(new Vector(face.x - 34, -36));
       if (reward) {
         // Not turning: only the coin at the next level does
         const picture = new Sprite(
-          animations('Pirate Treasure')[reward].frames[0].texture
+          animations('Pirate Treasure')[reward].frames[0].texture,
+          corner
         );
-        picture.position = at.add(new Vector(node.x - 34, -33));
         if (level >= next) picture.fillColor = 'rgba(91, 40, 50, 0.55)';
-        this.addChild(picture, 1);
-      }
-      if (level > next || isClosed) {
-        // Not a button: only its place on the map
-        const slot = createSlot(node);
-        slot.position = at;
-        text.position = at.add(
-          new Vector(
-            Math.floor((node.x - text.width) / 2),
-            Math.floor((node.y - text.height) / 2)
-          )
+        inside.addChild(picture, 1);
+      } else if (isNext && !isLocked) {
+        inside.addChild(
+          new AnimatedSprite(
+            animations('Pirate Treasure')['Gold Coin'],
+            corner
+          ),
+          1
         );
-        text.opacity = 0.55;
-        this.slots.push(slot, text);
-        continue;
-      }
-      const isNext = level === next;
-      const entry = new PictureButton(
-        node,
-        text,
-        isNext ? 'secondary' : 'primary',
-        isNext ? `Level ${level}, next` : `Level ${level}, finished`,
-        () => play(level)
-      );
-      entry.position = at;
-      this.addChild(entry);
-      this.buttons.push(entry);
-      if (isNext) {
-        this.autofocus = entry;
-        if (!reward) {
-          const coin = new AnimatedSprite(
-            animations('Pirate Treasure')['Gold Coin']
-          );
-          coin.position = at.add(new Vector(node.x - 34, -33));
-          this.addChild(coin, 1);
-        }
       }
     }
-    for (const slot of this.slots) this.stillPart.addChild(slot);
-    this.autofocus ??= this.buttons[this.buttons.length - 1];
-    const backButton = createBackButton(back);
-    this.addChild(backButton);
-    this.buttons.push(backButton);
-    this.area = this.makeRoom(this.area);
+    this.autofocus ??= Query.childrenByType(SpriteButton, header)[0];
   }
-  override get width() {
-    return this.area.x;
-  }
-  override get height() {
-    return this.area.y;
-  }
-}
-
-/** The place of a level that can't be played yet */
-function createSlot(size: Vector): Node2D {
-  const slot = createSlice(BUTTON_TILES.secondary, size);
-  slot.opacity = 0.35;
-  return slot;
 }
 
 const BUBBLE = { light: '#fbf3e0', line: '#33323d', shade: '#b9adb0' };
 
-/** What the captain says, in the style of the pack's small "!" and "?" */
+/**
+ * What the captain says, in the style of the pack's small "!" and "?". The
+ * library has no speech balloon.
+ */
 export class Balloon extends Node2D {
   private readonly text: Text;
   constructor(
@@ -803,7 +528,7 @@ export class Balloon extends Node2D {
     private readonly pointsLeft: boolean
   ) {
     super();
-    this.text = new Label(content);
+    this.text = new Text(content);
     this.text.position = new Vector(8, 5);
     this.addChild(this.text);
   }

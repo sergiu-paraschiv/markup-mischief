@@ -1,8 +1,10 @@
 # Better menus: one island, walked by the captain
 
-This is a proposal to decide on. Nothing in the game has changed. The pictures come from a rough prototype that uses the real renderer, buttons and art. You can walk around in it, see [Try it](#try-it).
+This is a proposal. Nothing in the game has changed. The pictures come from a rough prototype that uses the real renderer, art and controls. You can walk around in it, see [Try it](#try-it).
 
-This is the second version of the look, and you approved it. It follows the samples on the [page of the art pack](https://pixelfrog-assets.itch.io/treasure-hunters): scenes framed by rock, big clouds, palms in groups, a real ship's inside, and signs with ribbons and a white line around them. The menus and the way they work are the same as in the first version.
+You approved the look and answered the open questions, see [Decided](#decided). New in this version: [progress during levels](#progress-during-levels), the [switch for the course](#who-chooses-minimal-mode), and all controls now come from the [GUI library](../src/gui/README.md).
+
+The look follows the samples on the [page of the art pack](https://pixelfrog-assets.itch.io/treasure-hunters): scenes framed by rock, big clouds, palms in groups, a real ship's inside, and signs with ribbons and a white line around them. The menus and the way they work are the same as in the first version.
 
 ## The idea
 
@@ -42,7 +44,7 @@ Every place is one step from the main menu, and Back always leads there. If you 
 | Profile: email, progress, reset, log out, and their messages   | Profile. Log out is also on the main menu                                                           |
 | "Could not reset", "Could not log out"                         | A line on the sign where it happened                                                                |
 | Level: pause menu with Continue, Settings, Exit                | Stays in the level. Exit returns to where the level was started: map or main menu                   |
-| Level: win menu with Next level, Exit                          | Stays in the level                                                                                  |
+| Level: win menu with Next level, Exit                          | Stays in the level, and shows the progress. Every tenth level leads to the map                      |
 | After the last level of a mode                                 | The map, with everything finished                                                                   |
 | Levels switched off by the teacher: the buttons just disappear | "The levels are closed right now." and a "Check again" button                                       |
 
@@ -88,6 +90,29 @@ Every ten levels put one piece of treasure on the shelf, ten in all. Missing pie
 
 The treasure is only an idea. The roadmap's four map pieces could hang here instead.
 
+## Progress during levels
+
+After a win the next level starts without the map in between. So the levels themselves show how far you are.
+
+![Level 23 with the trail](menu-ux/level-computer.png)
+
+**A trail runs through the rock under the floor**, with one mark for each of ten levels. Yellow marks are finished, the one with the white edge is this level, and at the end is the next piece of treasure, as a shadow. No tag and no character can ever be there, so it covers nothing. It stands still, so it does not distract and costs almost no time to draw.
+
+| After a win                   | After every tenth level    |
+| ----------------------------- | -------------------------- |
+| ![](menu-ux/win-computer.png) | ![](menu-ux/win-tenth.png) |
+
+**After a win the trail grows by one mark**, and the sign says how many levels are left to the treasure. "Next level" is already selected, so Enter goes on at once and nobody has to wait for the mark. After every tenth level the treasure gets its colour, and the button leads to the map, where it now lies.
+
+- **Why ten and not fifty?** "7 more levels" feels close, "27 more levels" does not. How many of the 50 are done is on the map and in Profile.
+- **Playing an old level again** shows ten finished marks. After the win, the first button is "Map".
+- **Minimal mode** has no trail and no treasure. The win sign says "23 of 50".
+- **On phones** the trail is twice as big, like the other controls in a level ([sideways](menu-ux/level-sideways.png), [upright](menu-ux/level-upright.png)). The win sign too ([sideways](menu-ux/win-sideways.png), [upright](menu-ux/win-upright.png)).
+
+_Main alternative:_ a bar at the top of the screen. It is easier to notice, but it makes the board smaller or covers a part of it.
+
+_For later:_ the chest in the level could open after every tenth win. The pack has the animation (`Chest`).
+
 ## The hard questions
 
 ### How long may a walk take, and how do you skip it?
@@ -130,28 +155,37 @@ _Main alternative:_ the player steers the captain with the arrows and stands in 
 | ![](menu-ux/main-sideways.png) | ![](menu-ux/main-upright.png) |
 | ![](menu-ux/map-sideways.png)  | ![](menu-ux/map-upright.png)  |
 
-It is the same world with bigger text. Upright, the captain stands below the sign instead of next to it, and the map has 5 levels per row instead of 10. The level buttons on the map are 44 pixels apart or more, which is enough for a finger. Phones leave out the speech balloons, and the treasure shelves where there is no space.
+It is the same world and the same signs, only shown bigger. Upright, the signs are narrower, so that they can be shown as big as possible. The captain stands below the sign instead of next to it, and the map has 5 levels per row instead of 10. The level buttons on the map are at least 45 pixels apart on these two screens, which is enough for a finger. On a smaller phone it can be less. Phones leave out the speech balloons, and the treasure shelves where there is no space.
 
 More pictures: login ([sideways](menu-ux/login-sideways.png), [upright](menu-ux/login-upright.png)), settings ([sideways](menu-ux/settings-sideways.png), [upright](menu-ux/settings-upright.png)), profile ([sideways](menu-ux/profile-sideways.png), [upright](menu-ux/profile-upright.png)).
 
 ### The student with one hour
 
-**One click, or just Enter, from opening the page to the next level.** Today it is two. After a win, "Next level" stays selected, so Enter goes on. No menu, no walk, no map in between.
+**One click, or just Enter, from opening the page to the next level.** Today it is two. After a win, "Next level" is selected, so Enter goes on. In minimal mode there is never a map in between.
 
 **Minimal mode does not use this world.** It shows the same signs on a plain background, without the captain and without moving. So there is only one set of menus to build and test.
 
 _Main alternative:_ minimal mode uses the world without walks. That is less plain, and loads scenery nobody asked for.
 
+### Who chooses minimal mode?
+
+**A switch on the server decides how the game starts. The player can change it in Settings.**
+
+- The switch is one more entry in the settings the game already loads from the server, next to `playEnabled`: `defaultMode`, with the value `minimal` or `story`. Without it, the game starts in story mode.
+- **What the player chooses lasts until they log out.** Then the switch counts again. Otherwise the next student on a shared computer would start with the choice of the one before.
+- If the server can't be reached, the game uses the last value this computer has seen.
+- A change of the switch counts from the next time the game is opened. Nobody is moved to another mode in the middle of a level.
+
+The prototype has the choice in Settings, but not the switch.
+
 ### The map: 100 levels, and playing one again
 
 - HTML and CSS have a tab each, with 50 levels on one page. No scrolling.
 - **Green** levels are finished. The **next** one looks different and has a spinning coin. Later ones are faded. Every tenth level has its piece of treasure, as a shadow until you get there.
-- **You can choose every finished level and the next one.** This is as far as a player can get today, so nobody can skip ahead in the course.
-- **Playing an old level again never changes the progress.** After winning it, the first button is "Map".
+- **You can choose every finished level and the next one.** Later ones stay locked, so nobody can skip ahead in the course.
+- **Playing an old level again never changes the progress, and is not recorded.** After winning it, the first button is "Map".
 
 The game can't do the last point yet. Today, winning level 3 again would set the player back to level 4 until the page is reloaded, and store the win as a new record. This has to be fixed before the map exists.
-
-_Main alternative:_ all levels open. Good for teachers who want to show one, but then "how far did you get" needs a new answer.
 
 ### Slow computers and reduced motion
 
@@ -161,12 +195,14 @@ I measured the prototype in Chrome without a GPU, at 1366 x 650, on this compute
 
 | Frames per second            | Normal | 6x slower |
 | ---------------------------- | ------ | --------- |
-| Main menu                    | 60     | 55 to 60  |
-| Map                          | 60     | 58 to 59  |
-| Walking all the time         | 60     | 41 to 44  |
-| For comparison: HTML level 1 | 60     | 43 to 60  |
+| Main menu                    | 60     | 54        |
+| Map                          | 60     | 52        |
+| Walking all the time         | 59     | 40        |
+| For comparison: HTML level 1 | 60     | 35 to 39  |
 
-These are two runs, so small differences mean nothing. The new look first halved the speed of the main menu. The cure was simple: everything that stands still is drawn as one picture, and only the moving parts on top of it. The real menus must do the same.
+The menus were measured once, so small differences mean nothing. The level ran at the same speed with and without the trail (three runs each).
+
+An early version of the scenery halved the speed of the main menu. The cure was simple: everything that stands still is drawn as one picture, and only the moving parts on top of it. The real menus must do the same.
 
 I have not tested a really old computer, or Safari 14.
 
@@ -185,32 +221,36 @@ _Main alternative:_ only in Profile. The main menu is calmer, but students forge
 
 ### Controls
 
-| Control                                 | Exists?                       |
-| --------------------------------------- | ----------------------------- |
-| Button: primary, secondary, text        | Yes                           |
-| Text input and form with error line     | Yes                           |
-| Sign                                    | Yes                           |
-| Title on a ribbon                       | No                            |
-| White line around a sign                | No                            |
-| Button with an icon and a word          | No, but the font has icons    |
-| Confirm sign                            | Yes, as a menu                |
-| Text in several lines                   | No                            |
-| Button with a picture, in a fixed size  | No                            |
-| Choice group: one of several is pressed | Partly, the setting pickers   |
-| Tabs                                    | No, could be the choice group |
-| Progress bar                            | No                            |
-| Level button: finished, next, later     | No                            |
-| Back arrow on the corner of a sign      | Yes                           |
-| Closed sign                             | No                            |
-| Speech balloon                          | No                            |
-| Arrow keys and Escape for a whole sign  | No                            |
+The [GUI library](../src/gui/README.md) has most of what the menus need. The prototype uses it for everything in the first table.
+
+| In the menus                           | In the library                              |
+| -------------------------------------- | ------------------------------------------- |
+| Sign with paper, ribbon and back arrow | `Window`                                    |
+| White line around it                   | `OutlineGroup`                              |
+| Buttons, and the numbers on the map    | `Button`, with a fixed size for the numbers |
+| Font, story or minimal, HTML or CSS    | `OptionPicker`                              |
+| Bars in Profile                        | `ProgressBar`                               |
+| Login and register                     | `FormLayout`, with its own board hidden     |
+| Icons, texts, bigger parts in levels   | `Icon`, `Text`, `Magnifier`                 |
+
+Still missing in the library. The prototype has a simple version of each:
+
+| Missing                                                             | Used for                                                             |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Button with a picture                                               | Characters in Settings                                               |
+| Button with an icon and a word                                      | Map, Settings and Profile on the main menu                           |
+| Trail of ten steps                                                  | In levels and on the win sign                                        |
+| Speech balloon                                                      | The captain                                                          |
+| Arrow keys and Escape for a whole sign                              | All menus. Today it is only Tab and Enter                            |
+| Form inside a `Window`                                              | Login, so that it looks like the other signs                         |
+| Small fix: a `Window` must hide page elements behind its ribbon too | The win sign. Today the solution picture can shine through the title |
 
 ### Engine
 
 - **A camera.** Moving the view today also resizes the canvas every time. It needs a way to move the view only.
 - **Walking to a place.** A list of steps (run, jump, fall) without physics. The prototype has one, about 200 lines.
 - **Unused signs as one picture.** The engine can already do this. It matters, because the store for ready-made pictures holds only 100, and the map alone has 50 numbers.
-- **Texts must not share a picture by mistake.** The ready-made picture of a text is stored under its words, but not its padding or icon. So a title "Settings" can get the picture of a button "Settings", shifted, and all icons look the same. The prototype works around it. The real fix is small, in `cacheKey` of `Text.ts`.
+- **Crisp font on closed signs.** Words in the crisp font are page elements, and those are left out of a ready-made picture. Closed signs need the pixel font, or must not be stored as a picture.
 - **Focus without scrolling.** The browser scrolls the page when a button outside the screen gets the focus. Newer browsers can switch this off. Safari 14 can't, so the game has to scroll back there.
 - **Loading the inside of the ship.** Its planks and back wall are in `TileSets.aseprite`, on the layer "Background". That layer is a picture, not a tilemap, so `AssetsLoader` leaves it out. The engine can already read it as a frame; what is missing is a way to list it in `assets.json` and cut it into tiles. The prototype does this in about 20 lines.
 - **Single frames as scenery.** Barrels, bottles, crates and the light of the portholes are frames of animations. A level background can only hold tiles and whole animations. The prototype turns those frames into tiles.
@@ -240,8 +280,8 @@ All art in the pictures comes from the Aseprite files in `public/sprites/Treasur
 | Dust when he runs               | `Dust Particles`                                  | "Run"                                                                                   |
 | Characters                      | `Pink Star`, `Crabby`, `Fierce Tooth`             | "Idle"                                                                                  |
 | Signs, buttons                  | `Wood and Paper Boards`, `Wood and Paper Buttons` | Tilemap "Wood and Paper"                                                                |
-| Ribbons                         | `Wood and Paper`                                  | Tilemap "Wood and Paper", tiles 9, 10 and 15                                            |
-| Icons on buttons                | `Chars`                                           | Tilemap "Chars", tiles 53, 72, 76 and 84                                                |
+| Ribbons, bars                   | `Wood and Paper`                                  | Cut out by the GUI library                                                              |
+| Icons on buttons                | `Chars`                                           | Tilemap "Chars", tiles 53, 62, 72 and 76                                                |
 | Name of the game                | `CharsHero`                                       | The big letters the game already has                                                    |
 
 The captain's file has one more tag, "Ground", for landing. His sword and knocked-out animations are only PNGs. The menus don't need them.
@@ -250,9 +290,10 @@ Still to draw:
 
 - **Perhaps a speech balloon for text.** `Dialogue.aseprite` only has the small "!", "?" and "Dead" bubbles. The prototype draws one in their style with a few rectangles. That may be good enough.
 - **Perhaps a ladder and a climbing captain.** The pack has neither. Until then he jumps up over two shelves, which looks fine to me.
-- **Better icons.** The font has no person and no map. Profile uses a small arrow-like sign, and Map uses nine dots.
+- **Perhaps a thicker progress bar.** The coloured part of the pack's bar is only one pixel high, which is hard to see in Profile.
+- **Better icons.** The font has no person and no map. Profile uses the trophy, and Map uses nine dots.
 
-Useful for later, in the same files: the door can open (`Decorations`), a chest that opens (`Chest`), the four small map pieces and a big map that unfolds (`Pirate Treasure`).
+Useful for later, in the same files: the door can open (`Decorations`), the four small map pieces and a big map that unfolds (`Pirate Treasure`).
 
 Nothing here needs shadows, light or shaders. They can be added later. The light of the candles and portholes is part of the drawings.
 
@@ -261,22 +302,23 @@ Nothing here needs shadows, light or shaders. They can be added later. The light
 Each step is useful without the next one.
 
 1. **Fix progress for old levels.** Playing one again must not set the player back.
-2. **New menus on a plain background.** One-click Continue, log out on the main menu, the messages for unusual situations, Escape and arrow keys. _This is also minimal mode._
-3. **The map**, still on a plain background.
+2. **New menus on a plain background**, with the controls of the GUI library. One-click Continue, log out on the main menu, the messages for unusual situations, Escape and arrow keys. _This is also minimal mode._ The switch on the server belongs here too.
+3. **The map**, still on a plain background, and the trail in the levels.
 4. **The world, without walking.** The island behind the signs, and the camera.
 5. **The captain walks.**
 6. **Extras:** treasure, balloons, more life in the scenery.
 
 After step 3 the course has everything it needs. If the walks turn out to be annoying, you can stop after step 4.
 
-## Your decisions
+## Decided
 
-1. **After a win in story mode: next level, or map first?** The roadmap says the map comes "instead of jumping straight into a level". I recommend straight to the next level, and the map after every tenth, when there is new treasure.
-2. **Who chooses minimal mode?** I recommend that the server setting decides how the game starts, and the player can switch it in Settings. If the course must look the same for everybody, the switch has to be hidden there.
-3. **Do later levels stay locked?** I recommend yes, as today.
-4. **Should playing an old level again be recorded?** I recommend no. If you want it for the course, it should be marked as a repeat.
+By you, on 22 December 2026:
 
-Already decided, on 22 December 2026: **the look**, as in the pictures here.
+1. **After a win: straight to the next level, and the map after every tenth.** Levels show the progress themselves. How they do it is new here, so please have a look at [Progress during levels](#progress-during-levels).
+2. **Minimal mode:** a switch on the server decides how the game starts, and the player can change it in Settings.
+3. **Later levels stay locked.**
+4. **Playing an old level again is not recorded.**
+5. **The look**, as in the pictures here.
 
 ## Try it
 
@@ -284,4 +326,4 @@ Already decided, on 22 December 2026: **the look**, as in the pictures here.
 npx vite --config prototypes/menu-world/vite.config.ts
 ```
 
-Then open <http://localhost:4310>. The panel in the corner changes speed, camera and the player's state. Any email and password will do. The prototype never talks to the server and is not part of the game.
+Then open <http://localhost:4310>. The panel in the corner changes speed, camera and the player's state. Levels are the real ones, and "Win this level" in the panel saves you from solving them. Any email and password will do. The prototype never talks to the server and is not part of the game.

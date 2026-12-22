@@ -59,6 +59,12 @@ const show = ({ place, state = 'some', confirm }) => {
   prototype.finish();
 };
 
+const startLevel = ({ mode, level }) => {
+  const { prototype } = window;
+  prototype.player.next[mode] = level;
+  prototype.play(mode, level);
+};
+
 /**
  * Four moments of one walk, next to each other. The clock of the page stands
  * still in between, so a busy computer can't change the picture.
@@ -109,6 +115,23 @@ await Promise.all([
       await shoot(`main-${state}`, show, { place: 'main', state });
     await shoot('map-done', show, { place: 'map', state: 'done' });
     await shoot('profile-confirm', show, { place: 'profile', confirm: 'html' });
+  }),
+  ...Object.entries(SCREENS).map(async ([screen, options]) => {
+    if (only && !`level-${screen}win-${screen}win-tenth`.includes(only)) return;
+    const { page, shoot } = await open(options);
+    const win = async (name, mode, level) => {
+      await page.evaluate(startLevel, { mode, level });
+      await page.waitForTimeout(1500);
+      await page.evaluate(() => window.prototype.win());
+      await page.waitForTimeout(1500);
+      await shoot(name, () => undefined);
+    };
+    await page.evaluate(startLevel, { mode: 'html', level: 23 });
+    await page.waitForTimeout(2500);
+    await shoot(`level-${screen}`, () => undefined);
+    await win(`win-${screen}`, 'html', 23);
+    if (screen !== 'computer') return;
+    await win('win-tenth', 'html', 30);
   }),
   open({ viewport: { width: 1760, height: 896 } }, '&world=1').then(
     ({ shoot }) => shoot('world', show, { place: 'main' })

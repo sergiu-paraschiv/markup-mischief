@@ -17,7 +17,7 @@ const boxes = {
     'Continue, other mode, Map, Settings, Profile, Log out',
     '#efbd89',
   ],
-  level: [330, 20, 230, 'Level', 'Pause menu and win menu as today', '#b9d8b4'],
+  level: [330, 20, 230, 'Level', 'Enter leads to the next one', '#b9d8b4'],
   map: [690, 100, 220, 'Hill: Map', 'HTML / CSS, 50 levels each', '#efbd89'],
   settings: [
     250,

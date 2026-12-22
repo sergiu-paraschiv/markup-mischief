@@ -102,6 +102,57 @@ async function controls() {
   return ['controls', checks];
 }
 
+/** From the main menu through some levels, only with the keyboard */
+async function levels() {
+  const { browser, page } = await open();
+  const checks = {};
+  const where = () =>
+    page.evaluate(() => {
+      const { level, place, player } = window.prototype;
+      const at = level ? `level ${level.currentLevel.id}` : place;
+      return `${at}, next is ${player.next.html}`;
+    });
+  const win = async () => {
+    await page.waitForTimeout(300);
+    await page.evaluate(() => window.prototype.win());
+    await page.waitForTimeout(300);
+  };
+  const enter = async name => {
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(400);
+    checks[name] = await where();
+  };
+  await page.evaluate(() => {
+    window.prototype.goTo('main');
+    window.prototype.finish();
+  });
+  await page.waitForTimeout(200);
+  await enter('Enter on the main menu');
+  await win();
+  await enter('Enter after a win');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  checks['Escape in a level'] = await page.evaluate(() =>
+    window.prototype.level.paused ? 'paused' : 'not paused'
+  );
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => {
+    window.prototype.player.next.html = 30;
+    window.prototype.play('html', 30);
+  });
+  await win();
+  await enter('Enter after level 30');
+  await page.evaluate(() => window.prototype.play('html', 3));
+  await win();
+  await enter('Enter after winning level 3 again');
+  await enter('Enter on the map');
+  await page.evaluate(() => window.prototype.play('css', 50));
+  await win();
+  await enter('Enter after CSS level 50');
+  await browser.close();
+  return ['levels', checks];
+}
+
 /** Time the page needs for each frame, on a slowed down processor and without a GPU */
 async function speed(name, throttle, prepare) {
   const { browser, page } = await open(['--disable-gpu'], throttle, {
@@ -155,14 +206,14 @@ const walking = async prototype => {
   };
 };
 const level = async prototype => {
-  await prototype.loadLevel('html', 1);
+  await prototype.play('html', 1);
 };
 
 /** How fast a character runs in a level */
 async function runSpeed() {
   const { browser, page } = await open();
   await page.evaluate(
-    async () => (window.level = await window.prototype.loadLevel('html', 1))
+    async () => (window.level = await window.prototype.play('html', 1))
   );
   await page.waitForTimeout(900);
   await page.keyboard.down('ArrowRight');
@@ -185,6 +236,7 @@ async function runSpeed() {
 for (const [name, result] of await Promise.all([
   walks(),
   controls(),
+  levels(),
   runSpeed(),
 ]))
   console.log(name, result);
