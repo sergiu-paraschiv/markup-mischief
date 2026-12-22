@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Menu world prototype</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      body {
+        margin: 0;
+        background: #33323d;
+        font: 13px sans-serif;
+      }
+      #game {
+        position: fixed;
+        inset: 0;
+        overflow: hidden;
+      }
+      #game canvas {
+        position: absolute;
+      }
+      #panel {
+        position: fixed;
+        z-index: 3000;
+        right: 8px;
+        top: 8px;
+        padding: 8px 12px;
+        color: #fff;
+        background: rgba(0, 0, 0, 0.75);
+        border-radius: 6px;
+      }
+      #panel label {
+        display: block;
+        margin: 4px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="game"><canvas></canvas></div>
+    <details id="panel">
+      <summary>Try other timings</summary>
+      <label
+        >Running speed
+        <input id="run" type="range" min="100" max="900" step="20" />
+        <output></output> px/s</label
+      >
+      <label
+        >Camera <input id="camera" type="range" min="0" max="2000" step="50" />
+        <output></output> ms</label
+      >
+      <label
+        >Longest walk
+        <input id="longest" type="range" min="300" max="6000" step="100" />
+        <output></output> ms</label
+      >
+      <label
+        ><input id="still" type="checkbox" /> No walking (reduced motion)</label
+      >
+      <label
+        >Player
+        <select id="state">
+          <option value="some">In the middle</option>
+          <option value="first">First visit</option>
+          <option value="done">Everything finished</option>
+          <option value="closed">Levels switched off</option>
+          <option value="offline">Progress not loaded</option>
+          <option value="unsaved">Levels not saved yet</option>
+        </select></label
+      >
+      <div id="timing"></div>
+    </details>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
