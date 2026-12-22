@@ -88,6 +88,16 @@ export default class Character extends CharacterController {
       this._pointing = Pointing.LEFT;
     }
 
+    const isStillInTheAir =
+      newStance === Stance.IDLE &&
+      (this.activeStance === Stance.JUMPING ||
+        this.activeStance === Stance.FALLING) &&
+      !this.isGrounded();
+    if (isStillInTheAir) {
+      // Hardly any vertical speed at the top of a jump
+      newStance = this.activeStance!;
+    }
+
     const activeStanceDuration = currentTime - this.activeStanceStartTime;
 
     if (this.activeStance === Stance.FALLING && newStance === Stance.IDLE) {
@@ -102,6 +112,7 @@ export default class Character extends CharacterController {
 
     if (
       newStance !== Stance.GROUND &&
+      !isStillInTheAir &&
       Math.abs(velocity.y) < 0.1 &&
       Math.abs(velocity.x) > 0.1
     ) {

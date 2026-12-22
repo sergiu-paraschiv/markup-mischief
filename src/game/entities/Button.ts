@@ -174,7 +174,7 @@ export default class Button extends SpriteButton {
     }
 
     this.textComponent = textComponent;
-    this.textDefaultPosition = this.textComponent.position;
+    this.textDefaultPosition = this.textComponent.ownPosition;
     this.variant = variant;
   }
 

@@ -1,0 +1,28 @@
+import { Vector } from '@engine/core';
+
+/** Items within this many pixels of the highest one in a row belong to it */
+const ROW_TOLERANCE = 16;
+
+/** Sorts row by row from the top, and from left to right in each row */
+export function sortInReadingOrder<T>(
+  items: readonly T[],
+  getPosition: (item: T) => Vector
+): T[] {
+  const placed = items
+    .map(item => ({ item, position: getPosition(item) }))
+    .sort((a, b) => a.position.y - b.position.y || a.position.x - b.position.x);
+
+  const rows: (typeof placed)[] = [];
+  for (const entry of placed) {
+    const row = rows[rows.length - 1];
+    if (row && entry.position.y - row[0].position.y < ROW_TOLERANCE) {
+      row.push(entry);
+    } else {
+      rows.push([entry]);
+    }
+  }
+
+  return rows.flatMap(row =>
+    row.sort((a, b) => a.position.x - b.position.x).map(({ item }) => item)
+  );
+}

@@ -3,7 +3,11 @@
  * Tracks the furthest level the player has reached for each game mode
  */
 
-import { DatabaseService, AuthStateManager } from '@game/services';
+import {
+  DatabaseService,
+  AuthStateManager,
+  type LevelProgressionRecord,
+} from '@game/services';
 
 export type GameMode = 'html' | 'css';
 
@@ -16,11 +20,27 @@ interface ProgressionData {
   css: ModeProgress;
 }
 
+type CompletedLevel = Omit<
+  LevelProgressionRecord,
+  '$id' | '$createdAt' | '$updatedAt' | 'userEmail'
+>;
+
+/** What this browser remembers, for when the database cannot be reached */
+interface LocalProgress {
+  levels: Record<GameMode, number>;
+  unsaved: CompletedLevel[];
+}
+
+const MODES: GameMode[] = ['html', 'css'];
+const STORAGE_KEY_PREFIX = 'markup-mischief:progress:';
+
 export class LevelProgressionManager {
   private static instance: LevelProgressionManager;
   private data: ProgressionData;
   private currentMode: GameMode = 'html'; // Default mode
   private currentLevelStartTime: Date | null = null;
+  private unsaved: CompletedLevel[] = [];
+  private lastChange: Promise<unknown> = Promise.resolve();
 
   private constructor() {
     this.data = {
@@ -50,22 +70,78 @@ export class LevelProgressionManager {
       return;
     }
 
-    try {
-      const htmlLevel = await DatabaseService.getHighestLevelForMode(
-        AuthStateManager.userEmail,
-        'html'
-      );
-      const cssLevel = await DatabaseService.getHighestLevelForMode(
-        AuthStateManager.userEmail,
-        'css'
-      );
+    const userEmail = AuthStateManager.userEmail;
+    const local = this.readLocal();
+    this.unsaved = local?.unsaved ?? [];
+    this.data = {
+      html: { currentLevel: local?.levels.html ?? 1 },
+      css: { currentLevel: local?.levels.css ?? 1 },
+    };
 
-      this.data = {
-        html: { currentLevel: htmlLevel + 1 },
-        css: { currentLevel: cssLevel + 1 },
-      };
+    try {
+      await this.inOrder(() => this.saveUnsaved(userEmail));
+
+      for (const mode of MODES) {
+        const saved = await DatabaseService.getHighestLevelForMode(
+          userEmail,
+          mode
+        );
+        const unsaved = this.unsaved
+          .filter(record => record.mode === mode)
+          .map(record => record.level);
+        this.data[mode].currentLevel = Math.max(saved, ...unsaved) + 1;
+      }
+      this.writeLocal();
     } catch (error) {
       console.error('Failed to initialize progression data:', error);
+    }
+  }
+
+  /** Saves and resets run one after another, never at the same time */
+  private inOrder<T>(change: () => Promise<T>): Promise<T> {
+    const result = this.lastChange.then(change);
+    this.lastChange = result.catch(() => undefined);
+    return result;
+  }
+
+  /** Tries to save every completed level that is not in the database yet */
+  private async saveUnsaved(userEmail: string): Promise<void> {
+    for (const record of [...this.unsaved]) {
+      try {
+        await DatabaseService.createLevelRecord({ ...record, userEmail });
+        this.unsaved = this.unsaved.filter(other => other !== record);
+        this.writeLocal();
+      } catch (error) {
+        console.error('Failed to save progress, will try again later:', error);
+      }
+    }
+  }
+
+  private get storageKey(): string {
+    return STORAGE_KEY_PREFIX + AuthStateManager.currentUser?.$id;
+  }
+
+  private readLocal(): LocalProgress | undefined {
+    try {
+      const stored = localStorage.getItem(this.storageKey);
+      return stored ? (JSON.parse(stored) as LocalProgress) : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  private writeLocal(): void {
+    const progress: LocalProgress = {
+      levels: {
+        html: this.data.html.currentLevel,
+        css: this.data.css.currentLevel,
+      },
+      unsaved: this.unsaved,
+    };
+    try {
+      localStorage.setItem(this.storageKey, JSON.stringify(progress));
+    } catch {
+      // Storage can be full or turned off; the database still has the progress
     }
   }
 
@@ -119,38 +195,34 @@ export class LevelProgressionManager {
   }
 
   /**
-   * Advance to the next level (called when current level is completed)
-   * Creates a database record for the completed level
+   * Advance to the next level (called when a level is completed)
+   * Creates a database record for the completed level. If that fails the
+   * player still advances, and the record is saved together with the next one.
    */
-  public async advanceToNextLevel(): Promise<void> {
+  public async advanceToNextLevel(
+    completedLevel = this.getCurrentLevel()
+  ): Promise<void> {
     if (!AuthStateManager.isAuthenticated || !AuthStateManager.userEmail) {
       console.warn('Cannot advance level: user not authenticated');
       return;
     }
 
-    const currentLevel = this.data[this.currentMode].currentLevel;
+    const userEmail = AuthStateManager.userEmail;
     const finishTime = new Date();
     const startTime = this.currentLevelStartTime || finishTime;
+    this.currentLevelStartTime = null;
 
-    try {
-      // Create a record for the completed level
-      await DatabaseService.createLevelRecord({
-        mode: this.currentMode,
-        level: currentLevel,
-        startTime: startTime.toISOString(),
-        finishTime: finishTime.toISOString(),
-        userEmail: AuthStateManager.userEmail,
-        isLatestRun: true,
-      });
+    this.unsaved.push({
+      mode: this.currentMode,
+      level: completedLevel,
+      startTime: startTime.toISOString(),
+      finishTime: finishTime.toISOString(),
+      isLatestRun: true,
+    });
+    this.data[this.currentMode].currentLevel = completedLevel + 1;
+    this.writeLocal();
 
-      // Advance to next level in memory
-      this.data[this.currentMode].currentLevel++;
-
-      // Reset start time for next level
-      this.currentLevelStartTime = null;
-    } catch (error) {
-      console.error('Failed to advance level:', error);
-    }
+    await this.inOrder(() => this.saveUnsaved(userEmail));
   }
 
   /**
@@ -158,28 +230,7 @@ export class LevelProgressionManager {
    * Marks all existing records as old (not latest run)
    */
   public async resetProgress(): Promise<void> {
-    if (!AuthStateManager.isAuthenticated || !AuthStateManager.userEmail) {
-      console.warn('Cannot reset progress: user not authenticated');
-      return;
-    }
-
-    try {
-      // Mark all existing records as old
-      await DatabaseService.markAllRecordsAsOld(
-        AuthStateManager.userEmail,
-        this.currentMode
-      );
-
-      // Reset in-memory data
-      this.data[this.currentMode] = {
-        currentLevel: 1,
-      };
-
-      // Reset start time
-      this.currentLevelStartTime = null;
-    } catch (error) {
-      console.error('Failed to reset progress:', error);
-    }
+    return this.resetProgressForMode(this.currentMode);
   }
 
   /**
@@ -192,17 +243,14 @@ export class LevelProgressionManager {
       return;
     }
 
+    const userEmail = AuthStateManager.userEmail;
     try {
-      // Mark all existing records as old
-      await DatabaseService.markAllRecordsAsOld(
-        AuthStateManager.userEmail,
-        mode
-      );
-
-      // Reset in-memory data
-      this.data[mode] = {
-        currentLevel: 1,
-      };
+      await this.inOrder(async () => {
+        await DatabaseService.markAllRecordsAsOld(userEmail, mode);
+        this.unsaved = this.unsaved.filter(record => record.mode !== mode);
+        this.data[mode] = { currentLevel: 1 };
+        this.writeLocal();
+      });
 
       // Reset start time if resetting current mode
       if (mode === this.currentMode) {

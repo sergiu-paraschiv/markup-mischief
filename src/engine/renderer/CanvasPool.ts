@@ -141,29 +141,6 @@ class CanvasPool {
   }
 
   /**
-   * Reset canvas context to clean state
-   */
-  private resetCanvas(
-    ctx: OffscreenCanvasRenderingContext2D,
-    width: number,
-    height: number
-  ): void {
-    // Reset to identity transform
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-
-    // Clear the entire canvas
-    ctx.clearRect(0, 0, width, height);
-
-    // Reset all context properties to defaults
-    ctx.globalAlpha = 1.0;
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.imageSmoothingEnabled = false;
-    ctx.fillStyle = '#000000';
-    ctx.strokeStyle = '#000000';
-    ctx.lineWidth = 1;
-  }
-
-  /**
    * Get statistics about the pool
    */
   getStats(): { totalCanvases: number; inUse: number; available: number } {

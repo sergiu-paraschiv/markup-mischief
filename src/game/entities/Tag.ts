@@ -42,6 +42,9 @@ export default class Tag extends DynamicBody {
     ts.position = new Vector(2, 2);
 
     this.addChild(ts);
+
+    // Never changes, and physics needs it all the time
+    this.setColliderDimensions(this.dimensions);
   }
 
   setHighlight(highlight: boolean): void {

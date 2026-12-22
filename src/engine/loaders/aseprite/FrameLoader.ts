@@ -40,21 +40,9 @@ export default class FrameLoader {
         CEL_CHUNK
       );
 
-      for (const celChunk of celChunks) {
-        if (celChunk.cellType === LINKED_FRAME_CEL_TYPE) {
-          const linkedFrame = await this.getFrame(
-            (celChunk.data as unknown as CelChunkLinkedFrame).linkedFrame
-          );
-          const layer = layers[celChunk.layerIndex];
-          if (
-            (layer.flags & 0x1) === 1 &&
-            !this.loader.ignoredLayerNames.includes(layer.name.value)
-          ) {
-            context.save();
-            context.drawImage(linkedFrame.texture.data, 0, 0);
-            context.restore();
-          }
-        } else if (celChunk.cellType === COMPRESSED_IMAGE_CEL_TYPE) {
+      for (const listedCelChunk of celChunks) {
+        const celChunk = this.followLink(listedCelChunk);
+        if (celChunk?.cellType === COMPRESSED_IMAGE_CEL_TYPE) {
           const layer = layers[celChunk.layerIndex];
           if (
             (layer.flags & 0x1) === 1 &&
@@ -98,6 +86,19 @@ export default class FrameLoader {
         duration: frameData.header.frameDuration,
       };
     });
+  }
+
+  /** A linked cel shows the cel of the same layer in another frame */
+  private followLink(celChunk: CelChunk): CelChunk | undefined {
+    if (celChunk.cellType !== LINKED_FRAME_CEL_TYPE) {
+      return celChunk;
+    }
+
+    const { linkedFrame } = celChunk.data as unknown as CelChunkLinkedFrame;
+    const linked = this.loader
+      .findFrameChunks<CelChunk>(linkedFrame, CEL_CHUNK)
+      .find(({ layerIndex }) => layerIndex === celChunk.layerIndex);
+    return linked && this.followLink(linked);
   }
 
   async getFrames(startIndex: number, endIndex: number) {

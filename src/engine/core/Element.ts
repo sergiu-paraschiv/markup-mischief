@@ -1,8 +1,11 @@
-import Event, { EventPhase } from './Event';
+import Event from './Event';
 import ElementAddedEvent from './ElementAddedEvent';
 import ElementRemovedEvent from './ElementRemovedEvent';
 import EventEmitter from './EventEmitter';
 import ElementAttachedEvent from './ElementAttachedEvent';
+
+const ALREADY_HAS_PARENT =
+  'Cannot set parent while one already set! First remove this child from existing parent.';
 
 export default class Element extends EventEmitter {
   private _parent?: Element;
@@ -12,6 +15,7 @@ export default class Element extends EventEmitter {
 
   private _visible = true;
   private _depth = 0;
+  private _treeVersion = 0;
 
   constructor(children?: Element[]) {
     super();
@@ -36,6 +40,21 @@ export default class Element extends EventEmitter {
     }
 
     return true;
+  }
+
+  /** Hidden itself, whatever its parents are */
+  get isHidden(): boolean {
+    return !this._visible;
+  }
+
+  /** Changes whenever something below this element is added or removed */
+  get treeVersion(): number {
+    return this._treeVersion;
+  }
+
+  private treeChanged() {
+    this._treeVersion += 1;
+    this._parent?.treeChanged();
   }
 
   get depth(): number {
@@ -75,9 +94,7 @@ export default class Element extends EventEmitter {
 
   set parent(newParent: Element) {
     if (this._parent !== undefined) {
-      throw new Error(
-        'Cannot set parent while one already set! First remove this child from existing parent.'
-      );
+      throw new Error(ALREADY_HAS_PARENT);
     }
     this._parent = newParent;
     this.dispatchEvent(new ElementAttachedEvent());
@@ -96,18 +113,28 @@ export default class Element extends EventEmitter {
   }
 
   addChild(child: Element, depth = 0): void {
+    if (child._parent !== undefined) {
+      throw new Error(ALREADY_HAS_PARENT);
+    }
+
     this._children.push(child);
     child._depth = depth;
     this._childrenCacheDirty = true;
+    this.treeChanged();
     child.parent = this;
     child.dispatchEvent(new ElementAddedEvent());
   }
 
   removeChild(child: Element): void {
+    if (child._parent !== this) {
+      return;
+    }
+
     this._children = this._children.filter(
       searchedChild => searchedChild !== child
     );
     this._childrenCacheDirty = true;
+    this.treeChanged();
     child.dispatchEvent(new ElementRemovedEvent());
     child.clearParent();
   }
@@ -120,6 +147,7 @@ export default class Element extends EventEmitter {
     });
     this._children = [];
     this._childrenCacheDirty = true;
+    this.treeChanged();
   }
 
   remove(): void {
@@ -130,36 +158,37 @@ export default class Element extends EventEmitter {
     this._parent.removeChild(this);
   }
 
+  private pathFromRoot(): Element[] {
+    return [...(this._parent?.pathFromRoot() ?? []), this];
+  }
+
+  /**
+   * An event without a target yet gets this element as its target and visits
+   * the path from the root down to it. An event whose target is null is a
+   * broadcast: it visits this element and everything below, parents first.
+   */
   dispatchEvent(event: Event): void {
     if (event.target === undefined) {
       event.target = this;
-      this.rootElement.dispatchEvent(event);
+
+      for (const element of this.pathFromRoot()) {
+        element.handleEvent(event);
+        if (event.propagationStopped) {
+          return;
+        }
+      }
       return;
     }
 
-    super.handleEvent(event);
+    this.handleEvent(event);
     if (event.propagationStopped) {
       return;
     }
 
-    if (event.target === this) {
-      event.capture();
-
-      super.handleEvent(event);
+    for (const child of this._children) {
+      child.dispatchEvent(event);
       if (event.propagationStopped) {
         return;
-      }
-    }
-
-    if (event.phase === EventPhase.CAPTURING) {
-      if (this._children.length === 0) {
-        event.destroy();
-      }
-      for (const child of this._children) {
-        child.dispatchEvent(event);
-        if (event.propagationStopped) {
-          return;
-        }
       }
     }
   }

@@ -84,13 +84,13 @@ export default class Text extends Node2D {
 
       this.addChild(charSprite);
 
-      this._width += charSprite.width * this.scale.x;
+      this._width += charSprite.width;
       if (i < this.textures.length - 1) {
         this._width += this.letterSpacing;
       }
     }
 
-    this._height += this.textures[0].height * this.scale.y;
+    this._height += (this.textures[0]?.height ?? 0) * this.scale.y;
 
     this._width += this._padding.x * this.scale.x;
     this._height += this._padding.y * this.scale.y;

@@ -159,6 +159,13 @@ export function gridToPixel(
   return new Vector(pixelX, pixelY);
 }
 
+const MAX_LAYOUT_ATTEMPTS = 20;
+
+/** Width of a tag in pixels: 7.2 for each letter plus the paper's edges */
+export function getTagWidth(text: string): number {
+  return text.length * 7.2 + 4;
+}
+
 /**
  * Generates random grid positions for tags, ensuring no duplicates.
  *
@@ -171,6 +178,22 @@ export function generateRandomTagPositions(
   tagCount: number,
   config: PlatformConfig,
   tagTexts: string[] = []
+): PositionData[] {
+  // Unlucky first tags can leave no room for the last one: start over then
+  for (let attempt = 1; attempt < MAX_LAYOUT_ATTEMPTS; attempt++) {
+    try {
+      return tryRandomTagPositions(tagCount, config, tagTexts);
+    } catch {
+      // Try another layout
+    }
+  }
+  return tryRandomTagPositions(tagCount, config, tagTexts);
+}
+
+function tryRandomTagPositions(
+  tagCount: number,
+  config: PlatformConfig,
+  tagTexts: string[]
 ): PositionData[] {
   const positions: PositionData[] = [];
   const usedPositions = new Set<string>();
@@ -188,16 +211,11 @@ export function generateRandomTagPositions(
   // Place each tag
   for (let tagIndex = 0; tagIndex < tagCount; tagIndex++) {
     const tagText = tagTexts[tagIndex] || '';
-    // Determine cells needed based on tag text length:
-    // - Very wide tags (> 9 chars) need 3 cells
-    // - Wide tags (> 4 chars) need 2 cells
-    // - Normal tags (≤ 4 chars) need 1 cell
-    let cellsNeeded = 1;
-    if (tagText.length > 9) {
-      cellsNeeded = 3;
-    } else if (tagText.length > 4) {
-      cellsNeeded = 2;
-    }
+    // One pixel of overlap is not visible
+    const cellsNeeded = Math.max(
+      1,
+      Math.ceil((getTagWidth(tagText) - 1) / gridConfig.sectionWidth)
+    );
 
     let placed = false;
     let attempts = 0;

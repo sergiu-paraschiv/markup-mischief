@@ -1,6 +1,7 @@
 import { Query, Scene } from '@engine/core';
 import { Tag } from '@game/entities';
 import { LevelData } from './LevelData';
+import { sortInReadingOrder } from './readingOrder';
 
 /**
  * Handles win condition checking for game levels
@@ -8,7 +9,6 @@ import { LevelData } from './LevelData';
 export class WinConditionChecker {
   private scene: Scene;
   private levelData: LevelData;
-  private readonly rowTolerance: number = 16; // Pixels within which tags are considered on same row
   private isCssMode: boolean;
 
   constructor(scene: Scene, levelData: LevelData, mode: 'html' | 'css') {
@@ -74,22 +74,8 @@ export class WinConditionChecker {
     return htmlCorrect && cssCorrect;
   }
 
-  /**
-   * Sorts tags by position with Y-axis tolerance for rows
-   * Tags within rowTolerance pixels vertically are considered on the same row
-   */
   private sortTags(tags: Tag[]): Tag[] {
-    return [...tags].sort((a, b) => {
-      const yDiff = Math.abs(a.position.y - b.position.y);
-
-      // If Y positions are within tolerance, consider them same row - sort by X
-      if (yDiff < this.rowTolerance) {
-        return a.position.x - b.position.x;
-      }
-
-      // Different rows - sort by Y
-      return a.position.y - b.position.y;
-    });
+    return sortInReadingOrder(tags, tag => tag.position);
   }
 
   getHtmlSolution(): string {

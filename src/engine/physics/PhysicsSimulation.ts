@@ -1,6 +1,7 @@
 import {
   Element,
   Query,
+  Scene,
   Vector,
   WorkLoop,
   ElementAddedEvent,
@@ -16,6 +17,23 @@ export interface DebugLine {
   color: string;
 }
 
+interface Collider {
+  position: Vector;
+  dimensions: Vector;
+}
+
+interface Collision {
+  collisionObject: CollisionObject;
+  /** Direction of the movement: 1 or -1 */
+  normal: number;
+  /** How far the object can move until it touches */
+  distance: number;
+}
+
+const STEP_MS = 1000 / 60;
+/** After a longer hiccup the game slows down instead of jumping ahead */
+const MAX_STEPS_PER_FRAME = 5;
+
 export type ColliderCheckFn = (collider: CollisionObject) => boolean;
 
 export default class PhysicsSimulation {
@@ -26,8 +44,10 @@ export default class PhysicsSimulation {
     x: { position: Vector; dimensions: Vector }[];
     y: { position: Vector; dimensions: Vector }[];
   } = { x: [], y: [] };
-  private wakeUpInterval = 250; // Wake up sleeping objects every 250ms
+  private wakeUpInterval = 250; // Check sleeping objects every 250ms
   private timeSinceLastWakeUp = 0;
+  private unsimulatedTime = 0;
+  private lastColliders = new Map<CollisionObject, Collider>();
   public pause = true;
 
   constructor(public readonly gravity = new Vector(0, 1024)) {
@@ -39,18 +59,28 @@ export default class PhysicsSimulation {
   }
 
   setRootElement(element: Element): void {
+    this.rootElement?.off(ElementAddedEvent, this.onElementAdded);
     this.rootElement = element;
+    this.unsimulatedTime = 0;
+    this.lastColliders = new Map();
 
-    for (const co of Query.childrenByType(CollisionObject, this.rootElement)) {
+    this.attach(element);
+    element.on(ElementAddedEvent, this.onElementAdded);
+  }
+
+  private onElementAdded = (event: ElementAddedEvent) => {
+    if (event.target) {
+      this.attach(event.target);
+    }
+  };
+
+  private attach(element: Element) {
+    if (element instanceof CollisionObject) {
+      element.attachToSimulation(this);
+    }
+    for (const co of Query.childrenByType(CollisionObject, element)) {
       co.attachToSimulation(this);
     }
-
-    this.rootElement.on(ElementAddedEvent, event => {
-      const co = event.target;
-      if (co instanceof CollisionObject) {
-        co.attachToSimulation(this);
-      }
-    });
   }
 
   start(maxFps: number): void {
@@ -179,95 +209,12 @@ export default class PhysicsSimulation {
     colliderCheckFn?: ColliderCheckFn,
     disableOtherColliderChecks?: boolean
   ) {
-    if (!this.rootElement) {
-      return undefined;
-    }
-
-    const collisionObjects = Query.childrenByType(
-      CollisionObject,
-      this.rootElement
+    return this.checkFutureCollision(
+      'x',
+      checkedObject,
+      velocity,
+      disableOtherColliderChecks ? undefined : colliderCheckFn
     );
-    const futurePosition = checkedObject.collider.position.add(velocity);
-    const r1Left = futurePosition.x;
-    const r1Right = futurePosition.x + checkedObject.collider.dimensions.x;
-
-    for (const collisionObject of collisionObjects) {
-      if (
-        !disableOtherColliderChecks &&
-        colliderCheckFn &&
-        !colliderCheckFn(collisionObject)
-      ) {
-        continue;
-      }
-
-      if (
-        !collisionObject.filterCollision({
-          velocity,
-          collider: checkedObject,
-        })
-      ) {
-        continue;
-      }
-
-      const intersection = this.checkFutureIntersection(
-        checkedObject.collider.position,
-        velocity,
-        checkedObject.collider.dimensions,
-        collisionObject
-      );
-
-      const r2Left = collisionObject.collider.position.x;
-      const r2Right =
-        collisionObject.collider.position.x +
-        collisionObject.collider.dimensions.x;
-
-      if (intersection) {
-        let distanceX = velocity.x;
-
-        if (velocity.normal.x === 1) {
-          if (r1Right > r2Left) {
-            distanceX -= r1Right - r2Left;
-
-            if (Math.abs(distanceX) < Math.abs(velocity.x)) {
-              // console.log(debugKey, '+dx', distanceX);
-
-              this.lastCollisionObjects.x = [
-                checkedObject.collider,
-                collisionObject.collider,
-              ];
-
-              return {
-                collisionObject,
-                normal: velocity.normal.x,
-                distance: distanceX,
-              };
-            }
-          }
-        } else if (velocity.normal.x === -1) {
-          if (r1Left < r2Right) {
-            distanceX += r2Right - r1Left;
-
-            if (Math.abs(distanceX) < Math.abs(velocity.x)) {
-              // console.log(debugKey, '-dx', distanceX);
-
-              this.lastCollisionObjects.x = [
-                checkedObject.collider,
-                collisionObject.collider,
-              ];
-
-              return {
-                collisionObject,
-                normal: velocity.normal.x,
-                distance: distanceX,
-              };
-            }
-          }
-        }
-      }
-    }
-
-    this.lastCollisionObjects.x = [];
-    return undefined;
   }
 
   checkFutureCollisionY(
@@ -276,122 +223,170 @@ export default class PhysicsSimulation {
     colliderCheckFn?: ColliderCheckFn,
     disableOtherColliderChecks?: boolean
   ) {
-    if (!this.rootElement) {
+    return this.checkFutureCollision(
+      'y',
+      checkedObject,
+      velocity,
+      disableOtherColliderChecks ? undefined : colliderCheckFn
+    );
+  }
+
+  /** Finds the nearest object in the way along one axis */
+  private checkFutureCollision(
+    axis: 'x' | 'y',
+    checkedObject: CollisionObject,
+    velocity: Vector,
+    colliderCheckFn?: ColliderCheckFn
+  ): Collision | undefined {
+    this.lastCollisionObjects[axis] = [];
+
+    const speed = velocity[axis];
+    if (!this.rootElement || speed === 0) {
       return undefined;
     }
 
-    const collisionObjects = Query.childrenByType(
+    const normal = speed > 0 ? 1 : -1;
+    const checked = checkedObject.collider;
+    const left = checked.position.x + velocity.x;
+    const top = checked.position.y + velocity.y;
+    const right = left + checked.dimensions.x;
+    const bottom = top + checked.dimensions.y;
+
+    let nearest: Collision | undefined;
+
+    for (const collisionObject of Query.childrenByType(
       CollisionObject,
       this.rootElement
-    );
-    const futurePosition = checkedObject.collider.position.add(velocity);
-    const r1Top = futurePosition.y;
-    const r1Bottom = futurePosition.y + checkedObject.collider.dimensions.y;
+    )) {
+      if (collisionObject === checkedObject) {
+        continue;
+      }
 
-    for (const collisionObject of collisionObjects) {
+      const { position, dimensions } = collisionObject.collider;
+      const otherRight = position.x + dimensions.x;
+      const otherBottom = position.y + dimensions.y;
       if (
-        !disableOtherColliderChecks &&
-        colliderCheckFn &&
-        !colliderCheckFn(collisionObject)
+        Math.max(left, position.x) >= Math.min(right, otherRight) ||
+        Math.max(top, position.y) >= Math.min(bottom, otherBottom)
+      ) {
+        continue;
+      }
+
+      let distance: number;
+      if (axis === 'x') {
+        distance =
+          speed + (normal === 1 ? position.x - right : otherRight - left);
+      } else {
+        distance =
+          speed + (normal === 1 ? position.y - bottom : otherBottom - top);
+      }
+
+      if (
+        Math.abs(distance) >= Math.abs(speed) ||
+        (nearest && distance * normal >= nearest.distance * normal)
       ) {
         continue;
       }
 
       if (
-        !collisionObject.filterCollision({
-          velocity,
-          collider: checkedObject,
-        })
+        (colliderCheckFn && !colliderCheckFn(collisionObject)) ||
+        !collisionObject.filterCollision({ velocity, collider: checkedObject })
       ) {
         continue;
       }
 
-      const intersection = this.checkFutureIntersection(
-        checkedObject.collider.position,
-        velocity,
-        checkedObject.collider.dimensions,
-        collisionObject
-      );
-
-      const r2Top = collisionObject.collider.position.y;
-      const r2Bottom =
-        collisionObject.collider.position.y +
-        collisionObject.collider.dimensions.y;
-
-      if (intersection) {
-        let distanceY = velocity.y;
-
-        if (velocity.normal.y === 1) {
-          if (r1Bottom > r2Top) {
-            distanceY -= r1Bottom - r2Top;
-
-            if (Math.abs(distanceY) < Math.abs(velocity.y)) {
-              // console.log(debugKey, '+dy', distanceY);
-
-              this.lastCollisionObjects.y = [
-                checkedObject.collider,
-                collisionObject.collider,
-              ];
-
-              return {
-                collisionObject,
-                normal: velocity.normal.y,
-                distance: distanceY,
-              };
-            }
-          }
-        } else if (velocity.normal.y === -1) {
-          if (r1Top < r2Bottom) {
-            distanceY += r2Bottom - r1Top;
-
-            if (Math.abs(distanceY) < Math.abs(velocity.y)) {
-              // console.log(debugKey, '-dy', distanceY);
-
-              this.lastCollisionObjects.y = [
-                checkedObject.collider,
-                collisionObject.collider,
-              ];
-
-              return {
-                collisionObject,
-                normal: velocity.normal.y,
-                distance: distanceY,
-              };
-            }
-          }
-        }
-      }
+      nearest = { collisionObject, normal, distance };
+      this.lastCollisionObjects[axis] = [checked, { position, dimensions }];
     }
 
-    this.lastCollisionObjects.y = [];
-    return undefined;
+    return nearest;
   }
 
+  /**
+   * Physics always advances in steps of the same length, so that movement does
+   * not depend on the frame rate. A frame normally takes one step.
+   */
   private step(currentTime: number, deltaTime: number) {
-    if (!this.rootElement || this.pause) {
+    const isScenePaused =
+      this.rootElement instanceof Scene && this.rootElement.paused;
+    if (!this.rootElement || this.pause || isScenePaused) {
+      this.unsimulatedTime = 0;
       return;
     }
 
-    // Periodically wake up all sleeping objects
-    this.timeSinceLastWakeUp += deltaTime;
-    if (this.timeSinceLastWakeUp >= this.wakeUpInterval) {
-      this.timeSinceLastWakeUp = 0;
-
-      const dynamicBodies = Query.childrenByType(DynamicBody, this.rootElement);
-
-      for (const body of dynamicBodies) {
-        if (body.sleeping) {
-          body.wakeUp();
-        }
-      }
+    this.unsimulatedTime += deltaTime;
+    let steps = Math.round(this.unsimulatedTime / STEP_MS);
+    if (steps > MAX_STEPS_PER_FRAME) {
+      // Too far behind to catch up: go on from here
+      steps = MAX_STEPS_PER_FRAME;
+      this.unsimulatedTime = 0;
+    } else {
+      this.unsimulatedTime -= steps * STEP_MS;
     }
 
-    this.rootElement.dispatchEvent(
-      new PhysicsTickEvent(currentTime, deltaTime, this)
-    );
+    for (let i = steps - 1; i >= 0; i -= 1) {
+      this.simulate(this.rootElement, currentTime - i * STEP_MS);
+    }
+  }
 
-    this.rootElement.dispatchEvent(
-      new AfterPhysicsTickEvent(currentTime, deltaTime, this)
+  private simulate(rootElement: Element, currentTime: number) {
+    this.wakeDisturbedBodies(rootElement);
+
+    rootElement.dispatchEvent(new PhysicsTickEvent(currentTime, STEP_MS, this));
+
+    rootElement.dispatchEvent(
+      new AfterPhysicsTickEvent(currentTime, STEP_MS, this)
     );
   }
+
+  /**
+   * Wakes sleeping bodies next to something that moved or disappeared since
+   * the last step. Now and then also checks that they still stand on something,
+   * in case that changed without any movement.
+   */
+  private wakeDisturbedBodies(rootElement: Element) {
+    const colliders = new Map<CollisionObject, Collider>();
+    for (const object of Query.childrenByType(CollisionObject, rootElement)) {
+      colliders.set(object, object.collider);
+    }
+
+    const disturbed: Collider[] = [];
+    for (const [object, before] of this.lastColliders) {
+      const now = colliders.get(object);
+      if (
+        !now ||
+        now.position.x !== before.position.x ||
+        now.position.y !== before.position.y
+      ) {
+        disturbed.push(before);
+      }
+    }
+    this.lastColliders = colliders;
+
+    this.timeSinceLastWakeUp += STEP_MS;
+    const checkAll = this.timeSinceLastWakeUp >= this.wakeUpInterval;
+    if (checkAll) {
+      this.timeSinceLastWakeUp = 0;
+    }
+
+    for (const [object, collider] of colliders) {
+      if (
+        object instanceof DynamicBody &&
+        object.sleeping &&
+        (disturbed.some(other => areTouching(collider, other)) ||
+          (checkAll && !object.isGrounded()))
+      ) {
+        object.wakeUp();
+      }
+    }
+  }
+}
+
+function areTouching(a: Collider, b: Collider) {
+  return (
+    a.position.x <= b.position.x + b.dimensions.x + 1 &&
+    b.position.x <= a.position.x + a.dimensions.x + 1 &&
+    a.position.y <= b.position.y + b.dimensions.y + 1 &&
+    b.position.y <= a.position.y + a.dimensions.y + 1
+  );
 }

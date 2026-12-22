@@ -18,6 +18,7 @@ import {
   PlatformConfig,
   PositionData,
 } from './LevelData';
+import { sortInReadingOrder } from './readingOrder';
 import { PLAYER_DEPTH, TAG_DEPTH, PLAYER_OUTLINE_DEPTH } from './constants';
 import BOARD_BACKGROUND_DATA from './Board_Background.json';
 import BOARD_CSS_BACKGROUND_OVERLAU_DATA from './Board_CSS_BackgroundOverlay.json';
@@ -70,12 +71,14 @@ export class LevelBuilder {
   private buildBackground(): void {
     const boardBg = SpriteMash.fromData(
       BOARD_BACKGROUND_DATA as SpriteMashData
-    );
+    ).mergeStaticSprites('board');
 
     this.scene.addChild(boardBg);
     if (this.mode === 'css') {
       this.scene.addChild(
-        SpriteMash.fromData(BOARD_CSS_BACKGROUND_OVERLAU_DATA as SpriteMashData)
+        SpriteMash.fromData(
+          BOARD_CSS_BACKGROUND_OVERLAU_DATA as SpriteMashData
+        ).mergeStaticSprites('board-css')
       );
     }
   }
@@ -272,33 +275,15 @@ export class LevelBuilder {
   }
 
   /**
-   * Returns indices sorted by spatial position (Y first with tolerance, then X)
-   * Mimics the sorting logic from WinConditionChecker
+   * Returns indices sorted by spatial position, like WinConditionChecker does
    */
   private getSpatialSortOrder(
     positions: PositionData[],
     config: PlatformConfig
   ): number[] {
-    const rowTolerance = 16; // Same as WinConditionChecker
     const pixelPositions = positions.map(pos => gridToPixel(pos, config));
-
-    // Create array of indices
     const indices = positions.map((_, idx) => idx);
-
-    // Sort indices based on spatial position
-    return indices.sort((aIdx, bIdx) => {
-      const a = pixelPositions[aIdx];
-      const b = pixelPositions[bIdx];
-      const yDiff = Math.abs(a.y - b.y);
-
-      // If Y positions are within tolerance, sort by X
-      if (yDiff < rowTolerance) {
-        return a.x - b.x;
-      }
-
-      // Different rows - sort by Y
-      return a.y - b.y;
-    });
+    return sortInReadingOrder(indices, idx => pixelPositions[idx]);
   }
 
   /**
@@ -340,6 +325,7 @@ export class LevelBuilder {
 export function makeEdgeWall(position: Vector, size: Vector): StaticBody {
   const body = new StaticBody(position);
   body.addChild(new Wall(position, size));
+  body.setColliderDimensions(size);
 
   return body;
 }

@@ -1,0 +1,23 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "resolveJsonModule": true,
+    "noPropertyAccessFromIndexSignature": false,
+    "types": ["vitest/browser", "vite/client", "node"],
+    "baseUrl": "../src",
+    "paths": {
+      "@engine": ["engine/index.ts"],
+      "@engine/*": ["engine/*/index.ts"],
+      "@game": ["game/index.ts"],
+      "@game/*": ["game/*/index.ts"],
+      "@debugger": ["debugger/index.ts"],
+      "@editor": ["editor/index.ts"],
+      "@src/*": ["*"],
+      "@tests/*": ["../tests/*"]
+    }
+  },
+  "include": ["**/*.ts", "../vitest.config.ts"],
+  "exclude": ["output"]
+}

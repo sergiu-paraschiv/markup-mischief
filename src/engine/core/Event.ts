@@ -1,13 +1,7 @@
 import Element from './Element';
 import EventEmitter from './EventEmitter';
 
-export enum EventPhase {
-  CAPTURING,
-  TARGETING,
-}
-
 export default class Event {
-  private _phase = EventPhase.CAPTURING;
   private _propagationStopped = false;
   private _target: Element | null | undefined;
   private _source: EventEmitter | null = null;
@@ -31,7 +25,6 @@ export default class Event {
     }
 
     this._target = newTarget;
-    this._phase = EventPhase.CAPTURING;
   }
 
   public get source(): EventEmitter | null {
@@ -44,14 +37,6 @@ export default class Event {
     }
 
     this._source = newSource;
-  }
-
-  public get phase() {
-    return this._phase;
-  }
-
-  public capture() {
-    this._phase = EventPhase.TARGETING;
   }
 
   public destroy() {

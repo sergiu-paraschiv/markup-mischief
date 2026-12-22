@@ -1,9 +1,4 @@
-import {
-  EventEmitter,
-  Event,
-  Vector,
-  ElementAttachedEvent,
-} from '@engine/core';
+import { EventEmitter, Vector, ElementAttachedEvent } from '@engine/core';
 import { Node2D } from '@engine/elements';
 import Mouse, {
   MouseInputEvent,
@@ -18,6 +13,7 @@ import {
 
 export default class MouseInteractionManager extends EventEmitter {
   private isHovered = false;
+  private isPressed = false;
   private hasCheckedInitialPosition = false;
 
   constructor(private readonly _target: Node2D) {
@@ -31,19 +27,14 @@ export default class MouseInteractionManager extends EventEmitter {
 
   private setupListeners(): void {
     // Listen for when the element is added to the tree
-    this.target.on(ElementAttachedEvent, this.handleElementAdded.bind(this));
+    this.target.on(ElementAttachedEvent, this.handleElementAdded);
 
-    // Listen to mouse move events from the root
-    this.target.rootElement.on(MouseMoveEvent, this.handleMouseMove.bind(this));
-
-    // Listen to mouse button events from the root
-    this.target.rootElement.on(
-      MouseInputEvent,
-      this.handleMouseInput.bind(this)
-    );
+    // Input events are broadcast to every element
+    this.target.on(MouseMoveEvent, this.handleMouseMove);
+    this.target.on(MouseInputEvent, this.handleMouseInput);
   }
 
-  private handleElementAdded(): void {
+  private handleElementAdded = (): void => {
     // Check initial position once when element is added to tree
     if (!this.hasCheckedInitialPosition) {
       this.hasCheckedInitialPosition = true;
@@ -51,7 +42,7 @@ export default class MouseInteractionManager extends EventEmitter {
         this.checkInitialPosition();
       }, 15);
     }
-  }
+  };
 
   private checkInitialPosition(): void {
     // Check if mouse is already over the target when initialized
@@ -62,9 +53,7 @@ export default class MouseInteractionManager extends EventEmitter {
     }
   }
 
-  private handleMouseMove(event: Event): void {
-    if (!(event instanceof MouseMoveEvent)) return;
-
+  private handleMouseMove = (event: MouseMoveEvent): void => {
     const isIntersecting = this.isPointInBounds(event.point);
 
     // Handle enter/leave state changes
@@ -75,18 +64,27 @@ export default class MouseInteractionManager extends EventEmitter {
       this.isHovered = false;
       this.handleEvent(new MouseLeaveEvent(event.point));
     }
-  }
+  };
 
-  private handleMouseInput(event: Event): void {
-    if (!(event instanceof MouseInputEvent)) return;
+  private handleMouseInput = (event: MouseInputEvent): void => {
+    if (event.action === MouseButtonAction.DOWN) {
+      this.isPressed = this.isPointInBounds(event.point);
+      return;
+    }
 
-    // Only dispatch click on mouse UP when hovering
-    if (event.action === MouseButtonAction.UP && this.isHovered) {
+    // A click is a press and a release, both on the target
+    const isClick = this.isPressed && this.isPointInBounds(event.point);
+    this.isPressed = false;
+    if (isClick) {
       this.handleEvent(new MouseClickEvent(event.button, event.point));
     }
-  }
+  };
 
   private isPointInBounds(point: Vector): boolean {
+    if (!this.target.isVisible) {
+      return false;
+    }
+
     const pos = this.target.position;
     const width = this.target.width;
     const height = this.target.height;
@@ -100,15 +98,8 @@ export default class MouseInteractionManager extends EventEmitter {
   }
 
   public destroy(): void {
-    // Clean up event listeners
-    this.target.off(ElementAttachedEvent, this.handleElementAdded.bind(this));
-    this.target.rootElement.off(
-      MouseMoveEvent,
-      this.handleMouseMove.bind(this)
-    );
-    this.target.rootElement.off(
-      MouseInputEvent,
-      this.handleMouseInput.bind(this)
-    );
+    this.target.off(ElementAttachedEvent, this.handleElementAdded);
+    this.target.off(MouseMoveEvent, this.handleMouseMove);
+    this.target.off(MouseInputEvent, this.handleMouseInput);
   }
 }

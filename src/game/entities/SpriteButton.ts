@@ -90,13 +90,11 @@ export default class SpriteButton extends Node2D {
   }
 
   private handleMouseEnter(): void {
-    if (this._isDisabled) return;
     this._isHovered = true;
     this.updateVisualState();
   }
 
   private handleMouseLeave(): void {
-    if (this._isDisabled) return;
     this._isHovered = false;
     this.updateVisualState();
   }

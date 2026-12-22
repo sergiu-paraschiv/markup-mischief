@@ -40,6 +40,7 @@ export class GameUIManager {
   private onWin?: () => void;
   private onCharacterChange?: () => void;
   private onPlayerSwitch?: () => void;
+  private onPauseChange?: (paused: boolean) => void;
 
   constructor(
     scene: Scene,
@@ -49,7 +50,8 @@ export class GameUIManager {
     hasNextLevel = false,
     onCharacterChange?: () => void,
     isCssMode = false,
-    onPlayerSwitch?: () => void
+    onPlayerSwitch?: () => void,
+    onPauseChange?: (paused: boolean) => void
   ) {
     this.scene = scene;
     this.levelData = levelData;
@@ -59,6 +61,7 @@ export class GameUIManager {
     this.onCharacterChange = onCharacterChange;
     this.isCssMode = isCssMode;
     this.onPlayerSwitch = onPlayerSwitch;
+    this.onPauseChange = onPauseChange;
     this.viewport = GlobalContext.get<Vector>('viewport');
   }
 
@@ -152,6 +155,8 @@ export class GameUIManager {
     );
     this.solutionToggleButton.translation = new Vector(-4, -24);
     this.solutionToggleButton.action = () => {
+      // Without this, the space that grabs a tag would also press the button
+      this.solutionToggleButton?.blur();
       this.showSolutionToggle = !this.showSolutionToggle;
       // Update button text based on toggle state
       if (this.solutionToggleButtonText) {
@@ -223,9 +228,10 @@ export class GameUIManager {
    * Shows the pause menu
    */
   showPauseMenu(): void {
-    if (this.isPaused) return;
+    if (this.isPaused || this.winMenu) return;
 
     this.isPaused = true;
+    this.onPauseChange?.(true);
 
     if (this.menuButton) {
       this.menuButton.isVisible = false;
@@ -288,6 +294,7 @@ export class GameUIManager {
     if (!this.isPaused || !this.pauseMenu) return;
 
     this.isPaused = false;
+    this.onPauseChange?.(false);
     this.scene.removeChild(this.pauseMenu);
     this.pauseMenu = undefined;
 

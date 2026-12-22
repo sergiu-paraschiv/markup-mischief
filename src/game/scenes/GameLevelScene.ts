@@ -80,7 +80,8 @@ export default class GameLevelScene extends Scene {
       this.hasNextLevel,
       () => this.changePlayer1Character(),
       this.mode === 'css',
-      () => this.switchActivePlayer()
+      () => this.switchActivePlayer(),
+      paused => this.setPaused(paused)
     );
     this.uiManager.initialize();
 
@@ -130,7 +131,7 @@ export default class GameLevelScene extends Scene {
 
           // Advance progression immediately when level is won
           const progression = LevelProgressionManager.getInstance();
-          progression.advanceToNextLevel().catch(error => {
+          progression.advanceToNextLevel(this.currentLevel.id).catch(error => {
             console.error('Failed to advance level:', error);
           });
 
@@ -140,15 +141,24 @@ export default class GameLevelScene extends Scene {
     });
   }
 
+  private setPaused(paused: boolean): void {
+    this.paused = paused;
+    if (this.activePlayer) {
+      this.activePlayer.enabled = !paused;
+    }
+  }
+
   private handleKeyboardInput(event: Event): void {
     if (!(event instanceof KeyboardInputEvent)) return;
 
-    if (event.action === KeyAction.DOWN && event.key === 'Control') {
-      this.uiManager?.setCtrlPressed();
-    }
-
     if (event.action === KeyAction.DOWN && event.key === 'Escape') {
       this.uiManager?.togglePauseMenu();
+    }
+
+    if (this.paused) return;
+
+    if (event.action === KeyAction.DOWN && event.key === 'Control') {
+      this.uiManager?.setCtrlPressed();
     }
 
     // Handle character switching in CSS mode (Shift key)
@@ -162,7 +172,7 @@ export default class GameLevelScene extends Scene {
   }
 
   private switchActivePlayer(): void {
-    if (!this.player1 || !this.player2) return;
+    if (this.paused || !this.player1 || !this.player2) return;
 
     // Toggle between players
     if (this.activePlayer === this.player1) {

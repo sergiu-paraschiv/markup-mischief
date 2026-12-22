@@ -56,6 +56,11 @@ export default class Node2D extends CanvasItem {
     this._opacity = value;
   }
 
+  /** Without the opacity of its parents */
+  get ownOpacity(): number {
+    return this._opacity;
+  }
+
   get scale(): Vector {
     return this._scale;
   }

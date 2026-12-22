@@ -109,6 +109,10 @@ class AuthServiceSingleton {
       await this.account.deleteSession({ sessionId: 'current' });
       return { success: true };
     } catch (error) {
+      if (error instanceof AppwriteException && error.code === 401) {
+        // The session had already ended
+        return { success: true };
+      }
       console.error('Logout error:', error);
       return {
         success: false,

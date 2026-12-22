@@ -54,7 +54,10 @@ export default class DynamicBody extends CollisionObject {
       const totalMove = new Vector(0, 0);
       if (this._impulse.x !== 0 || this._impulse.y !== 0) {
         const velocity = this.velocityDelta(this._impulse, e.deltaTime);
-        const hit = this.checkHit(this._impulse, e.deltaTime);
+        const hit = {
+          x: this.checkHitX(velocity),
+          y: this.checkHitY(velocity),
+        };
 
         if (this._impulse.normal.x !== 0) {
           if (hit.x) {
@@ -109,13 +112,13 @@ export default class DynamicBody extends CollisionObject {
     }
 
     const newImpulse = this._impulse.add(impulse);
-    const hit = this.checkHit(newImpulse, deltaTime);
+    const velocity = this.velocityDelta(newImpulse, deltaTime);
 
-    if (impulse.normal.x !== 0 && !hit.x) {
+    if (impulse.x !== 0 && !this.checkHitX(velocity)) {
       this._impulse.x = newImpulse.x;
     }
 
-    if (impulse.normal.y !== 0 && !hit.y) {
+    if (impulse.y !== 0 && !this.checkHitY(velocity)) {
       this._impulse.y = newImpulse.y;
     }
   }
@@ -134,50 +137,44 @@ export default class DynamicBody extends CollisionObject {
     colliderCheckFn?: ColliderCheckFn,
     disableOtherColliderChecks?: boolean
   ) {
+    const delta = this.velocityDelta(velocity, deltaTime);
     return {
-      x: this.sim?.checkFutureCollisionX(
-        this,
-        this.velocityDelta(velocity, deltaTime),
-        collider =>
-          this.colliderCheck(collider) &&
-          (colliderCheckFn ? colliderCheckFn(collider) : true),
-        disableOtherColliderChecks
-      ),
-      y: this.sim?.checkFutureCollisionY(
-        this,
-        this.velocityDelta(velocity, deltaTime),
-        collider =>
-          this.colliderCheck(collider) &&
-          (colliderCheckFn ? colliderCheckFn(collider) : true),
-        disableOtherColliderChecks
-      ),
+      x: this.checkHitX(delta, colliderCheckFn, disableOtherColliderChecks),
+      y: this.checkHitY(delta, colliderCheckFn, disableOtherColliderChecks),
     };
   }
 
-  checkFutureIntersection(velocity: Vector, colliderCheckFn?: ColliderCheckFn) {
-    const collisionObjects = Query.childrenByType(
-      CollisionObject,
-      this.rootElement
+  private checkHitX(
+    velocity: Vector,
+    colliderCheckFn?: ColliderCheckFn,
+    disableOtherColliderChecks?: boolean
+  ) {
+    return this.sim?.checkFutureCollisionX(
+      this,
+      velocity,
+      colliderCheckFn,
+      disableOtherColliderChecks
     );
+  }
 
-    for (const collisionObject of collisionObjects) {
-      if (colliderCheckFn && !colliderCheckFn(collisionObject)) {
-        continue;
-      }
+  private checkHitY(
+    velocity: Vector,
+    colliderCheckFn?: ColliderCheckFn,
+    disableOtherColliderChecks?: boolean
+  ) {
+    return this.sim?.checkFutureCollisionY(
+      this,
+      velocity,
+      colliderCheckFn,
+      disableOtherColliderChecks
+    );
+  }
 
-      const intersects = this.sim?.checkFutureIntersection(
-        this.collider.position,
-        velocity,
-        this.collider.dimensions,
-        collisionObject
-      );
-
-      if (intersects) {
-        return intersects;
-      }
-    }
-
-    return undefined;
+  checkFutureIntersection(
+    velocity: Vector,
+    colliderCheckFn?: ColliderCheckFn
+  ): CollisionObject | undefined {
+    return this.checkAllFutureIntersections(velocity, colliderCheckFn)[0];
   }
 
   checkAllFutureIntersections(
@@ -190,6 +187,7 @@ export default class DynamicBody extends CollisionObject {
     );
 
     const results: CollisionObject[] = [];
+    const { position, dimensions } = this.collider;
 
     for (const collisionObject of collisionObjects) {
       if (colliderCheckFn && !colliderCheckFn(collisionObject)) {
@@ -197,9 +195,9 @@ export default class DynamicBody extends CollisionObject {
       }
 
       const intersects = this.sim?.checkFutureIntersection(
-        this.collider.position,
+        position,
         velocity,
-        this.collider.dimensions,
+        dimensions,
         collisionObject
       );
 
@@ -220,8 +218,7 @@ export default class DynamicBody extends CollisionObject {
   }
 
   isGrounded() {
-    const hit = this.checkHit(new Vector(0, 1), 1000);
-    return !!hit.y;
+    return !!this.checkHitY(new Vector(0, 1));
   }
 
   avgVelocity(numSamples = 3) {
@@ -233,11 +230,6 @@ export default class DynamicBody extends CollisionObject {
       avg.y += v.y;
     }
     return avg.div(numSamples);
-  }
-
-  private colliderCheck(collider: CollisionObject) {
-    return collider !== this;
-    // return !(collider instanceof DynamicBody);
   }
 
   get sleeping() {

@@ -17,16 +17,37 @@ function traverseChildren(
   }
 }
 
-// TODO: figure out how to cache this
+type ElementType<T extends Element> = new (...args: never[]) => T;
+
+/** Unsorted results, valid as long as nothing below the element changes */
+const resultCache = new WeakMap<
+  Element,
+  { treeVersion: number; results: Map<ElementType<Element>, Element[]> }
+>();
+
+function cachedResults(node: Element) {
+  let cached = resultCache.get(node);
+  if (cached?.treeVersion !== node.treeVersion) {
+    cached = { treeVersion: node.treeVersion, results: new Map() };
+    resultCache.set(node, cached);
+  }
+  return cached.results;
+}
+
 export default class Query {
   static childrenByType<T extends Element>(
     type: new (...args: never[]) => T,
     node: Element,
     depthSorted = false,
     skipInvisible = false
-  ): T[] {
+  ): readonly T[] {
     if (!depthSorted) {
-      // Fast path: no sorting needed
+      const results = cachedResults(node);
+      const cached = results.get(type);
+      if (cached) {
+        return cached as T[];
+      }
+
       const foundNodes: T[] = [];
       traverseChildren(
         node,
@@ -37,6 +58,7 @@ export default class Query {
         },
         false
       );
+      results.set(type, foundNodes);
       return foundNodes;
     }
 

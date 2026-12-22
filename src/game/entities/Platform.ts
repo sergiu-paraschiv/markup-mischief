@@ -24,6 +24,9 @@ export default class Platform extends StaticBody {
     this.gfx.position = new Vector(0, -2);
 
     this.addChild(this.gfx);
+
+    // Never changes, and physics needs it all the time
+    this.setColliderDimensions(this.dimensions);
   }
 
   override get width() {

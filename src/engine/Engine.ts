@@ -16,14 +16,16 @@ export default class Engine extends EventEmitter {
     physicsSimulation.setViewport(viewport);
   }
 
+  private physicsStart: ReturnType<typeof setTimeout> | undefined;
+
   loadScene(scene: Scene, enablePhysics = false) {
     this.renderer.setRootElement(scene);
     this.physicsSimulation.setRootElement(scene);
 
-    if (!enablePhysics) {
-      this.physicsSimulation.pause = true;
-    } else {
-      setTimeout(() => {
+    clearTimeout(this.physicsStart);
+    this.physicsSimulation.pause = true;
+    if (enablePhysics) {
+      this.physicsStart = setTimeout(() => {
         this.physicsSimulation.pause = false;
       }, 500);
     }

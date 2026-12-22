@@ -41,7 +41,7 @@ class ColorPallette {
         resultPixels[i + 0] = color[0];
         resultPixels[i + 1] = color[1];
         resultPixels[i + 2] = color[2];
-        resultPixels[i + 3] = Math.ceil(color[3] * 255);
+        resultPixels[i + 3] = color[3];
       }
       return resultPixels;
     }

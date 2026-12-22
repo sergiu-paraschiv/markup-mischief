@@ -32,6 +32,10 @@ export default class EventEmitter {
       event.source = this;
     }
 
+    if (this._eventHandlers.size === 0) {
+      return;
+    }
+
     for (const [eventType, handlers] of this._eventHandlers) {
       if (event instanceof eventType) {
         for (const handler of handlers) {

@@ -90,15 +90,22 @@ class AuthStateManagerSingleton extends EventEmitter {
       return { success: true };
     }
 
-    return { success: false, error: result.error };
+    return {
+      success: false,
+      // The account exists now, only logging in to it failed
+      error: result.success ? 'Account created. Please log in' : result.error,
+    };
   }
 
   /**
-   * Logout current user
+   * Logout current user. Stays logged in when the session could not be ended.
    */
-  public async logout(): Promise<void> {
-    await AuthService.logout();
-    this.updateAuthState(false, null);
+  public async logout(): Promise<{ success: boolean; error?: string }> {
+    const result = await AuthService.logout();
+    if (result.success) {
+      this.updateAuthState(false, null);
+    }
+    return result;
   }
 
   /**

@@ -80,10 +80,12 @@ export default class FormLayout extends Node2D {
 
     this.attachedDOM = this.formElement;
 
-    // Prevent default form submission
+    // We validate and explain mistakes ourselves
+    this.formElement.noValidate = true;
+
+    // Runs for the main button and for the Enter key
     this.formElement.addEventListener('submit', e => {
       e.preventDefault();
-      // Trigger the main action when form is submitted (e.g., Enter key)
       const values: Record<string, string> = {};
       for (const [key, input] of this.inputElements) {
         values[key] = input.value;
@@ -137,13 +139,6 @@ export default class FormLayout extends Node2D {
     // Main action button
     const mainButtonText = new Text(config.mainAction.label);
     this.mainButton = new Button(new Vector(0, 0), mainButtonText, 'primary');
-    this.mainButton.action = () => {
-      const values: Record<string, string> = {};
-      for (const [key, input] of this.inputElements) {
-        values[key] = input.value;
-      }
-      config.mainAction.onAction(values);
-    };
     this.formLayout.addChild(this.mainButton);
 
     // Set button type to submit and append to form

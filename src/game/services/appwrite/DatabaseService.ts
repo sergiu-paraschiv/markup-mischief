@@ -2,6 +2,9 @@ import { ID, Query, Models } from 'appwrite';
 import { getAppwriteDatabases, APPWRITE_CONFIG } from './AppwriteConfig';
 import type { GameMode } from '@game/progression';
 
+/** The most documents fetched with one request */
+const PAGE_SIZE = 100;
+
 /**
  * Level progression record structure matching database schema
  */
@@ -60,7 +63,42 @@ class DatabaseServiceSingleton {
   }
 
   /**
+   * Fetch every record of the current run. Appwrite returns 25 documents
+   * unless told otherwise, so this asks page by page.
+   */
+  private async listLatestRun(
+    userEmail: string,
+    mode: GameMode
+  ): Promise<Models.DefaultDocument[]> {
+    const records: Models.DefaultDocument[] = [];
+
+    for (;;) {
+      const queries = [
+        Query.equal('userEmail', userEmail),
+        Query.equal('mode', mode),
+        Query.equal('isLatestRun', true),
+        Query.limit(PAGE_SIZE),
+      ];
+      if (records.length > 0) {
+        queries.push(Query.cursorAfter(records[records.length - 1].$id));
+      }
+
+      const { documents } = await this.databases.listDocuments({
+        databaseId: this.databaseId,
+        collectionId: this.collectionId,
+        queries,
+      });
+      records.push(...documents);
+
+      if (documents.length < PAGE_SIZE) {
+        return records;
+      }
+    }
+  }
+
+  /**
    * Get the highest level reached for a specific user and mode (from latest run only)
+   * Throws when the level cannot be read, so that is not mistaken for no progress
    * @param userEmail User's email address
    * @param mode Game mode (html or css)
    * @returns Highest level number reached in current run
@@ -89,7 +127,7 @@ class DatabaseServiceSingleton {
       return 0; // Default to level 0 if no records found
     } catch (error) {
       console.error('Failed to get highest level:', error);
-      return 0; // Fallback to level 0 on error
+      throw error;
     }
   }
 
@@ -104,18 +142,8 @@ class DatabaseServiceSingleton {
     mode: GameMode
   ): Promise<Models.Document[]> {
     try {
-      const response = await this.databases.listDocuments({
-        databaseId: this.databaseId,
-        collectionId: this.collectionId,
-        queries: [
-          Query.equal('userEmail', userEmail),
-          Query.equal('mode', mode),
-          Query.equal('isLatestRun', true),
-          Query.orderAsc('level'),
-        ],
-      });
-
-      return response.documents;
+      const records = await this.listLatestRun(userEmail, mode);
+      return records.sort((a, b) => Number(a['level']) - Number(b['level']));
     } catch (error) {
       console.error('Failed to get level records:', error);
       return [];
@@ -165,18 +193,10 @@ class DatabaseServiceSingleton {
     mode: GameMode
   ): Promise<void> {
     try {
-      const records = await this.databases.listDocuments({
-        databaseId: this.databaseId,
-        collectionId: this.collectionId,
-        queries: [
-          Query.equal('userEmail', userEmail),
-          Query.equal('mode', mode),
-          Query.equal('isLatestRun', true),
-        ],
-      });
+      const records = await this.listLatestRun(userEmail, mode);
 
       // Update all records to mark them as old
-      const updatePromises = records.documents.map(record =>
+      const updatePromises = records.map(record =>
         this.databases.updateDocument({
           databaseId: this.databaseId,
           collectionId: this.collectionId,

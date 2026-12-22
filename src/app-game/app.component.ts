@@ -267,8 +267,12 @@ export class AppComponent implements AfterViewInit, OnDestroy {
     });
 
     // Helper function to create main menu with dynamic auth buttons
-    const createMainMenu = async () => {
+    const createMainMenu = async (message?: string) => {
       const menuItems: MenuItem[] = [];
+
+      if (message) {
+        menuItems.push({ type: 'text', text: message });
+      }
 
       if (AuthStateManager.isAuthenticated) {
         const isPlayEnabled = await SettingsService.isPlayEnabled();
@@ -299,10 +303,13 @@ export class AppComponent implements AfterViewInit, OnDestroy {
           label: 'Logout',
           variant: 'secondary',
           action: async () => {
-            await AuthStateManager.logout();
-            console.log('User logged out');
+            const { success } = await AuthStateManager.logout();
             // Recreate menu to show login/register buttons
-            engine.loadScene(await createMainMenu());
+            engine.loadScene(
+              await createMainMenu(
+                success ? undefined : 'Could not log out. Please try again'
+              )
+            );
           },
         });
       } else {

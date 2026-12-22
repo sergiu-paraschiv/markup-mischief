@@ -36,7 +36,7 @@ export default class AnimatedSprite extends Node2D {
   public flipV = false;
   private _frames: AnimationFrame[] = [];
   private frameIndex: number;
-  private animationRepeatIndex: number;
+  private playedRepeat: string | undefined;
   private stopped = false;
   private previousTime: number;
   public animationSpeed = 1.0;
@@ -51,14 +51,6 @@ export default class AnimatedSprite extends Node2D {
     this.frameIndex = 0;
     this.previousTime = 0;
 
-    this._frames = _animation.frames;
-    if (_animation.direction === AnimationDirection.Reverse) {
-      this._frames = this._frames.reverse();
-    }
-    // TODO: handle AnimationDirection.PingPong and AnimationDirection.PingPongReverse
-
-    this.animationRepeatIndex = _animation.repeatTimes;
-
     this.on(TickEvent, this.onTick.bind(this));
   }
 
@@ -66,8 +58,50 @@ export default class AnimatedSprite extends Node2D {
     return this._animation;
   }
 
-  get currentFrame() {
-    return this._frames[this.frameIndex];
+  get currentFrame(): AnimationFrame | undefined {
+    return this.frames[this.frameIndex];
+  }
+
+  /**
+   * Every frame to show, in order: all repeats, or one round if endless.
+   * The animation is shared between sprites and must not be changed here.
+   */
+  private get frames(): AnimationFrame[] {
+    const { frames, direction, repeat, repeatTimes } = this._animation;
+    const played = `${repeat}:${repeatTimes}`;
+    if (played === this.playedRepeat) {
+      return this._frames;
+    }
+    this.playedRepeat = played;
+
+    const isPingPong =
+      direction === AnimationDirection.PingPong ||
+      direction === AnimationDirection.PingPongReverse;
+    const startsInReverse =
+      direction === AnimationDirection.Reverse ||
+      direction === AnimationDirection.PingPongReverse;
+    const forth = startsInReverse ? [...frames].reverse() : frames;
+    const back = [...forth].reverse();
+
+    if (this.isEndless) {
+      // The way back leaves out both ends, which are shown already
+      this._frames = isPingPong ? [...forth, ...back.slice(1, -1)] : forth;
+      return this._frames;
+    }
+
+    const times = { [AnimationRepeat.Once]: 1, [AnimationRepeat.Twice]: 2 };
+    const rounds = times[repeat as keyof typeof times] ?? repeatTimes;
+    this._frames = [...forth];
+    for (let round = 1; round < rounds; round += 1) {
+      this._frames.push(
+        ...(!isPingPong ? forth : (round % 2 === 1 ? back : forth).slice(1))
+      );
+    }
+    return this._frames;
+  }
+
+  private get isEndless() {
+    return this._animation.repeat === AnimationRepeat.Default;
   }
 
   static empty() {
@@ -91,44 +125,33 @@ export default class AnimatedSprite extends Node2D {
 
     let deltaTime =
       (event.currentTime - this.previousTime) * this.animationSpeed;
-    let currentFrame = this._frames[this.frameIndex];
-    if (!currentFrame) {
-      return;
-    }
+    let currentFrame = this.currentFrame;
 
     let advancedFrames = 0;
 
-    while (deltaTime >= currentFrame.duration) {
+    while (currentFrame && deltaTime >= currentFrame.duration) {
       deltaTime -= currentFrame.duration;
       this.advanceFrame();
-      currentFrame = this._frames[this.frameIndex];
+      currentFrame = this.currentFrame;
 
       advancedFrames += 1;
 
       if (advancedFrames > 10) {
         deltaTime = 0;
+        break;
       }
     }
 
-    if (advancedFrames > 0) {
-      this.previousTime = event.currentTime;
+    if (advancedFrames > 0 && !this.stopped) {
+      // Time left over counts towards the next frame
+      this.previousTime = event.currentTime - deltaTime / this.animationSpeed;
     }
   }
 
   play() {
     this.stopped = false;
-
-    if (this._animation.repeat === AnimationRepeat.Default) {
-      this.frameIndex = 0;
-    } else if (this._animation.repeat === AnimationRepeat.Once) {
-      this.frameIndex = 0;
-    } else if (this._animation.repeat === AnimationRepeat.Twice) {
-      this.frameIndex = 0;
-      this.animationRepeatIndex = 1; // Play twice means one repeat
-    } else if (this._animation.repeat === AnimationRepeat.Fixed) {
-      this.frameIndex = 0;
-      this.animationRepeatIndex = this._animation.repeatTimes;
-    }
+    this.previousTime = 0;
+    this.frameIndex = 0;
   }
 
   stop() {
@@ -137,42 +160,21 @@ export default class AnimatedSprite extends Node2D {
   }
 
   private advanceFrame() {
-    this.frameIndex += 1;
-    if (this.frameIndex >= this._frames.length) {
-      if (this._animation.repeat === AnimationRepeat.Default) {
-        this.frameIndex = 0;
-      } else if (this._animation.repeat === AnimationRepeat.Once) {
-        this.frameIndex = this._frames.length - 1; // Stay on last frame
-        this.stop();
-        return;
-      } else if (this._animation.repeat === AnimationRepeat.Twice) {
-        this.frameIndex = 0;
-        this.animationRepeatIndex -= 1;
-        if (this.animationRepeatIndex <= 0) {
-          this.frameIndex = this._frames.length - 1; // Stay on last frame
-          this.stop();
-          return;
-        }
-      } else if (this._animation.repeat === AnimationRepeat.Fixed) {
-        this.frameIndex = 0;
-        this.animationRepeatIndex -= 1;
-        if (this.animationRepeatIndex === 0) {
-          this.stop();
-          return;
-        }
-      } else {
-        this.stop();
-        return;
-      }
+    if (this.frameIndex < this.frames.length - 1) {
+      this.frameIndex += 1;
+    } else if (this.isEndless) {
+      this.frameIndex = 0;
+    } else {
+      this.stop(); // Stay on the last frame
     }
   }
 
   override get width() {
-    return this._frames[0].texture.width;
+    return this.frames[0]?.texture.width ?? 0;
   }
 
   override get height() {
-    return this._frames[0].texture.height;
+    return this.frames[0]?.texture.height ?? 0;
   }
 
   get animationDuration() {

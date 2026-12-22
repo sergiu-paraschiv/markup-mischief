@@ -183,7 +183,7 @@ export default class Layout9Slice extends Node2D {
     clipFromLeft = false,
     clipFromTop = false
   ): void {
-    if (!texture || totalWidth <= 0) return;
+    if (!texture?.width || !texture.height || totalWidth <= 0) return;
 
     let remainingWidth = totalWidth;
     let currentX = startX;
@@ -221,7 +221,7 @@ export default class Layout9Slice extends Node2D {
     clipFromLeft = false,
     clipFromTop = false
   ): void {
-    if (!texture || totalHeight <= 0) return;
+    if (!texture?.width || !texture.height || totalHeight <= 0) return;
 
     let remainingHeight = totalHeight;
     let currentY = startY;
@@ -261,7 +261,13 @@ export default class Layout9Slice extends Node2D {
     clipFromLeft = false,
     clipFromTop = false
   ): void {
-    if (!texture || totalWidth <= 0 || totalHeight <= 0) return;
+    if (
+      !texture?.width ||
+      !texture.height ||
+      totalWidth <= 0 ||
+      totalHeight <= 0
+    )
+      return;
 
     let remainingHeight = totalHeight;
     let currentY = startY;

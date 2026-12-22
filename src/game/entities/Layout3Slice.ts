@@ -45,7 +45,7 @@ export default class Layout3Slice extends Node2D {
     let remainingWidth = availableWidth;
     let startLeft = ls.width;
 
-    while (remainingWidth > 0) {
+    while (center && center.width > 0 && remainingWidth > 0) {
       const cs = new Sprite(center);
       cs.position = new Vector(startLeft, 0);
 

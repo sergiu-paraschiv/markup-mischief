@@ -3,14 +3,34 @@ import {
   CanvasItem,
   Sprite,
   AnimatedSprite,
-  ClipMask,
   ClipRegion,
   isCanvasItemClipMask,
   Node2D,
 } from '@engine/elements';
+import type { Texture } from '@engine/loaders';
 import TickEvent from './TickEvent';
-import { globalCanvasPool, type CanvasPurpose } from './CanvasPool';
+import { globalCanvasPool } from './CanvasPool';
 import { globalRenderCache } from './RenderCache';
+
+type Context2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+
+/** An item with its place on the canvas and everything its parents add to it */
+interface PlacedItem {
+  item: CanvasItem;
+  depth: number;
+  x: number;
+  y: number;
+  opacity: number;
+  /** Set when the item is drawn from the cache, together with its content */
+  cacheKey: string | undefined;
+}
+
+interface Rect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
 
 export default class CanvasRenderer {
   private rootDOM: HTMLElement;
@@ -31,6 +51,11 @@ export default class CanvasRenderer {
   // Track attached DOM elements
   private attachedDOMElements = new Set<HTMLElement>();
   private maskElements = new Set<HTMLElement>();
+  private clipPaths = new WeakMap<HTMLElement, string>();
+  private tintedTextures = new WeakMap<
+    CanvasImageSource,
+    Map<string, CanvasImageSource>
+  >();
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -58,6 +83,8 @@ export default class CanvasRenderer {
   setViewport(viewport: Vector): void {
     this.canvas.width = viewport.width;
     this.canvas.height = viewport.height;
+    // Resizing resets the context
+    this.context.imageSmoothingEnabled = false;
     this.canvas.style.width = viewport.width * this.zoom + 'px';
     this.canvas.style.height = viewport.height * this.zoom + 'px';
   }
@@ -99,508 +126,263 @@ export default class CanvasRenderer {
       cacheHitCount: this.prevCacheHitCount,
     };
   }
-  private hasCanvasItemClipMask(
-    clipRegion: ClipMask | ClipMask[] | undefined
-  ): boolean {
-    if (!clipRegion) return false;
-    const masks = Array.isArray(clipRegion) ? clipRegion : [clipRegion];
-    return masks.some(mask => isCanvasItemClipMask(mask));
-  }
 
-  private createTempCanvas(
-    width: number,
-    height: number,
-    purpose?: CanvasPurpose
-  ): {
-    canvas: OffscreenCanvas;
-    context: OffscreenCanvasRenderingContext2D;
-  } {
-    return globalCanvasPool.getCanvas(width, height, purpose);
-  }
-
-  private applyRectangleClips(
-    context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
-    clipRegion: ClipMask | ClipMask[] | undefined
-  ) {
-    if (!clipRegion) return;
-
-    const masks = Array.isArray(clipRegion) ? clipRegion : [clipRegion];
-    const rectangles = masks.filter(
-      (mask): mask is ClipRegion => !isCanvasItemClipMask(mask)
-    );
-
-    if (rectangles.length > 0) {
-      context.beginPath();
-      for (const region of rectangles) {
-        // Treat clipRegion as relative to sprite position (0,0 = top-left of sprite)
-        context.rect(region.x, region.y, region.width, region.height);
-      }
-      context.clip();
-    }
-  }
-
-  private applyRectangleClipsToCanvas(
-    canvas: CanvasImageSource,
-    clipRegion: ClipMask | ClipMask[] | undefined,
-    width: number,
-    height: number
-  ): CanvasImageSource {
-    if (!clipRegion) return canvas;
-
-    const masks = Array.isArray(clipRegion) ? clipRegion : [clipRegion];
-    const rectangles = masks.filter(
-      (mask): mask is ClipRegion => !isCanvasItemClipMask(mask)
-    );
-
-    if (rectangles.length === 0) return canvas;
-
-    // Create new canvas (not pooled - returned to caller)
-    const resultCanvas = new OffscreenCanvas(width, height);
-    const resultContext = resultCanvas.getContext('2d');
-
-    if (!resultContext) {
-      throw new Error('Failed to get 2D context for rectangle clip canvas');
-    }
-
-    resultContext.imageSmoothingEnabled = false;
-
-    resultContext.save();
-    resultContext.beginPath();
-    for (const region of rectangles) {
-      // Clip regions are relative to sprite (0,0 = top-left of sprite)
-      resultContext.rect(region.x, region.y, region.width, region.height);
-    }
-    resultContext.clip();
-
-    // Draw the source canvas with clipping applied
-    resultContext.drawImage(canvas, 0, 0);
-    resultContext.restore();
-
-    return resultCanvas;
-  }
-
-  private applyCanvasItemClipMasks(
-    canvas: CanvasImageSource,
-    clipRegion: ClipMask | ClipMask[] | undefined,
-    bounds: { x: number; y: number; width: number; height: number }
-  ): CanvasImageSource {
-    if (!clipRegion || !this.hasCanvasItemClipMask(clipRegion)) {
-      return canvas;
-    }
-
-    const masks = Array.isArray(clipRegion) ? clipRegion : [clipRegion];
-    const canvasItemMasks = masks.filter(mask => isCanvasItemClipMask(mask));
-
-    if (canvasItemMasks.length === 0) {
-      return canvas;
-    }
-
-    // Create a mask canvas (pooled - used immediately)
-    const { canvas: maskCanvas, context: maskContext } = this.createTempCanvas(
-      bounds.width,
-      bounds.height,
-      'mask'
-    );
-
-    // Render all CanvasItem masks onto the mask canvas
-    // We need to translate the entire mask canvas to account for the bounds offset
-    maskContext.save();
-    maskContext.translate(-bounds.x, -bounds.y);
-
-    for (const canvasItemMask of canvasItemMasks) {
-      if (isCanvasItemClipMask(canvasItemMask)) {
-        // Render the CanvasItem at its natural position
-        // The item already has the correct absolute position
-        this.renderCanvasItem(maskContext, canvasItemMask.item, true);
-      }
-    }
-
-    maskContext.restore();
-
-    // Create result canvas (not pooled - returned to caller)
-    const resultCanvas = new OffscreenCanvas(bounds.width, bounds.height);
-    const resultContext = resultCanvas.getContext('2d');
-
-    if (!resultContext) {
-      throw new Error('Failed to get 2D context for clip mask result canvas');
-    }
-
-    resultContext.imageSmoothingEnabled = false;
-
-    // Draw the original content
-    resultContext.drawImage(canvas, 0, 0);
-
-    // Apply the mask using destination-in
-    resultContext.globalCompositeOperation = 'destination-in';
-    resultContext.drawImage(maskCanvas, 0, 0);
-
-    return resultCanvas;
-  }
-
-  private renderCanvasItem(
-    context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
-    item: CanvasItem,
-    withChildren = false
+  /**
+   * Lists an element and everything below it with its place on the canvas.
+   * Goes no deeper than a cached item, which is drawn with all its content.
+   */
+  private place(
+    element: Element,
+    depth: number,
+    x: number,
+    y: number,
+    opacity: number,
+    placed: PlacedItem[]
   ): void {
+    if (element.isHidden) {
+      return;
+    }
+
+    let cacheKey: string | undefined;
+    if (element instanceof Node2D) {
+      const { x: ownX, y: ownY } = element.ownPosition;
+      x += ownX;
+      y += ownY;
+      opacity *= element.ownOpacity;
+      if (element.cacheable && element.width >= 1 && element.height >= 1) {
+        cacheKey = element.cacheKey;
+      }
+    }
+
+    if (element instanceof CanvasItem) {
+      placed.push({ item: element, depth, x, y, opacity, cacheKey });
+    }
+
+    if (!cacheKey) {
+      this.placeChildren(element, depth, x, y, opacity, placed);
+    }
+  }
+
+  private placeChildren(
+    element: Element,
+    depth: number,
+    x: number,
+    y: number,
+    opacity: number,
+    placed: PlacedItem[]
+  ): void {
+    for (const child of element.children) {
+      this.place(child, depth + child.depth, x, y, opacity, placed);
+    }
+  }
+
+  private drawAll(context: Context2D, placed: PlacedItem[]): void {
+    placed.sort((a, b) => a.depth - b.depth);
+    for (const item of placed) {
+      if (item.cacheKey) {
+        this.drawCachedItem(context, item, item.cacheKey);
+      } else {
+        this.drawItem(context, item);
+      }
+    }
+  }
+
+  private drawItem(context: Context2D, placed: PlacedItem): void {
+    const { item, x, y } = placed;
+    this.renderCount++;
+
+    if (item instanceof AnimatedSprite) {
+      const frame = item.currentFrame;
+      if (frame) {
+        this.drawTexture(
+          context,
+          placed,
+          item,
+          frame.texture,
+          item.flipH ? -1 : 1,
+          item.flipV ? -1 : 1
+        );
+      }
+    } else if (item instanceof Sprite) {
+      this.drawTexture(context, placed, item, item.texture, 1, 1);
+    } else {
+      // Items that draw themselves do so at their position in the scene, which
+      // is not where they go while they are drawn into a cache.
+      const position = item instanceof Node2D ? item.position : { x, y };
+      context.save();
+      context.translate(x - position.x, y - position.y);
+      item.draw(context);
+      context.restore();
+    }
+  }
+
+  private drawCachedItem(
+    context: Context2D,
+    { item, x, y, opacity }: PlacedItem,
+    cacheKey: string
+  ): void {
+    let image = globalRenderCache.get(cacheKey);
+
+    if (image) {
+      this.cacheHitCount++;
+    } else {
+      const { width, height } = item as Node2D;
+      const temp = globalCanvasPool.getCanvas(width, height, 'cache');
+
+      // Its own place and opacity are applied when drawing the cached image
+      const content: PlacedItem[] = [
+        { item, depth: 0, x: 0, y: 0, opacity: 1, cacheKey: undefined },
+      ];
+      this.placeChildren(item, 0, 0, 0, 1, content);
+      this.drawAll(temp.context, content);
+
+      globalRenderCache.set(cacheKey, temp.canvas, width, height);
+      globalCanvasPool.releaseCanvas(temp.canvas);
+      image = globalRenderCache.get(cacheKey);
+    }
+
+    if (image) {
+      context.globalAlpha = opacity;
+      context.drawImage(image, Math.floor(x), Math.floor(y));
+      context.globalAlpha = 1;
+    }
+  }
+
+  private drawTexture(
+    context: Context2D,
+    placed: PlacedItem,
+    sprite: Sprite | AnimatedSprite,
+    texture: Texture,
+    flipX: 1 | -1,
+    flipY: 1 | -1
+  ): void {
+    const { width, height } = texture;
+    if (width === 0 || height === 0) {
+      return;
+    }
+
+    const x = Math.floor(placed.x);
+    const y = Math.floor(placed.y);
+    const { clipRegion, scale, fillColor } = sprite;
+    const image = fillColor ? this.getTinted(texture, fillColor) : texture.data;
+
+    if (!clipRegion && flipX === 1 && flipY === 1) {
+      context.globalAlpha = placed.opacity;
+      context.drawImage(image, x, y, width * scale.x, height * scale.y);
+      context.globalAlpha = 1;
+      return;
+    }
+
+    const masks = clipRegion ? [clipRegion].flat() : [];
+    const maskItems = masks.filter(isCanvasItemClipMask).map(m => m.item);
+    const rectangles = masks.filter(
+      (mask): mask is ClipRegion => !isCanvasItemClipMask(mask)
+    );
+
+    const drawClipped = (
+      target: Context2D,
+      left: number,
+      top: number,
+      scaleX: number,
+      scaleY: number
+    ) => {
+      target.save();
+      target.translate(left, top);
+      if (rectangles.length > 0) {
+        // Relative to the sprite: 0,0 is its top left corner
+        target.beginPath();
+        for (const r of rectangles) {
+          target.rect(
+            r.x * scaleX,
+            r.y * scaleY,
+            r.width * scaleX,
+            r.height * scaleY
+          );
+        }
+        target.clip();
+      }
+      target.scale(flipX, flipY);
+      target.drawImage(
+        image,
+        0,
+        0,
+        flipX * width * scaleX,
+        flipY * height * scaleY
+      );
+      target.restore();
+    };
+
+    if (maskItems.length === 0) {
+      context.globalAlpha = placed.opacity;
+      drawClipped(context, x, y, scale.x, scale.y);
+      context.globalAlpha = 1;
+      return;
+    }
+
+    // Other items decide what is visible: draw the sprite, then keep only what
+    // lies under them
+    const sprited = globalCanvasPool.getCanvas(width, height);
+    drawClipped(sprited.context, 0, 0, 1, 1);
+
+    const mask = globalCanvasPool.getCanvas(width, height, 'mask');
+    mask.context.save();
+    mask.context.translate(-x, -y);
+    for (const item of maskItems) {
+      this.drawInPlace(mask.context, item);
+    }
+    mask.context.restore();
+
+    sprited.context.globalCompositeOperation = 'destination-in';
+    sprited.context.drawImage(mask.canvas, 0, 0);
+
+    context.globalAlpha = placed.opacity;
+    context.drawImage(sprited.canvas, x, y, width * scale.x, height * scale.y);
+    context.globalAlpha = 1;
+    globalCanvasPool.releaseCanvas(mask.canvas);
+    globalCanvasPool.releaseCanvas(sprited.canvas);
+  }
+
+  /** Draws an item with its content where it is in the scene */
+  private drawInPlace(context: Context2D, item: CanvasItem): void {
     if (!item.isVisible) {
       return;
     }
 
-    // Increment render count for this item
-    this.renderCount++;
-
-    // Handle Sprite and AnimatedSprite rendering
-    if (item instanceof AnimatedSprite) {
-      this.drawAnimatedSprite(context, item);
-    } else if (item instanceof Sprite) {
-      this.drawSprite(context, item);
-    } else {
-      // Fall back to default draw method for other CanvasItem types
-      item.draw(context);
-    }
-
-    if (withChildren) {
-      // Recursively render children
-      const children = Query.childrenByType(CanvasItem, item, false);
-      for (const child of children) {
-        this.renderCanvasItem(context, child, withChildren);
-      }
-    }
-  }
-
-  private renderCachedItem(
-    context: CanvasRenderingContext2D,
-    item: Node2D,
-    cacheKey: string
-  ): void {
-    // Try to get from cache
-    const cachedCanvas = globalRenderCache.get(cacheKey);
-
-    if (cachedCanvas) {
-      // Cache hit - draw the cached canvas directly
-      this.cacheHitCount++;
-
-      // Draw the cached canvas at the item's position
-      context.save();
-      if (item.opacity < 1.0) {
-        context.globalAlpha = item.opacity;
-      }
-      context.drawImage(
-        cachedCanvas,
-        Math.floor(item.position.x),
-        Math.floor(item.position.y)
-      );
-      context.restore();
-
-      return;
-    }
-
-    // Cache miss - render to temp canvas and cache it
-    const width = item.width;
-    const height = item.height;
-    const { canvas: tempCanvas, context: tempContext } = this.createTempCanvas(
-      width,
-      height,
-      'cache'
-    );
-
-    // Calculate the offset needed to make the computed position (0,0)
-    // Since position getter adds parent position, we need to subtract it
-    const originalPosition = item.ownPosition.clone();
     const parent = Query.parentByType(Node2D, item);
-    const parentPos = parent ? parent.position : new Vector(0, 0);
-    item.position = new Vector(0, 0).sub(parentPos);
-
-    this.renderCanvasItem(tempContext, item, true);
-
-    item.position = originalPosition;
-
-    // Cache the rendered content
-    globalRenderCache.set(cacheKey, tempCanvas, width, height);
-
-    // Draw the newly cached canvas at the original position
-    context.save();
-    if (item.opacity < 1.0) {
-      context.globalAlpha = item.opacity;
-    }
-    context.drawImage(
-      tempCanvas,
-      Math.floor(item.position.x),
-      Math.floor(item.position.y)
-    );
-    context.restore();
-
-    this.renderCount++;
+    const { x, y } = parent?.position ?? new Vector();
+    const placed: PlacedItem[] = [];
+    this.place(item, 0, x, y, parent?.opacity ?? 1, placed);
+    this.drawAll(context, placed);
   }
 
-  private applyFillColorToTexture(
-    imageSource: CanvasImageSource,
-    width: number,
-    height: number,
-    fillColor: string | undefined
-  ): CanvasImageSource | null {
-    if (!fillColor) {
-      return null;
+  /** The shape of a texture in a single colour */
+  private getTinted(texture: Texture, color: string): CanvasImageSource {
+    const { data, width, height } = texture;
+    let tints = this.tintedTextures.get(data);
+    const known = tints?.get(color);
+    if (known) {
+      return known;
     }
 
-    // Create a new canvas (not pooled) because the caller will hold onto this
     const canvas = new OffscreenCanvas(width, height);
     const context = canvas.getContext('2d');
-
     if (!context) {
       throw new Error('Failed to get 2D context for fill color canvas');
     }
-
-    context.imageSmoothingEnabled = false;
-
-    // Draw the image
-    context.drawImage(imageSource, 0, 0);
-
-    // Apply fill color using source-in
+    context.drawImage(data, 0, 0);
     context.globalCompositeOperation = 'source-in';
-    context.fillStyle = fillColor;
+    context.fillStyle = color;
     context.fillRect(0, 0, width, height);
 
-    return canvas;
-  }
-
-  private drawTextureWithTransforms(
-    context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
-    textureData: CanvasImageSource,
-    position: Vector,
-    width: number,
-    height: number,
-    opacity: number,
-    fillColor: string | undefined,
-    clipRegion: ClipMask | ClipMask[] | undefined,
-    flipH = false,
-    flipV = false,
-    scale: Vector = new Vector(1, 1)
-  ) {
-    const needsCanvasItemMask = this.hasCanvasItemClipMask(clipRegion);
-
-    if (needsCanvasItemMask) {
-      // Path with CanvasItem mask clipping: render to temp canvas first
-      const { canvas: tempCanvas, context: tempContext } =
-        this.createTempCanvas(width, height);
-
-      // Apply fill color and draw to temp canvas
-      const filledTexture = this.applyFillColorToTexture(
-        textureData,
-        width,
-        height,
-        fillColor
-      );
-      const imageSource = filledTexture || textureData;
-
-      // Apply flip transforms if needed
-      if (flipH || flipV) {
-        const flipScaleX = flipH ? -1 : 1;
-        const flipScaleY = flipV ? -1 : 1;
-        tempContext.scale(flipScaleX, flipScaleY);
-        tempContext.drawImage(
-          imageSource,
-          flipScaleX * 0,
-          0,
-          flipScaleX * width,
-          height
-        );
-      } else {
-        tempContext.drawImage(imageSource, 0, 0);
+    // The content of anything but a bitmap can still change
+    if (data instanceof ImageBitmap) {
+      if (!tints) {
+        tints = new Map();
+        this.tintedTextures.set(data, tints);
       }
-
-      // Apply CanvasItem masks
-      const maskedCanvas = this.applyCanvasItemClipMasks(
-        tempCanvas,
-        clipRegion,
-        {
-          x: Math.floor(position.x),
-          y: Math.floor(position.y),
-          width,
-          height,
-        }
-      );
-
-      // Calculate scaled dimensions
-      const scaledWidth = width * scale.x;
-      const scaledHeight = height * scale.y;
-
-      // Draw to final context with opacity, scale, and rectangle clips
-      context.save();
-      this.applyRectangleClips(context, clipRegion);
-
-      if (opacity < 1.0) {
-        context.globalAlpha = opacity;
-      }
-
-      context.drawImage(
-        maskedCanvas,
-        Math.floor(position.x),
-        Math.floor(position.y),
-        scaledWidth,
-        scaledHeight
-      );
-
-      context.restore();
-    } else {
-      // Check if we actually have rectangle clipping to apply
-      const masks = clipRegion
-        ? Array.isArray(clipRegion)
-          ? clipRegion
-          : [clipRegion]
-        : [];
-      const rectangles = masks.filter(
-        (mask): mask is ClipRegion => !isCanvasItemClipMask(mask)
-      );
-      const hasRectangleClip = rectangles.length > 0;
-
-      if (hasRectangleClip) {
-        // Path with rectangle clipping: render to temp canvas, apply clip, then draw result
-        const { canvas: tempCanvas, context: tempContext } =
-          this.createTempCanvas(width, height);
-
-        // Apply fill color
-        const filledTexture = this.applyFillColorToTexture(
-          textureData,
-          width,
-          height,
-          fillColor
-        );
-        const imageSource = filledTexture || textureData;
-
-        // Apply flip transforms if needed
-        if (flipH || flipV) {
-          const flipScaleX = flipH ? -1 : 1;
-          const flipScaleY = flipV ? -1 : 1;
-          tempContext.scale(flipScaleX, flipScaleY);
-          tempContext.drawImage(
-            imageSource,
-            flipScaleX * 0,
-            0,
-            flipScaleX * width,
-            height
-          );
-        } else {
-          tempContext.drawImage(imageSource, 0, 0);
-        }
-
-        // Apply rectangle clips to the temp canvas
-        const clippedCanvas = this.applyRectangleClipsToCanvas(
-          tempCanvas,
-          clipRegion,
-          width,
-          height
-        );
-
-        // Calculate scaled dimensions
-        const scaledWidth = width * scale.x;
-        const scaledHeight = height * scale.y;
-
-        // Draw final result with opacity and scale
-        context.save();
-        if (opacity < 1.0) {
-          context.globalAlpha = opacity;
-        }
-
-        context.drawImage(
-          clippedCanvas,
-          Math.floor(position.x),
-          Math.floor(position.y),
-          scaledWidth,
-          scaledHeight
-        );
-
-        context.restore();
-      } else {
-        // Fast path with no clipping - draw directly
-        context.save();
-
-        if (opacity < 1.0) {
-          context.globalAlpha = opacity;
-        }
-
-        // Apply fill color
-        const filledTexture = this.applyFillColorToTexture(
-          textureData,
-          width,
-          height,
-          fillColor
-        );
-        const imageSource = filledTexture || textureData;
-
-        // Calculate scaled dimensions
-        const scaledWidth = width * scale.x;
-        const scaledHeight = height * scale.y;
-
-        // Apply flip transforms and draw with scale
-        if (flipH || flipV) {
-          const flipScaleX = flipH ? -1 : 1;
-          const flipScaleY = flipV ? -1 : 1;
-          context.translate(Math.floor(position.x), Math.floor(position.y));
-          context.scale(flipScaleX, flipScaleY);
-          context.drawImage(
-            imageSource,
-            0,
-            0,
-            flipScaleX * scaledWidth,
-            flipScaleY * scaledHeight
-          );
-        } else {
-          context.drawImage(
-            imageSource,
-            Math.floor(position.x),
-            Math.floor(position.y),
-            scaledWidth,
-            scaledHeight
-          );
-        }
-
-        context.restore();
-      }
+      tints.set(color, canvas);
     }
-  }
-
-  private drawSprite(
-    context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
-    sprite: Sprite
-  ) {
-    const texture = sprite.texture;
-    this.drawTextureWithTransforms(
-      context,
-      texture.data,
-      sprite.position,
-      texture.width,
-      texture.height,
-      sprite.opacity,
-      sprite.fillColor,
-      sprite.clipRegion,
-      false,
-      false,
-      sprite.scale
-    );
-  }
-
-  private drawAnimatedSprite(
-    context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
-    sprite: AnimatedSprite
-  ) {
-    const frame = sprite.currentFrame;
-    if (!frame) return;
-
-    const texture = frame.texture;
-    this.drawTextureWithTransforms(
-      context,
-      texture.data,
-      sprite.position,
-      texture.width,
-      texture.height,
-      sprite.opacity,
-      sprite.fillColor,
-      sprite.clipRegion,
-      sprite.flipH,
-      sprite.flipV,
-      sprite.scale
-    );
+    return canvas;
   }
 
   private render(currentTime: number) {
@@ -620,81 +402,48 @@ export default class CanvasRenderer {
 
     this.rootElement.dispatchEvent(new TickEvent(currentTime));
 
-    // Track which DOM elements are still in the render tree
-    const visibleItemsWithDOM = new Set<HTMLElement>();
-
-    // Use skipInvisible optimization to avoid traversing invisible subtrees
-    for (const item of Query.childrenByType(
-      CanvasItem,
-      this.rootElement,
-      true,
-      true
-    )) {
-      if (!item.isVisible) {
-        continue;
-      }
-
-      if (item instanceof Node2D) {
-        // Skip rendering if this item has a cacheable parent
-        if (this.itemHasCachedParent(item)) {
-          continue;
-        }
-
-        // Check if item is cacheable and has a cache key
-        const cacheKey = item.cacheable ? item.cacheKey : undefined;
-
-        if (cacheKey) {
-          // Use cached rendering
-          this.renderCachedItem(this.context, item, cacheKey);
-
-          // Update DOM positioning if this item has attachedDOM
-          this.updateDOMElementPosition(item);
-          if (item.attachedDOM) {
-            visibleItemsWithDOM.add(item.attachedDOM);
-          }
-
-          continue;
-        }
-      }
-
-      this.renderCanvasItem(this.context, item, false);
-
-      // Update DOM positioning if this item has attachedDOM
-      this.updateDOMElementPosition(item);
-      if (item.attachedDOM) {
-        visibleItemsWithDOM.add(item.attachedDOM);
-      }
+    const placed: PlacedItem[] = [];
+    if (!this.rootElement.isHidden) {
+      this.placeChildren(this.rootElement, 0, 0, 0, 1, placed);
     }
+    this.drawAll(this.context, placed);
 
-    // Clean up DOM elements that are no longer visible
-    this.cleanupDetachedDOMElements(visibleItemsWithDOM);
-
-    // Apply masking to hide elements behind masks
-    this.applyMasking();
+    this.updateDOMElements(placed);
 
     // Release all temp canvases after rendering is complete
     globalCanvasPool.releaseAll();
   }
 
-  itemHasCachedParent(item: Node2D): boolean {
-    const parent = Query.parentByType(Node2D, item);
+  private updateDOMElements(placed: PlacedItem[]): void {
+    const withDOM = placed.filter(({ item }) => item.attachedDOM);
 
-    if (!parent) {
-      return false;
+    if (withDOM.length > 0) {
+      // Measured once, before anything is changed: measuring after a change
+      // makes the browser lay out the whole page again.
+      const canvasRect = this.canvas.getBoundingClientRect();
+      const rootRect = this.rootDOM.getBoundingClientRect();
+      const origin = new Vector(
+        canvasRect.left - rootRect.left,
+        canvasRect.top - rootRect.top
+      );
+      for (const item of withDOM) {
+        this.updateDOMElementPosition(item, origin);
+      }
     }
 
-    if (
-      parent.cacheable &&
-      parent.cacheKey &&
-      globalRenderCache.get(parent.cacheKey)
-    ) {
-      return true;
-    }
+    // Clean up DOM elements that are no longer visible
+    this.cleanupDetachedDOMElements(
+      new Set(withDOM.map(({ item }) => item.attachedDOM!))
+    );
 
-    return this.itemHasCachedParent(parent);
+    // Apply masking to hide elements behind masks
+    this.applyMasking();
   }
 
-  private updateDOMElementPosition(item: CanvasItem): void {
+  private updateDOMElementPosition(
+    { item, x, y }: PlacedItem,
+    origin: Vector
+  ): void {
     if (!item.attachedDOM) {
       return;
     }
@@ -723,40 +472,21 @@ export default class CanvasRenderer {
 
     // Skip positioning if element has data-no-auto-position attribute
     if (noAutoPosition) {
-      // Still handle visibility
-      if (item instanceof Node2D) {
-        domElement.style.display = item.isVisible ? 'block' : 'none';
-      }
+      setStyle(domElement, 'display', 'block');
       return;
     }
 
-    // Get the item's position in canvas coordinates
-    let canvasPosition = new Vector(0, 0);
-    let width = 0;
-    let height = 0;
-
-    if (item instanceof Node2D) {
-      canvasPosition = item.position;
-      width = item.width;
-      height = item.height;
-    }
-
-    // Get the canvas position on the page (accounts for flex centering)
-    const canvasRect = this.canvas.getBoundingClientRect();
-    const rootRect = this.rootDOM.getBoundingClientRect();
-
     // Convert canvas coordinates to screen coordinates
-    const screenX =
-      canvasPosition.x * this.zoom + canvasRect.left - rootRect.left;
-    const screenY =
-      canvasPosition.y * this.zoom + canvasRect.top - rootRect.top;
+    const screenX = x * this.zoom + origin.x;
+    const screenY = y * this.zoom + origin.y;
 
     // Apply the position to the DOM element
-    domElement.style.left = `${screenX}px`;
-    domElement.style.top = `${screenY}px`;
+    setStyle(domElement, 'left', `${screenX}px`);
+    setStyle(domElement, 'top', `${screenY}px`);
 
     // Store dimensions as data attributes for clip-path calculation
-    if (isMaskElement) {
+    if (isMaskElement && item instanceof Node2D) {
+      const { width, height } = item;
       domElement.dataset['maskX'] = screenX.toString();
       domElement.dataset['maskY'] = screenY.toString();
       domElement.dataset['maskWidth'] = (width * this.zoom).toString();
@@ -764,11 +494,9 @@ export default class CanvasRenderer {
     }
 
     // Apply zoom scaling via transform
-    domElement.style.transform = `scale(${this.zoom})`;
-    domElement.style.transformOrigin = 'top left';
-
-    // Handle visibility
-    domElement.style.display = item.isVisible ? 'block' : 'none';
+    setStyle(domElement, 'transform', `scale(${this.zoom})`);
+    setStyle(domElement, 'transformOrigin', 'left top');
+    setStyle(domElement, 'display', 'block');
   }
 
   private cleanupDetachedDOMElements(
@@ -786,121 +514,103 @@ export default class CanvasRenderer {
     }
   }
 
+  /** Cuts the areas of all mask elements out of the other DOM elements */
   private applyMasking(): void {
-    // Build clip-path polygon that excludes mask element areas
-    if (this.maskElements.size === 0) {
-      // No masks, remove any existing clip-path from all elements
-      for (const domElement of this.attachedDOMElements) {
-        if (!domElement.hasAttribute('data-mask')) {
-          domElement.style.clipPath = '';
-          domElement.style.visibility = '';
-        }
-      }
-      return;
+    const maskRects: Rect[] = [];
+    for (const { dataset } of this.maskElements) {
+      const left = parseFloat(dataset['maskX'] || '0');
+      const top = parseFloat(dataset['maskY'] || '0');
+      maskRects.push({
+        left,
+        top,
+        right: left + parseFloat(dataset['maskWidth'] || '0'),
+        bottom: top + parseFloat(dataset['maskHeight'] || '0'),
+      });
     }
 
-    // Build an array of mask rectangles
-    const maskRects: {
-      x: number;
-      y: number;
-      width: number;
-      height: number;
-    }[] = [];
-
-    for (const maskElement of this.maskElements) {
-      if (maskElement.style.display === 'none') continue;
-
-      const x = parseFloat(maskElement.dataset['maskX'] || '0');
-      const y = parseFloat(maskElement.dataset['maskY'] || '0');
-      const width = parseFloat(maskElement.dataset['maskWidth'] || '0');
-      const height = parseFloat(maskElement.dataset['maskHeight'] || '0');
-
-      maskRects.push({ x, y, width, height });
-    }
-
-    // Apply clip-path to all non-mask, non-interactive elements
-    for (const domElement of this.attachedDOMElements) {
-      if (domElement.hasAttribute('data-mask')) continue;
-      if (domElement.hasAttribute('data-interactive')) continue;
-
+    // Measure everything first: see updateDOMElements()
+    const clipPaths = new Map<HTMLElement, string>();
+    for (const element of this.attachedDOMElements) {
+      if (element.hasAttribute('data-mask')) continue;
       if (maskRects.length === 0) {
-        domElement.style.clipPath = '';
-        domElement.style.visibility = '';
-        continue;
+        clipPaths.set(element, '');
+      } else if (!element.hasAttribute('data-interactive')) {
+        clipPaths.set(element, this.getClipPath(element, maskRects));
       }
+    }
 
-      // Build a polygon that covers the entire viewport except mask areas
-      // We'll create a polygon that goes around the full area, with cutouts for masks
-      // For simplicity with multiple masks, we'll use CSS subtract() if supported
-      // Otherwise fall back to polygon
-
-      // Get element position from its style (before transform scaling)
-      const elemStyleLeft = parseFloat(domElement.style.left || '0');
-      const elemStyleTop = parseFloat(domElement.style.top || '0');
-
-      // Get element's natural size (from its width/height style or content)
-      const elemRect = domElement.getBoundingClientRect();
-      // Divide by zoom to get the unscaled size
-      const elemWidth = elemRect.width / this.zoom;
-      const elemHeight = elemRect.height / this.zoom;
-
-      const elemLeft = elemStyleLeft;
-      const elemTop = elemStyleTop;
-      const elemRight = elemLeft + elemWidth * this.zoom;
-      const elemBottom = elemTop + elemHeight * this.zoom;
-
-      // Check if element intersects with any mask
-      let hasIntersection = false;
-      for (const maskRect of maskRects) {
-        const maskLeft = maskRect.x;
-        const maskTop = maskRect.y;
-        const maskRight = maskRect.x + maskRect.width;
-        const maskBottom = maskRect.y + maskRect.height;
-
-        if (
-          elemLeft < maskRight &&
-          elemRight > maskLeft &&
-          elemTop < maskBottom &&
-          elemBottom > maskTop
-        ) {
-          hasIntersection = true;
-          // Calculate the intersection rectangle in root coordinates
-          const intersectLeft = Math.max(elemLeft, maskLeft);
-          const intersectTop = Math.max(elemTop, maskTop);
-          const intersectRight = Math.min(elemRight, maskRight);
-          const intersectBottom = Math.min(elemBottom, maskBottom);
-
-          // Convert intersection to element-relative coordinates
-          // Clip-path is applied before transform, so we need to use unscaled coordinates
-          const clipLeft = (intersectLeft - elemLeft) / this.zoom;
-          const clipTop = (intersectTop - elemTop) / this.zoom;
-          const clipRight = (intersectRight - elemLeft) / this.zoom;
-          const clipBottom = (intersectBottom - elemTop) / this.zoom;
-
-          // Use polygon to exclude the intersecting area
-          // Create a polygon that represents: full element minus intersection rectangle
-          const polygon = `polygon(
-            0% 0%,
-            100% 0%,
-            100% 100%,
-            0% 100%,
-            0% 0%,
-            ${clipLeft}px ${clipTop}px,
-            ${clipLeft}px ${clipBottom}px,
-            ${clipRight}px ${clipBottom}px,
-            ${clipRight}px ${clipTop}px,
-            ${clipLeft}px ${clipTop}px
-          )`;
-
-          domElement.style.clipPath = polygon;
-          break; // Only handle first intersection for now
-        }
-      }
-
-      if (!hasIntersection) {
-        domElement.style.clipPath = '';
-        domElement.style.visibility = '';
+    for (const [element, clipPath] of clipPaths) {
+      if (this.clipPaths.get(element) !== clipPath) {
+        this.clipPaths.set(element, clipPath);
+        element.style.clipPath = clipPath;
       }
     }
   }
+
+  private getClipPath(element: HTMLElement, maskRects: Rect[]): string {
+    const { width, height } = element.getBoundingClientRect();
+    const left = parseFloat(element.style.left || '0');
+    const top = parseFloat(element.style.top || '0');
+    const bounds = { left, top, right: left + width, bottom: top + height };
+
+    // Holes must not overlap: two on top of each other would cancel out
+    let holes: Rect[] = [];
+    for (const maskRect of maskRects) {
+      const hole = intersect(bounds, maskRect);
+      if (hole) {
+        holes = [...holes.flatMap(other => subtract(other, hole)), hole];
+      }
+    }
+    if (holes.length === 0) {
+      return '';
+    }
+
+    // Around the element one way and around every hole the other way.
+    // Clip-path is applied before transform, so it needs unscaled coordinates.
+    const point = (x: number, y: number) =>
+      `${(x - left) / this.zoom}px ${(y - top) / this.zoom}px`;
+    const corners = holes.flatMap(hole => [
+      point(hole.left, hole.top),
+      point(hole.left, hole.bottom),
+      point(hole.right, hole.bottom),
+      point(hole.right, hole.top),
+      point(hole.left, hole.top),
+      '0% 0%',
+    ]);
+    return `polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%, 0% 0%, ${corners.join(', ')})`;
+  }
+}
+
+function setStyle(
+  element: HTMLElement,
+  property: 'left' | 'top' | 'transform' | 'transformOrigin' | 'display',
+  value: string
+) {
+  if (element.style[property] !== value) {
+    element.style[property] = value;
+  }
+}
+
+function intersect(a: Rect, b: Rect): Rect | undefined {
+  const left = Math.max(a.left, b.left);
+  const top = Math.max(a.top, b.top);
+  const right = Math.min(a.right, b.right);
+  const bottom = Math.min(a.bottom, b.bottom);
+  return left < right && top < bottom
+    ? { left, top, right, bottom }
+    : undefined;
+}
+
+/** What is left of a rectangle after cutting out another one: 0 to 4 pieces */
+function subtract(rect: Rect, cut: Rect): Rect[] {
+  const middle = intersect(rect, cut);
+  if (!middle) {
+    return [rect];
+  }
+  return [
+    { ...rect, bottom: middle.top },
+    { ...rect, top: middle.bottom },
+    { ...middle, left: rect.left, right: middle.left },
+    { ...middle, left: middle.right, right: rect.right },
+  ].filter(r => r.left < r.right && r.top < r.bottom);
 }

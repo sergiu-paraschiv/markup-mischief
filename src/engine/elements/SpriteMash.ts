@@ -32,6 +32,35 @@ export interface SpriteMashData {
   layers: SpriteMashItem[][];
 }
 
+/** Sprites that never change, drawn as one picture */
+class MergedSprites extends Node2D {
+  private readonly bounds: Vector;
+
+  constructor(
+    private readonly key: string,
+    sprites: Sprite[]
+  ) {
+    super(undefined, sprites);
+    this.cacheable = true;
+    this.bounds = new Vector(
+      Math.max(...sprites.map(s => s.ownPosition.x + s.width)),
+      Math.max(...sprites.map(s => s.ownPosition.y + s.height))
+    );
+  }
+
+  override get cacheKey() {
+    return this.key;
+  }
+
+  override get width() {
+    return this.bounds.x;
+  }
+
+  override get height() {
+    return this.bounds.y;
+  }
+}
+
 export default class SpriteMash extends Node2D {
   constructor(private _numLayers: number) {
     super();
@@ -95,6 +124,41 @@ export default class SpriteMash extends Node2D {
     }
 
     return maxBottom;
+  }
+
+  /**
+   * Draws neighbouring static sprites as one picture from now on, which is much
+   * faster. Only for a mash that stays as it is: the pictures are kept under
+   * `key` and do not notice changes.
+   */
+  mergeStaticSprites(key: string): this {
+    this.children.forEach((layer, layerIndex) => {
+      const items = [...layer.children];
+      layer.removeAllChildren();
+
+      let sprites: Sprite[] = [];
+      const addSprites = () => {
+        if (sprites.length > 0) {
+          const part = `${key}:${layerIndex}:${layer.children.length}`;
+          layer.addChild(new MergedSprites(part, sprites));
+          sprites = [];
+        }
+      };
+      for (const item of items) {
+        const isMergeable =
+          item instanceof Sprite &&
+          item.ownPosition.x >= 0 &&
+          item.ownPosition.y >= 0;
+        if (isMergeable) {
+          sprites.push(item);
+        } else {
+          addSprites();
+          layer.addChild(item);
+        }
+      }
+      addSprites();
+    });
+    return this;
   }
 
   toObject(): SpriteMashData {

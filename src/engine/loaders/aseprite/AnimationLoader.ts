@@ -22,7 +22,17 @@ export default class AnimationLoader {
       return [];
     }
 
-    return tagsChunk.tags.map(tag => tag.tagName.value);
+    // Names can repeat within a file: Idle, Idle 2, Idle 3...
+    const names: string[] = [];
+    for (const tag of tagsChunk.tags) {
+      const tagName = tag.tagName.value;
+      let name = tagName;
+      for (let i = 2; names.includes(name); i += 1) {
+        name = `${tagName} ${i}`;
+      }
+      names.push(name);
+    }
+    return names;
   }
 
   async getAnimation(animationName: string): Promise<Animation> {
@@ -36,9 +46,8 @@ export default class AnimationLoader {
         throw Error('Aseprite file has no tags!');
       }
 
-      const animationTag = tagsChunk.tags.find(
-        tag => tag.tagName.value === animationName
-      );
+      const animationTag =
+        tagsChunk.tags[this.getAnimationNames().indexOf(animationName)];
       if (!animationTag) {
         throw Error(`Animation with name ${animationName} not found !`);
       }

@@ -10,9 +10,9 @@ interface CachedRender {
  * Stores pre-rendered canvases to avoid re-rendering static content every frame
  */
 class RenderCache {
+  /** Least recently used first */
   private cache = new Map<string, CachedRender>();
   private readonly maxCacheSize = 100;
-  private readonly maxAge = 5000; // 5 seconds
 
   /**
    * Get a cached render if available and valid
@@ -24,7 +24,9 @@ class RenderCache {
       return null;
     }
 
-    // Update hit count for LRU tracking
+    this.cache.delete(key);
+    this.cache.set(key, cached);
+
     cached.hitCount++;
     cached.timestamp = performance.now();
 
@@ -42,7 +44,7 @@ class RenderCache {
     height: number
   ): void {
     // Evict old entries if cache is full
-    if (this.cache.size >= this.maxCacheSize) {
+    if (!this.cache.has(key) && this.cache.size >= this.maxCacheSize) {
       this.evictLRU();
     }
 
@@ -84,31 +86,9 @@ class RenderCache {
    * Evict least recently used entry
    */
   private evictLRU(): void {
-    let oldestKey: string | null = null;
-    let oldestTime = Infinity;
-    let lowestHits = Infinity;
-
-    for (const [key, cached] of this.cache) {
-      // Prioritize entries with low hit count and old timestamp
-      const age = performance.now() - cached.timestamp;
-
-      if (age > this.maxAge) {
-        // Evict old entries immediately
-        this.cache.delete(key);
-        return;
-      }
-
-      // LRU with hit count weighting
-      const score = age / (cached.hitCount + 1);
-      if (score > oldestTime / (lowestHits + 1)) {
-        oldestKey = key;
-        oldestTime = age;
-        lowestHits = cached.hitCount;
-      }
-    }
-
-    if (oldestKey) {
-      this.cache.delete(oldestKey);
+    for (const key of this.cache.keys()) {
+      this.cache.delete(key);
+      return;
     }
   }
 

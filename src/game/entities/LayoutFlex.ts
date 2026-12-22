@@ -1,4 +1,9 @@
-import { Vector, ElementAddedEvent, ElementRemovedEvent } from '@engine/core';
+import {
+  Vector,
+  Event,
+  ElementAddedEvent,
+  ElementRemovedEvent,
+} from '@engine/core';
 import Box from './Box';
 import { Node2D } from '@engine/elements';
 
@@ -22,15 +27,17 @@ export default class LayoutFlex extends Box {
     // Box constructor handles padding and gap
     super(position, {}, {}, 0);
 
-    // Listen for descendant add/remove events to trigger layout recomputation
-    this.on(ElementAddedEvent, () => {
-      // this.markLayoutDirty();
-      // this.layout();
-    });
-    this.on(ElementRemovedEvent, () => {
-      // this.markLayoutDirty();
-      // this.layout();
-    });
+    // A descendant that gains or loses something may change size. Direct
+    // children are laid out by addChild() and removeChild().
+    const onDescendantChange = (event: Event) => {
+      const element = event.target;
+      if (element && element !== this && element.parent !== this) {
+        this.markLayoutDirty();
+        this.layout();
+      }
+    };
+    this.on(ElementAddedEvent, onDescendantChange);
+    this.on(ElementRemovedEvent, onDescendantChange);
 
     // Perform initial layout
     this.layout();
