@@ -2,7 +2,9 @@ import { Vector, GlobalContext } from '@engine/core';
 import { Node2D, Sprite } from '@engine/elements';
 import { CharsMap, Char, AssetsMap } from '@engine/loaders';
 import { Texture } from '@engine/loaders';
-import { getGlyph } from './pixelFont';
+import { createCanvas } from '@engine/utils';
+import { DeviceSettings } from '@game/settings';
+import { CAPITAL_MIDDLE, getGlyph, TEXT_COLOR } from './pixelFont';
 
 type TextStyle = 'regular' | 'hero';
 
@@ -14,6 +16,29 @@ function getHeroGlyphs(text: string): Texture[] {
     .filter(texture => texture !== undefined);
 }
 
+const CRISP_FONT = 'Verdana, "DejaVu Sans", sans-serif';
+const CRISP_FONT_SIZE = 9;
+
+/**
+ * The biggest font size, up to the normal one, at which a text fits, and how
+ * far down its letters stand to be in the middle of a button. Browsers would
+ * place them by the line spacing of the font. The pixel font is half a pixel
+ * lower than the middle, because it needs whole pixels.
+ */
+function getCrispFont(text: string, width: number, scale: number) {
+  const { context } = createCanvas(1, 1);
+  context.font = `100px ${CRISP_FONT}`;
+  const widthPerPixel = context.measureText(text).width / 100;
+  const capitalHeight = context.measureText('H').actualBoundingBoxAscent / 100;
+  const size = Math.min(CRISP_FONT_SIZE, width / widthPerPixel);
+  const middle = CAPITAL_MIDDLE - 0.5 / scale;
+  return { size, baseline: middle + (capitalHeight * size) / 2 };
+}
+
+/**
+ * Text in one of the game's own fonts. If the player prefers a crisp font it is
+ * shown by the browser instead, in exactly the same space.
+ */
 export default class Text extends Node2D {
   private _width = 0;
   private _height = 0;
@@ -22,6 +47,7 @@ export default class Text extends Node2D {
   private _text = '';
   private textures: Texture[] = [];
   private _padding = new Vector(0, 0);
+  private crispElement: HTMLElement | undefined;
 
   constructor(text?: string, letterSpacing = 1, style: TextStyle = 'regular') {
     super();
@@ -36,7 +62,7 @@ export default class Text extends Node2D {
   }
 
   override get cacheKey(): string | undefined {
-    if (!this.cacheable) {
+    if (!this.cacheable || this.crispElement) {
       return undefined;
     }
     const color = this.fillColor || 'none';
@@ -56,44 +82,81 @@ export default class Text extends Node2D {
         child.fillColor = color;
       }
     }
+    if (this.crispElement) {
+      this.crispElement.style.color = color ?? TEXT_COLOR;
+    }
+  }
+
+  /** Shows the text in the font that the player prefers now */
+  public updateFont(): void {
+    this.setTextFromTextures();
   }
 
   private setTextFromTextures(): void {
-    // Remove all existing children
-    const children = [...this.children];
-    for (const child of children) {
-      this.removeChild(child);
-    }
+    const isCrisp =
+      this.style === 'regular' &&
+      this._text.trim() !== '' &&
+      DeviceSettings.getInstance().font === 'crisp';
 
-    // Reset dimensions
-    this._width = this._padding.x * this.scale.x;
-    this._height = this._padding.y * this.scale.y;
-
-    for (let i = 0; i < this.textures.length; i += 1) {
-      const texture = this.textures[i];
-      const charSprite = new Sprite(
-        texture,
-        new Vector(this._width, this._height)
-      );
+    const left = this._padding.x * this.scale.x;
+    const top = this._padding.y * this.scale.y;
+    let x = left;
+    const sprites = this.textures.map((texture, i) => {
+      if (i > 0) {
+        x += this.letterSpacing;
+      }
+      const charSprite = new Sprite(texture, new Vector(x, top));
       charSprite.scale = this.scale;
+      charSprite.isVisible = !isCrisp;
 
       // Apply fillColor from parent if set
       if (this.fillColor) {
         charSprite.fillColor = this.fillColor;
       }
 
-      this.addChild(charSprite);
+      x += charSprite.width;
+      return charSprite;
+    });
 
-      this._width += charSprite.width;
-      if (i < this.textures.length - 1) {
-        this._width += this.letterSpacing;
-      }
-    }
+    // Before any letter changes: layouts around this text measure it then
+    this._width = x + left;
+    this._height = top + (this.textures[0]?.height ?? 0) * this.scale.y + top;
 
-    this._height += (this.textures[0]?.height ?? 0) * this.scale.y;
+    this.crispElement = isCrisp ? this.createCrispElement() : undefined;
+    this.attachedDOM = this.crispElement;
 
-    this._width += this._padding.x * this.scale.x;
-    this._height += this._padding.y * this.scale.y;
+    [...this.children].forEach(child => this.removeChild(child));
+    sprites.forEach(sprite => this.addChild(sprite));
+  }
+
+  private createCrispElement(): HTMLElement {
+    const { x, y } = this._padding;
+    const { size, baseline } = getCrispFont(
+      this._text,
+      this._width / this.scale.x - 2 * x,
+      this.scale.y
+    );
+    const element = document.createElement('div');
+    Object.assign(element.style, {
+      boxSizing: 'border-box',
+      width: `${this._width}px`,
+      height: `${this._height}px`,
+      font: `${size * this.scale.y}px/0 ${CRISP_FONT}`,
+      padding: `${y * this.scale.y}px 0`,
+      color: this.fillColor ?? TEXT_COLOR,
+      textAlign: 'center',
+      whiteSpace: 'pre',
+      pointerEvents: 'none',
+      userSelect: 'none',
+      webkitUserSelect: 'none',
+    });
+
+    // The letters stand on the same line as this invisible block
+    const support = document.createElement('span');
+    support.style.display = 'inline-block';
+    support.style.height = `${baseline * this.scale.y}px`;
+    element.append(support, this._text);
+    return element;
   }
 
   public setText(text: string): void {
@@ -129,6 +192,7 @@ export default class Text extends Node2D {
       textures.push(texture);
     }
 
+    this._text = '';
     this.textures = textures;
 
     this.setTextFromTextures();

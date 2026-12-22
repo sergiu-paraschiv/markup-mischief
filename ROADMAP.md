@@ -1,6 +1,6 @@
 # Roadmap
 
-Where the game is going. These are ideas and decisions from December 2026; nothing here is built yet.
+Where the game is going. These are ideas and decisions from December 2026. What is built already says "Done".
 
 ## Who it's for
 
@@ -26,11 +26,9 @@ The game is used in a university course for an extra point. Students get one hou
 
 ## Menus and settings
 
-- A better menu system, with a settings menu.
-- Switch character.
+- Done: a settings menu, from the main menu and in the middle of a level, to switch character and font (pixel or crisp).
+- Done: a profile page to log out and to reset progress per mode. Resetting, and "New Game", ask first.
 - Graphics level, for slow computers. On the first run the game detects a low frame rate and lowers it automatically.
-- Pixel or crisp font.
-- Profile page: sign out, reset progress, etc.
 
 ## Screen
 

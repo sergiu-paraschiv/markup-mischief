@@ -386,8 +386,8 @@ describe('LevelProgressionManager', () => {
     await signUp();
     await manager().advanceToNextLevel();
     failing(new Error('offline'));
-    await manager().resetProgress();
-    await manager().resetProgressForMode('html');
+    expect(await manager().resetProgress()).toBe(false);
+    expect(await manager().resetProgressForMode('html')).toBe(false);
     expect(manager().getCurrentLevel()).toBe(2);
   });
 
@@ -407,7 +407,7 @@ describe('LevelProgressionManager', () => {
     expect(
       await DatabaseService.getLevelRecordsForMode(EMAIL, 'html')
     ).toHaveLength(n);
-    await manager().resetProgress();
+    expect(await manager().resetProgress()).toBe(true);
     await reload();
     expect(manager().getCurrentLevel()).toBe(1);
   });

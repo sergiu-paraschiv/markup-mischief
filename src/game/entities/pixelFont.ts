@@ -1,10 +1,13 @@
 import { Texture } from '@engine/loaders';
 import { createCanvas } from '@engine/utils';
 
-const COLOR = '#33323d';
+export const TEXT_COLOR = '#33323d';
 /** One empty row above and two for tails, so that capitals are in the middle */
 const ROWS_ABOVE = 1;
+const CAPITAL_HEIGHT = 7;
 const HEIGHT = 10;
+/** Where the middle of capitals is, from the top of the text */
+export const CAPITAL_MIDDLE = ROWS_ABOVE + CAPITAL_HEIGHT / 2;
 
 /**
  * Each letter from top to bottom, rows separated by a slash. Rows 1 to 7 are
@@ -115,7 +118,7 @@ function draw(glyph: string): Texture {
   const rows = glyph.split('/');
   const width = Math.max(...rows.map(row => row.length));
   const { canvas, context } = createCanvas(width, HEIGHT);
-  context.fillStyle = COLOR;
+  context.fillStyle = TEXT_COLOR;
   rows.forEach((row, y) => {
     [...row].forEach((pixel, x) => {
       if (pixel === '#') {

@@ -35,7 +35,8 @@ export default class MainMenu extends Node2D {
   constructor(
     position: Vector,
     menuItems: MenuItem[],
-    backAction?: () => void
+    backAction?: () => void,
+    title = 'Markup Mischief'
   ) {
     super(position);
 
@@ -96,7 +97,7 @@ export default class MainMenu extends Node2D {
     totalHeight += gap * (menuElements.length - 1);
 
     // Create title with margin
-    const titleText = new Text('Markup Mischief', 1, 'hero');
+    const titleText = new Text(title, 1, 'hero');
     const titleBox = new Box(new Vector(0, 0), { top: 20 }, {});
     titleBox.setContent(titleText);
 

@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { page } from 'vitest/browser';
 import { GlobalContext, Vector } from '@engine/core';
 import { Sprite } from '@engine/elements';
-import { HighResText, Text } from '@game/entities';
+import { FixedSizeLayoutFlex, HighResText, Text } from '@game/entities';
+import { DeviceSettings } from '@game/settings';
 import { getGlyph } from '@src/game/entities/pixelFont';
 import { loadGameAssets } from '@tests/helpers/gameAssets';
 import { expectGolden } from '@tests/helpers/golden';
@@ -101,6 +103,18 @@ describe('Text', () => {
     expect(padded.padding).toEqual(v(6, 4));
     expect(padded.size).toEqual(plain.size.add(v(12, 8)));
     expect(letters(padded)[0].ownPosition).toEqual(v(6, 4));
+  });
+
+  it('already has its new size when the layout around it hears of a change', () => {
+    const text = new Text('abc');
+    const layout = new FixedSizeLayoutFlex(v(0, 0), v(100, 50));
+    layout.justifyContent = 'flex-end';
+    layout.alignItems = 'flex-end';
+    layout.addChild(text);
+    text.setText('a longer text');
+    expect(text.ownPosition).toEqual(v(100, 50).sub(text.size));
+    text.updateFont();
+    expect(text.ownPosition).toEqual(v(100, 50).sub(text.size));
   });
 
   it('replaces its letters', () => {
@@ -214,6 +228,122 @@ describe('Text', () => {
       }
     }
     expect([...colours]).toEqual(['255,0,0']);
+  });
+});
+
+describe('Text in a crisp font', () => {
+  beforeEach(async () => {
+    await loadGameAssets();
+    localStorage.clear();
+    DeviceSettings['instance'] = undefined;
+    DeviceSettings.getInstance().font = 'crisp';
+    return () => {
+      localStorage.clear();
+      DeviceSettings['instance'] = undefined;
+    };
+  });
+  const dom = (text: Text) => text.attachedDOM as HTMLElement;
+
+  it('is shown by the browser, in the space of the pixel font', () => {
+    const text = new Text('Fierce Tooth');
+    text.padding = v(7, 5);
+    text.scale = v(2, 2);
+    const { size } = text;
+    expect(letters(text).some(letter => letter.isVisible)).toBe(false);
+    expect(text.cacheKey).toBeUndefined();
+    const stage = new Stage(300, 100);
+    stage.scene.addChild(text);
+    stage.render();
+    const box = dom(text).getBoundingClientRect();
+    expect([box.width, box.height]).toEqual([size.x, size.y]);
+
+    DeviceSettings.getInstance().font = 'pixel';
+    text.updateFont();
+    expect(text.size).toEqual(size);
+    expect(letters(text).every(letter => letter.isVisible)).toBe(true);
+    const old = dom(text);
+    stage.render();
+    expect(old).toBeUndefined();
+    expect(stage.root.querySelector('div')).toBeNull();
+  });
+
+  it.each([
+    'Continue - Level 50',
+    'WWWWWWWW',
+    'iiiiiiii',
+    'Going back to level 1 cannot be undone.',
+    'player@example.test',
+  ])('fits: %s', label => {
+    const text = new Text(label);
+    const stage = new Stage(300, 100);
+    stage.scene.addChild(text);
+    stage.render();
+    expect(dom(text).textContent).toBe(label);
+    const range = document.createRange();
+    range.selectNodeContents(dom(text));
+    expect(range.getBoundingClientRect().width).toBeLessThanOrEqual(
+      text.width + 0.5
+    );
+  });
+
+  it.each([
+    // The face of a button, without its border and shadow: rows 3 to 14 on
+    // computers, 3 to 34 on phones
+    [1, 9],
+    [2, 19],
+  ])('is in the middle of a button (scale %i)', async (scale, middle) => {
+    const zoom = 10;
+    // On a real screenshot, because the canvas does not have this text
+    const text = new Text('H');
+    text.padding = v(7, 5);
+    text.scale = v(scale, scale);
+    const stage = new Stage(60, 40, { zoom });
+    stage.root.style.background = 'white';
+    stage.scene.addChild(text);
+    stage.render(2);
+    const image = new Image();
+    image.src = `data:image/png;base64,${await page.screenshot({
+      element: stage.canvas,
+      base64: true,
+      save: false,
+    })}`;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    canvas.getContext('2d')!.drawImage(image, 0, 0);
+    const data = readRGBA(canvas);
+    const rows: number[] = [];
+    for (let y = 0; y < canvas.height; y += 1) {
+      for (let x = 0; x < canvas.width; x += 1) {
+        if (data[(y * canvas.width + x) * 4] < 128) {
+          rows.push(y);
+          break;
+        }
+      }
+    }
+    const perPixel = canvas.height / 40;
+    const crisp = (rows[0] + rows[rows.length - 1] + 1) / 2 / perPixel;
+    expect(Math.abs(crisp - middle), `${crisp}`).toBeLessThan(0.6);
+  });
+
+  it('has the colour of the text', () => {
+    const text = new Text('a');
+    expect(dom(text).style.color).toBe('rgb(51, 50, 61)');
+    text.fillColor = 'red';
+    expect(dom(text).style.color).toBe('red');
+    text.setText('b');
+    expect(dom(text).style.color).toBe('red');
+    text.fillColor = undefined;
+    expect(dom(text).style.color).toBe('rgb(51, 50, 61)');
+  });
+
+  it('leaves titles, symbols and empty texts as they are', () => {
+    const symbol = new Text('a');
+    symbol.setTextFromCodes([53]);
+    const texts = [new Text('Title', 1, 'hero'), symbol, new Text(' ')];
+    texts.forEach(text => expect(text.attachedDOM).toBeUndefined());
+    expect(letters(symbol)).toHaveLength(1);
   });
 });
 

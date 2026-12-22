@@ -8,11 +8,11 @@ import MainMenu, { MenuItem } from './menu/MainMenu';
 export default class MainMenuScene extends Scene {
   private menu: MainMenu;
 
-  constructor(menuItems: MenuItem[], backAction?: () => void) {
+  constructor(menuItems: MenuItem[], backAction?: () => void, title?: string) {
     super();
 
     const viewport = GlobalContext.get<Vector>('viewport');
-    this.menu = new MainMenu(new Vector(0, 0), menuItems, backAction);
+    this.menu = new MainMenu(new Vector(0, 0), menuItems, backAction, title);
 
     const mainLayout = new FixedSizeLayoutFlex(new Vector(0, 0), viewport);
     mainLayout.justifyContent = 'center';

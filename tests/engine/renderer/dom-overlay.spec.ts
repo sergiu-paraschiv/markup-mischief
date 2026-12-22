@@ -208,6 +208,16 @@ describe('Masking DOM elements behind menus', () => {
     ]);
   });
 
+  it('is not hidden in front of the mask, like the text of a menu', () => {
+    const { stage, text, mask } = setup(v(0, 0));
+    const front = new Overlay(v(20, 15), 30, 10);
+    mask.addChild(front);
+    stage.render(2);
+    expect(front.dom.style.clipPath).toBe('');
+    expect(visibleAt(stage, front.dom, 30, 20)).toBe(true);
+    expect(visibleAt(stage, text.dom, 30, 20)).toBe(false);
+  });
+
   it('hide everything they cover, also where they overlap', () => {
     const stage = new Stage(100, 60);
     const text = new Overlay(v(0, 0), 100, 60);

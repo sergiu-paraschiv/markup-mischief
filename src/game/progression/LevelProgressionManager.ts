@@ -229,18 +229,19 @@ export class LevelProgressionManager {
    * Reset progress back to level 1 for the active mode (New Game)
    * Marks all existing records as old (not latest run)
    */
-  public async resetProgress(): Promise<void> {
+  public async resetProgress(): Promise<boolean> {
     return this.resetProgressForMode(this.currentMode);
   }
 
   /**
    * Reset progress for a specific mode
    * Marks all existing records as old (not latest run)
+   * @returns Whether it worked. If not, the progress is still there.
    */
-  public async resetProgressForMode(mode: GameMode): Promise<void> {
+  public async resetProgressForMode(mode: GameMode): Promise<boolean> {
     if (!AuthStateManager.isAuthenticated || !AuthStateManager.userEmail) {
       console.warn('Cannot reset progress: user not authenticated');
-      return;
+      return false;
     }
 
     const userEmail = AuthStateManager.userEmail;
@@ -256,8 +257,10 @@ export class LevelProgressionManager {
       if (mode === this.currentMode) {
         this.currentLevelStartTime = null;
       }
+      return true;
     } catch (error) {
       console.error('Failed to reset progress:', error);
+      return false;
     }
   }
 

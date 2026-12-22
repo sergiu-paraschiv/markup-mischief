@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { Query, Vector } from '@engine/core';
-import { Character, HtmlPreview, Tag } from '@game/entities';
+import { Button, Character, HtmlPreview, Tag } from '@game/entities';
 import { GameMode, LevelProgressionManager } from '@game/progression';
 import { AuthStateManager } from '@game/services';
 import { GameLevelScene } from '@game/scenes';
 import { CharacterSelectionManager } from '@game';
+import { DeviceSettings } from '@game/settings';
 import { PlayerTagInteraction } from '@src/game/scenes/level/PlayerTagInteraction';
 import { Autopilot } from '@tests/helpers/autopilot';
 import { server } from '@tests/helpers/fakeAppwrite';
@@ -22,6 +23,7 @@ beforeEach(async () => {
   localStorage.clear();
   CharacterSelectionManager['instance'] = undefined as never;
   LevelProgressionManager['instance'] = undefined as never;
+  DeviceSettings['instance'] = undefined;
   await loadGameAssets();
   seedRandom(7);
   server.reset();
@@ -305,13 +307,57 @@ describe('Menus', () => {
     openAndClick(built, 0);
     expect(ui(built.scene).isPauseMenuShown()).toBe(false);
     expect(built.onExit).not.toHaveBeenCalled();
-    openAndClick(built, 1);
+    openAndClick(built, 2);
     expect(built.onExit).toHaveBeenCalledTimes(1);
+  });
+
+  const byLabel = (scene: GameLevelScene, label: string) =>
+    Query.childrenByType(Button, scene).find(
+      button => button['textComponent']['_text'] === label
+    )!;
+
+  it('Settings go back to the menu, and Escape closes them', () => {
+    const built = play();
+    const { game, scene } = built;
+    openAndClick(built, 1);
+    expect(byLabel(scene, 'Crabby')).toBeDefined();
+    expect(byLabel(scene, 'Continue')).toBeUndefined();
+    // Leaving the account is for the main menu, not in the middle of a level
+    expect(byLabel(scene, 'Profile')).toBeUndefined();
+    const back = Query.childrenByType(Button, scene).find(
+      button => button['textComponent']['_text'] === '' && button.isVisible
+    );
+    click(back);
+    expect(byLabel(scene, 'Continue')).toBeDefined();
+    click(byLabel(scene, 'Settings'));
+    game.tap('Escape');
+    expect(ui(scene).isPauseMenuShown()).toBe(false);
+    expect(byLabel(scene, 'Crabby')).toBeUndefined();
+  });
+
+  it('crisp text shows at once, but not through the menu', () => {
+    const built = play('html', 1, true, true);
+    const levelName = () => ui(built.scene)['levelNameText']!.position;
+    const before = levelName();
+    openAndClick(built, 1);
+    click(byLabel(built.scene, 'Crisp'));
+    built.game.step(2);
+    const texts = [...built.game.root.querySelectorAll('div')];
+    const find = (label: string) => texts.find(e => e.textContent === label)!;
+    expect(find('Crisp').style.clipPath).toBe('');
+    expect(find('Menu')).toBeUndefined(); // that button is hidden
+    expect(find('Solution')).toBeDefined();
+    expect(levelName()).toEqual(before);
+    click(byLabel(built.scene, 'Pixel'));
+    built.game.step();
+    expect(levelName()).toEqual(before);
+    expect(find('Crisp').isConnected).toBe(false);
   });
 
   it('choosing another character changes the player at once', () => {
     const built = play();
-    openAndClick(built, 3); // Continue, Exit, Pink Star, Crabby, Fierce Tooth
+    openAndClick(built, 1);
+    click(byLabel(built.scene, 'Crabby'));
     expect(localStorage.getItem('selectedCharacter')).toBe('Crabby');
     expect((built.scene['player1'] as Character)['assetName']).toBe(
       'The Crusty Crew Crabby'

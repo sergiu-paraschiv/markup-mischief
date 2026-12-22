@@ -20,6 +20,8 @@ import {
   type MenuItem,
   LoginScene,
   RegisterScene,
+  SettingsMenus,
+  createResetScene,
 } from '@game/scenes';
 import { LevelProgressionManager, GameMode } from '@game/progression';
 import { AuthStateManager, SettingsService } from '@game/services';
@@ -145,11 +147,14 @@ export class AppComponent implements AfterViewInit, OnDestroy {
     const progression = LevelProgressionManager.getInstance();
 
     // Create level selection menu with Continue/New Game for a specific mode
-    const createLevelsMenu = (mode: GameMode) => {
+    const createLevelsMenu = (mode: GameMode, message?: string) => {
       // Set the mode in progression manager
       progression.setMode(mode);
 
       const levelMenuItems: MenuItem[] = [];
+      if (message) {
+        levelMenuItems.push({ type: 'text', text: message });
+      }
       const currentLevel = progression.getCurrentLevel();
       const levels = mode === 'html' ? LEVELS.htmlLevels : LEVELS.cssLevels;
       const totalLevels = levels.length;
@@ -177,9 +182,27 @@ export class AppComponent implements AfterViewInit, OnDestroy {
         type: 'button',
         autofocus: !progression.hasSavedProgress(),
         label: progression.hasSavedProgress() ? 'New Game' : 'Start Game',
-        action: async () => {
-          await progression.resetProgress();
-          loadLevel(1, mode);
+        action: () => {
+          if (!progression.hasSavedProgress()) {
+            loadLevel(1, mode);
+            return;
+          }
+          engine.loadScene(
+            createResetScene(
+              mode,
+              'New Game',
+              async () => {
+                if (await progression.resetProgress()) {
+                  loadLevel(1, mode);
+                } else {
+                  engine.loadScene(
+                    createLevelsMenu(mode, 'Could not reset. Please try again')
+                  );
+                }
+              },
+              () => engine.loadScene(createLevelsMenu(mode))
+            )
+          );
         },
       });
 
@@ -256,12 +279,8 @@ export class AppComponent implements AfterViewInit, OnDestroy {
     });
 
     // Helper function to create main menu with dynamic auth buttons
-    const createMainMenu = async (message?: string) => {
+    const createMainMenu = async () => {
       const menuItems: MenuItem[] = [];
-
-      if (message) {
-        menuItems.push({ type: 'text', text: message });
-      }
 
       if (AuthStateManager.isAuthenticated) {
         const isPlayEnabled = await SettingsService.isPlayEnabled();
@@ -285,22 +304,6 @@ export class AppComponent implements AfterViewInit, OnDestroy {
             },
           });
         }
-
-        // User is logged in - show logout button
-        menuItems.push({
-          type: 'button',
-          label: 'Logout',
-          variant: 'secondary',
-          action: async () => {
-            const { success } = await AuthStateManager.logout();
-            // Recreate menu to show login/register buttons
-            engine.loadScene(
-              await createMainMenu(
-                success ? undefined : 'Could not log out. Please try again'
-              )
-            );
-          },
-        });
       } else {
         // User is not logged in - show login and register buttons
         menuItems.push({
@@ -328,8 +331,20 @@ export class AppComponent implements AfterViewInit, OnDestroy {
         }
       }
 
+      menuItems.push({
+        type: 'button',
+        label: 'Settings',
+        variant: 'secondary',
+        action: () => settingsMenus.open(),
+      });
+
       return new MainMenuScene(menuItems, undefined);
     };
+
+    const settingsMenus = new SettingsMenus(
+      scene => engine.loadScene(scene),
+      async () => engine.loadScene(await createMainMenu())
+    );
 
     // Initialize settings from database
     await SettingsService.initialize();

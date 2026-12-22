@@ -2,12 +2,12 @@ import { GlobalContext, Scene, Vector } from '@engine/core';
 import { Node2D } from '@engine/elements';
 import { Button, HtmlPreview, FixedSizeLayoutFlex, Text } from '@game/entities';
 import PlayerSwitchButton from './PlayerSwitchButton';
-import CharacterPicker from './CharacterPicker';
 
 import { LevelData } from './LevelData';
 import { MENU_DEPTH } from './constants';
 import SolutionBoard from './SolutionBoard';
 import MainMenu, { MenuItem } from '../menu/MainMenu';
+import { createSettingsItems } from '../menu/settingsItems';
 
 /**
  * Manages all UI elements for the game level
@@ -25,7 +25,7 @@ export class GameUIManager {
   private targetLayout?: FixedSizeLayoutFlex;
   private solutionToggleButton?: Button;
   private solutionToggleButtonText?: Text;
-  private pauseMenu?: Node2D;
+  private pauseMenu?: FixedSizeLayoutFlex;
   private winMenu?: Node2D;
   private playerSwitchButton?: PlayerSwitchButton;
 
@@ -245,50 +245,55 @@ export class GameUIManager {
       this.menuButton.isVisible = false;
     }
 
-    const menu = new MainMenu(new Vector(0, 0), [
-      {
-        type: 'button',
-        label: 'Continue',
-        autofocus: true,
-        action: () => {
-          this.hidePauseMenu();
-        },
-      },
-      {
-        type: 'button',
-        label: 'Exit',
-        action: () => {
-          this.hidePauseMenu();
-          if (this.onExit) {
-            this.onExit();
-          }
-        },
-      },
-      {
-        type: 'custom',
-        element: new CharacterPicker(() => {
-          if (this.onCharacterChange) {
-            this.onCharacterChange();
-          }
-        }),
-      },
-    ]);
+    this.openPauseMenu();
+  }
 
-    // Create container for character picker and menu
-    const pauseContent = new FixedSizeLayoutFlex(
-      new Vector(0, 0),
-      new Vector(menu.width, menu.height)
+  private openPauseMenu(): void {
+    this.replacePauseMenu(
+      new MainMenu(new Vector(0, 0), [
+        {
+          type: 'button',
+          label: 'Continue',
+          autofocus: true,
+          action: () => this.hidePauseMenu(),
+        },
+        {
+          type: 'button',
+          label: 'Settings',
+          action: () => this.openSettings(),
+        },
+        {
+          type: 'button',
+          label: 'Exit',
+          action: () => {
+            this.hidePauseMenu();
+            this.onExit?.();
+          },
+        },
+      ])
     );
-    pauseContent.flexDirection = 'column';
-    pauseContent.alignItems = 'center';
-    pauseContent.addChild(menu);
+  }
 
-    const menuLayout = new FixedSizeLayoutFlex(new Vector(0, 0), this.viewport);
-    menuLayout.justifyContent = 'center';
-    menuLayout.alignItems = 'center';
-    menuLayout.addChild(pauseContent);
+  private openSettings(): void {
+    this.replacePauseMenu(
+      new MainMenu(
+        new Vector(0, 0),
+        createSettingsItems(() => this.onCharacterChange?.()),
+        () => this.openPauseMenu(),
+        'Settings'
+      )
+    );
+  }
 
-    this.pauseMenu = menuLayout;
+  private replacePauseMenu(menu: MainMenu): void {
+    if (this.pauseMenu) {
+      this.scene.removeChild(this.pauseMenu);
+    }
+
+    this.pauseMenu = new FixedSizeLayoutFlex(new Vector(0, 0), this.viewport);
+    this.pauseMenu.justifyContent = 'center';
+    this.pauseMenu.alignItems = 'center';
+    this.pauseMenu.addChild(menu);
     this.scene.addChild(this.pauseMenu, MENU_DEPTH);
 
     // Trigger autofocus after the menu is added to the scene

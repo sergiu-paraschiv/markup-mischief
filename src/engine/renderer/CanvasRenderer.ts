@@ -436,12 +436,11 @@ export default class CanvasRenderer {
     }
 
     // Clean up DOM elements that are no longer visible
-    this.cleanupDetachedDOMElements(
-      new Set(withDOM.map(({ item }) => item.attachedDOM!))
-    );
+    const elements = withDOM.map(({ item }) => item.attachedDOM!);
+    this.cleanupDetachedDOMElements(new Set(elements));
 
     // Apply masking to hide elements behind masks
-    this.applyMasking();
+    this.applyMasking(elements);
   }
 
   private updateDOMElementPosition(
@@ -518,27 +517,33 @@ export default class CanvasRenderer {
     }
   }
 
-  /** Cuts the areas of all mask elements out of the other DOM elements */
-  private applyMasking(): void {
+  /**
+   * Cuts the areas of masks out of the DOM elements behind them
+   * @param elements All DOM elements, from back to front
+   */
+  private applyMasking(elements: HTMLElement[]): void {
     const maskRects: Rect[] = [];
-    for (const { dataset } of this.maskElements) {
-      const left = parseFloat(dataset['maskX'] || '0');
-      const top = parseFloat(dataset['maskY'] || '0');
-      maskRects.push({
-        left,
-        top,
-        right: left + parseFloat(dataset['maskWidth'] || '0'),
-        bottom: top + parseFloat(dataset['maskHeight'] || '0'),
-      });
-    }
-
-    // Measure everything first: see updateDOMElements()
     const clipPaths = new Map<HTMLElement, string>();
-    for (const element of this.attachedDOMElements) {
-      if (element.hasAttribute('data-mask')) continue;
-      if (maskRects.length === 0) {
+
+    // From front to back, so that the masks so far are those in front. Measures
+    // everything before changing anything: see updateDOMElements()
+    for (const element of [...elements].reverse()) {
+      if (this.maskElements.has(element)) {
+        const { dataset } = element;
+        const left = parseFloat(dataset['maskX'] || '0');
+        const top = parseFloat(dataset['maskY'] || '0');
+        maskRects.push({
+          left,
+          top,
+          right: left + parseFloat(dataset['maskWidth'] || '0'),
+          bottom: top + parseFloat(dataset['maskHeight'] || '0'),
+        });
+      } else if (
+        maskRects.length === 0 ||
+        element.hasAttribute('data-interactive')
+      ) {
         clipPaths.set(element, '');
-      } else if (!element.hasAttribute('data-interactive')) {
+      } else {
         clipPaths.set(element, this.getClipPath(element, maskRects));
       }
     }
