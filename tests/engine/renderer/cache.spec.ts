@@ -13,6 +13,7 @@ import {
   solid,
   textureFrom,
 } from '@tests/helpers/pixels';
+import { OffscreenCanvas } from '@tests/helpers/oldBrowser';
 import { Stage } from '@tests/helpers/stage';
 
 const v = (x: number, y: number) => new Vector(x, y);

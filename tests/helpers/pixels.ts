@@ -1,7 +1,8 @@
 import { Texture } from '@engine/loaders';
+import type { AnyCanvas } from '@engine/utils';
+import { isOldBrowser, OffscreenCanvas } from './oldBrowser';
 
 export type RGBA = [number, number, number, number];
-type AnyCanvas = HTMLCanvasElement | OffscreenCanvas;
 
 /** One letter per colour, so an image can be written as rows of text. */
 export const PALETTE: Record<string, RGBA> = {
@@ -71,7 +72,7 @@ export function imageDataFrom(rows: string[]): ImageData {
   return image;
 }
 
-export function canvasFrom(rows: string[]): OffscreenCanvas {
+export function canvasFrom(rows: string[]) {
   const image = imageDataFrom(rows);
   const canvas = new OffscreenCanvas(image.width, image.height);
   canvas.getContext('2d')!.putImageData(image, 0, 0);
@@ -80,7 +81,10 @@ export function canvasFrom(rows: string[]): OffscreenCanvas {
 
 /** Builds an engine Texture from rows of palette letters. */
 export function textureFrom(rows: string[]): Texture {
-  return Texture.fromImageBitmap(canvasFrom(rows).transferToImageBitmap());
+  const canvas = canvasFrom(rows);
+  return Texture.fromImage(
+    isOldBrowser ? canvas : canvas.transferToImageBitmap()
+  );
 }
 
 /** A single-colour texture. */

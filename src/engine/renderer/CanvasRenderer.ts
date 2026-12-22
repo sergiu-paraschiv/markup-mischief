@@ -8,11 +8,10 @@ import {
   Node2D,
 } from '@engine/elements';
 import type { Texture } from '@engine/loaders';
+import { AnyContext2D, createCanvas } from '@engine/utils';
 import TickEvent from './TickEvent';
 import { globalCanvasPool } from './CanvasPool';
 import { globalRenderCache } from './RenderCache';
-
-type Context2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
 /** An item with its place on the canvas and everything its parents add to it */
 interface PlacedItem {
@@ -176,7 +175,7 @@ export default class CanvasRenderer {
     }
   }
 
-  private drawAll(context: Context2D, placed: PlacedItem[]): void {
+  private drawAll(context: AnyContext2D, placed: PlacedItem[]): void {
     placed.sort((a, b) => a.depth - b.depth);
     for (const item of placed) {
       if (item.cacheKey) {
@@ -187,7 +186,7 @@ export default class CanvasRenderer {
     }
   }
 
-  private drawItem(context: Context2D, placed: PlacedItem): void {
+  private drawItem(context: AnyContext2D, placed: PlacedItem): void {
     const { item, x, y } = placed;
     this.renderCount++;
 
@@ -217,7 +216,7 @@ export default class CanvasRenderer {
   }
 
   private drawCachedItem(
-    context: Context2D,
+    context: AnyContext2D,
     { item, x, y, opacity }: PlacedItem,
     cacheKey: string
   ): void {
@@ -249,7 +248,7 @@ export default class CanvasRenderer {
   }
 
   private drawTexture(
-    context: Context2D,
+    context: AnyContext2D,
     placed: PlacedItem,
     sprite: Sprite | AnimatedSprite,
     texture: Texture,
@@ -280,7 +279,7 @@ export default class CanvasRenderer {
     );
 
     const drawClipped = (
-      target: Context2D,
+      target: AnyContext2D,
       left: number,
       top: number,
       scaleX: number,
@@ -301,13 +300,16 @@ export default class CanvasRenderer {
         }
         target.clip();
       }
+      // Mirrored by position: Safari 14 garbles a canvas drawn at a negative size
+      const drawnWidth = width * scaleX;
+      const drawnHeight = height * scaleY;
       target.scale(flipX, flipY);
       target.drawImage(
         image,
-        0,
-        0,
-        flipX * width * scaleX,
-        flipY * height * scaleY
+        flipX === 1 ? 0 : -drawnWidth,
+        flipY === 1 ? 0 : -drawnHeight,
+        drawnWidth,
+        drawnHeight
       );
       target.restore();
     };
@@ -343,7 +345,7 @@ export default class CanvasRenderer {
   }
 
   /** Draws an item with its content where it is in the scene */
-  private drawInPlace(context: Context2D, item: CanvasItem): void {
+  private drawInPlace(context: AnyContext2D, item: CanvasItem): void {
     if (!item.isVisible) {
       return;
     }
@@ -364,24 +366,17 @@ export default class CanvasRenderer {
       return known;
     }
 
-    const canvas = new OffscreenCanvas(width, height);
-    const context = canvas.getContext('2d');
-    if (!context) {
-      throw new Error('Failed to get 2D context for fill color canvas');
-    }
+    const { canvas, context } = createCanvas(width, height);
     context.drawImage(data, 0, 0);
     context.globalCompositeOperation = 'source-in';
     context.fillStyle = color;
     context.fillRect(0, 0, width, height);
 
-    // The content of anything but a bitmap can still change
-    if (data instanceof ImageBitmap) {
-      if (!tints) {
-        tints = new Map();
-        this.tintedTextures.set(data, tints);
-      }
-      tints.set(color, canvas);
+    if (!tints) {
+      tints = new Map();
+      this.tintedTextures.set(data, tints);
     }
+    tints.set(color, canvas);
     return canvas;
   }
 

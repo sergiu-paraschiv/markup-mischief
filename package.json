@@ -13,6 +13,7 @@
     "test:coverage": "vitest run --coverage",
     "test:goldens": "vitest run --mode goldens",
     "test:bugs": "vitest run --mode bugs",
+    "test:old": "vitest run --mode old",
     "test:perf": "node tests/performance/compare.mjs",
     "build-and-deploy": "ng build game --base-href='https://sergiu-paraschiv.github.io/markup-mischief/'"
   },

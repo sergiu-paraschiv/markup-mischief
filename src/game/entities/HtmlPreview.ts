@@ -53,8 +53,8 @@ export default class HtmlPreview extends Node2D {
       this.previewCanvas.height
     );
 
-    const finalHTML = this.htmlContent.replaceAll(
-      '<img/>',
+    const finalHTML = this.htmlContent.replace(
+      /<img\/>/g,
       '<img src="/sample-img.png" />'
     );
 
@@ -63,11 +63,11 @@ export default class HtmlPreview extends Node2D {
     const scale = 4;
 
     const scaledCSS = this.cssContent
-      .replaceAll(': 50px;', ': 61px;')
-      .replaceAll(': 40px;', ': 51px;')
-      .replaceAll(': 30px;', ': 41px;')
-      .replaceAll(': 20px;', ': 31px;')
-      .replaceAll(': 10px;', ': 21px;');
+      .replace(/: 50px;/g, ': 61px;')
+      .replace(/: 40px;/g, ': 51px;')
+      .replace(/: 30px;/g, ': 41px;')
+      .replace(/: 20px;/g, ': 31px;')
+      .replace(/: 10px;/g, ': 21px;');
 
     const wrappedHtml = `
       <!DOCTYPE html>

@@ -1,4 +1,5 @@
 import { inflate } from 'pako';
+import { createImage } from '@engine/utils';
 
 import Texture from '../Texture';
 import AsepriteCache from './AsepriteCache';
@@ -101,8 +102,7 @@ export default class TilemapLoader {
           tilesetChunk.tileWidth,
           tilesetChunk.tileHeight
         );
-        const imageBitmap = await createImageBitmap(imageData);
-        tilemap.set(tileId, Texture.fromImageBitmap(imageBitmap));
+        tilemap.set(tileId, Texture.fromImage(await createImage(imageData)));
       }
 
       return tilemap;

@@ -79,9 +79,10 @@ export default defineConfig(({ mode }) => ({
     },
   },
   define: {
-    // npm run test:bugs and npm run test:goldens
+    // npm run test:bugs, npm run test:goldens and npm run test:old
     'import.meta.env.STRICT_BUGS': JSON.stringify(mode === 'bugs'),
     'import.meta.env.UPDATE_GOLDENS': JSON.stringify(mode === 'goldens'),
+    'import.meta.env.OLD_BROWSER': JSON.stringify(mode === 'old'),
   },
   test: {
     include:

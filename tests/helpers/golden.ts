@@ -1,3 +1,4 @@
+import { createImageBitmap, OffscreenCanvas } from './oldBrowser';
 import { commands } from 'vitest/browser';
 import { readRGBA } from './pixels';
 

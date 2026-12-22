@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { AnimatedSprite, Animation } from '@engine/elements';
 import { AssetsLoader } from '@engine/loaders';
+import { OffscreenCanvas } from '@tests/helpers/oldBrowser';
 import { DYNAMIC, loadGameAssets } from '@tests/helpers/gameAssets';
 import { expectGolden } from '@tests/helpers/golden';
 import { Stage } from '@tests/helpers/stage';

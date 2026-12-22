@@ -1,3 +1,5 @@
+import { AnyCanvas, AnyContext2D, createCanvas } from '@engine/utils';
+
 export type CanvasPurpose =
   | 'default' // Standard rendering - needs full reset
   | 'cache'
@@ -7,8 +9,8 @@ export type CanvasPurpose =
   | 'result'; // Result composition - will set composite op
 
 interface PooledCanvas {
-  canvas: OffscreenCanvas;
-  context: OffscreenCanvasRenderingContext2D;
+  canvas: AnyCanvas;
+  context: AnyContext2D;
   inUse: boolean;
   lastPurpose?: CanvasPurpose;
 }
@@ -35,8 +37,8 @@ class CanvasPool {
     height: number,
     purpose: CanvasPurpose = 'default'
   ): {
-    canvas: OffscreenCanvas;
-    context: OffscreenCanvasRenderingContext2D;
+    canvas: AnyCanvas;
+    context: AnyContext2D;
   } {
     // Include purpose in key for better reuse patterns
     const key = `${width}x${height}:${purpose}`;
@@ -90,14 +92,7 @@ class CanvasPool {
     }
 
     // No available canvas, create a new one
-    const canvas = new OffscreenCanvas(width, height);
-    const context = canvas.getContext('2d');
-
-    if (!context) {
-      throw new Error('Failed to get 2D context for temporary canvas');
-    }
-
-    context.imageSmoothingEnabled = false;
+    const { canvas, context } = createCanvas(width, height);
 
     const pooledCanvas: PooledCanvas = {
       canvas,
@@ -117,7 +112,7 @@ class CanvasPool {
   /**
    * Release a specific canvas back to the pool
    */
-  releaseCanvas(canvas: OffscreenCanvas): void {
+  releaseCanvas(canvas: AnyCanvas): void {
     for (const canvases of this.pool.values()) {
       for (const pooled of canvases) {
         if (pooled.canvas === canvas) {

@@ -10,6 +10,7 @@ import {
   SpriteMashItemType,
 } from '@engine/elements';
 import { AsepriteAnimationMeta, AsepriteTextureMeta } from '@engine/loaders';
+import { structuredClone } from '@tests/helpers/oldBrowser';
 import { loadGameAssets } from '@tests/helpers/gameAssets';
 import { solid } from '@tests/helpers/pixels';
 

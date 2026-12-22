@@ -24,6 +24,7 @@ import {
   TileUnselectEvent,
 } from '@editor';
 import History from '@src/editor/History';
+import { structuredClone } from '@tests/helpers/oldBrowser';
 import { DYNAMIC, loadGameAssets } from '@tests/helpers/gameAssets';
 import { Game } from '@tests/helpers/game';
 import { readRGBA } from '@tests/helpers/pixels';

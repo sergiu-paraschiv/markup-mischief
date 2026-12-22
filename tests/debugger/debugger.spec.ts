@@ -6,6 +6,7 @@ import { Scene, Vector } from '@engine/core';
 import { Sprite } from '@engine/elements';
 import { StaticBody } from '@engine/physics';
 import { FixedSizeLayoutFlex, Wall } from '@game/entities';
+import { OffscreenCanvas } from '@tests/helpers/oldBrowser';
 import { Game } from '@tests/helpers/game';
 import { readRGBA, solid } from '@tests/helpers/pixels';
 

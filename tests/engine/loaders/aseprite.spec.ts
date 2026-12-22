@@ -18,8 +18,7 @@ import {
 import { imageDataFrom, pixelAt, readPixels } from '@tests/helpers/pixels';
 
 const rgba = (rows: string[]) => imageDataFrom(rows).data;
-const see = (texture: Texture | undefined) =>
-  readPixels(texture!.toOffscreenCanvas());
+const see = (texture: Texture | undefined) => readPixels(texture!.toCanvas());
 
 describe('Aseprite frames', () => {
   it('decodes a 32-bit image pixel by pixel', async () => {
@@ -99,7 +98,7 @@ describe('Aseprite frames', () => {
       })
     );
     const { texture } = await file.getFrame(0);
-    const [r, g, b, a] = pixelAt(texture.toOffscreenCanvas(), 0, 0);
+    const [r, g, b, a] = pixelAt(texture.toCanvas(), 0, 0);
     expect([r, g, b]).toEqual([255, 255, 255]);
     expect(a).toBeGreaterThanOrEqual(63);
     expect(a).toBeLessThanOrEqual(65);
@@ -204,7 +203,7 @@ describe('Aseprite frames', () => {
         ],
       })
     );
-    const canvas = (await file.getFrame(0)).texture.toOffscreenCanvas();
+    const canvas = (await file.getFrame(0)).texture.toCanvas();
     expect([0, 1, 2].map(x => pixelAt(canvas, x, 0)[3])).toEqual([0, 255, 0]);
   });
 
@@ -227,7 +226,7 @@ describe('Aseprite frames', () => {
       })
     );
     const [original, linked] = await file.getFrames(0, 1);
-    const alpha = (t: Texture) => pixelAt(t.toOffscreenCanvas(), 0, 0)[3];
+    const alpha = (t: Texture) => pixelAt(t.toCanvas(), 0, 0)[3];
     expect(alpha(linked.texture) - alpha(original.texture)).toBe(0);
   });
 });

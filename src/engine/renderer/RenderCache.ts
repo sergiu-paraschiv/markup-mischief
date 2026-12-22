@@ -1,6 +1,8 @@
+import { AnyCanvas, AnyContext2D, createCanvas } from '@engine/utils';
+
 interface CachedRender {
-  canvas: OffscreenCanvas;
-  context: OffscreenCanvasRenderingContext2D;
+  canvas: AnyCanvas;
+  context: AnyContext2D;
   timestamp: number;
   hitCount: number;
 }
@@ -17,7 +19,7 @@ class RenderCache {
   /**
    * Get a cached render if available and valid
    */
-  get(key: string): OffscreenCanvas | null {
+  get(key: string): AnyCanvas | null {
     const cached = this.cache.get(key);
 
     if (!cached) {
@@ -39,7 +41,7 @@ class RenderCache {
    */
   set(
     key: string,
-    sourceCanvas: OffscreenCanvas | HTMLCanvasElement,
+    sourceCanvas: AnyCanvas,
     width: number,
     height: number
   ): void {
@@ -49,14 +51,7 @@ class RenderCache {
     }
 
     // Create a permanent canvas for long-term storage
-    const canvas = new OffscreenCanvas(width, height);
-    const context = canvas.getContext('2d');
-
-    if (!context) {
-      throw new Error('Failed to create cache canvas context');
-    }
-
-    context.imageSmoothingEnabled = false;
+    const { canvas, context } = createCanvas(width, height);
     context.drawImage(sourceCanvas, 0, 0);
 
     this.cache.set(key, {
@@ -120,8 +115,8 @@ class RenderCache {
     key: string,
     width: number,
     height: number,
-    pooledCanvas: OffscreenCanvas
-  ): OffscreenCanvas {
+    pooledCanvas: AnyCanvas
+  ): AnyCanvas {
     // Check if we have a cached version
     const cached = this.get(key);
     if (cached) {

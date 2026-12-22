@@ -1,5 +1,6 @@
 import { inflate } from 'pako';
 import { AnimationFrame } from '@engine/elements';
+import { createCanvas, createImage } from '@engine/utils';
 import Texture from '../Texture';
 import AsepriteCache from './AsepriteCache';
 import AsepriteLoader from './AsepriteLoader';
@@ -31,7 +32,8 @@ export default class FrameLoader {
 
       const frameData = this.loader.data.frames[frameIndex];
 
-      const context = this.getDrawContext();
+      const { width, height } = this.loader.data.header;
+      const { context } = createCanvas(width, height);
       const colorPallette = this.collorPalletteLoader.getColorPallette(0);
 
       const layers = this.loader.findFrameChunks<LayerChunk>(0, LAYER_CHUNK);
@@ -62,27 +64,22 @@ export default class FrameLoader {
               compressedImageCelChunk.w,
               compressedImageCelChunk.h
             );
-            const imageBitmap = await createImageBitmap(imageData);
+            const image = await createImage(imageData);
 
             context.save();
             context.globalAlpha =
               ((celChunk.opacity / 255) * (layer?.opacity ?? 255)) / 255;
-            context.drawImage(imageBitmap, celChunk.x, celChunk.y);
+            context.drawImage(image, celChunk.x, celChunk.y);
             context.restore();
           }
         }
       }
 
-      const imageData = context.getImageData(
-        0,
-        0,
-        this.loader.data.header.width,
-        this.loader.data.header.height
-      );
-      const imageBitmap = await createImageBitmap(imageData);
+      const imageData = context.getImageData(0, 0, width, height);
+      const image = await createImage(imageData);
 
       return {
-        texture: Texture.fromImageBitmap(imageBitmap),
+        texture: Texture.fromImage(image),
         duration: frameData.header.frameDuration,
       };
     });
@@ -109,23 +106,5 @@ export default class FrameLoader {
     }
 
     return frames;
-  }
-
-  private getDrawContext() {
-    const canvas = new OffscreenCanvas(
-      this.loader.data?.header.width || 0,
-      this.loader.data?.header.height || 0
-    );
-    const context = canvas.getContext('2d');
-
-    if (!context) {
-      throw new Error(
-        'Could not obtain OffscreenCanvas 2D Context for processing Aseprite!'
-      );
-    }
-
-    context.imageSmoothingEnabled = false;
-
-    return context;
   }
 }

@@ -52,6 +52,7 @@ export default class HighResText extends Node2D {
     el.style.pointerEvents = 'none';
     el.style.whiteSpace = 'nowrap';
     el.style.userSelect = 'none';
+    el.style.webkitUserSelect = 'none'; // Safari
     el.style.overflow = 'hidden';
 
     // Apply text styling

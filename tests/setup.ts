@@ -1,3 +1,4 @@
+import '@tests/helpers/oldBrowser';
 import { afterEach, vi } from 'vitest';
 
 // WorkLoop listens for tab switches on the document and can never be disposed,

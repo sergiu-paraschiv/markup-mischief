@@ -65,17 +65,17 @@ describe('AssetsLoader', () => {
 
     const hero = loader.assets['Hero'];
     expect(Object.keys(hero.animations)).toEqual(['Idle']);
-    expect(
-      readPixels(hero.tilemaps['Tiles'].get(1)!.toOffscreenCanvas())
-    ).toEqual(['R']);
+    expect(readPixels(hero.tilemaps['Tiles'].get(1)!.toCanvas())).toEqual([
+      'R',
+    ]);
     // The Grid guide layer is never drawn.
     expect(
-      readPixels(hero.animations['Idle'].frames[0].texture.toOffscreenCanvas())
+      readPixels(hero.animations['Idle'].frames[0].texture.toCanvas())
     ).toEqual(['.']);
 
     const { a, b, c } = loader.chars['Letters'];
-    expect(readPixels(a!.toOffscreenCanvas())).toEqual(['G']);
-    expect(readPixels(b!.toOffscreenCanvas())).toEqual(['B']);
+    expect(readPixels(a!.toCanvas())).toEqual(['G']);
+    expect(readPixels(b!.toCanvas())).toEqual(['B']);
     expect(c).toBeUndefined();
     expect(loader.chars['Letters'][Char.UNKNOWN]).toBeDefined();
 
@@ -105,7 +105,7 @@ describe('Texture', () => {
     const texture = Texture.load(URL.createObjectURL(blob));
     await vi.waitFor(() => expect(texture.width).toBe(2));
     expect(texture.height).toBe(2);
-    expect(readPixels(texture.toOffscreenCanvas())).toEqual(['RG', 'B.']);
+    expect(readPixels(texture.toCanvas())).toEqual(['RG', 'B.']);
   });
 });
 
