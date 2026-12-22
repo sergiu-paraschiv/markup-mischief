@@ -28,6 +28,9 @@ src/
 ├── game/                  # Game-specific code
 │   ├── entities/          # Game objects (character, tags, walls)
 │   └── scenes/            # Game levels
+├── gui/                   # GUI library `@gui`: controls, panels, text. See its README
+├── gallery/               # Pages that show every control, and rebuilt screenshots
+├── app-gallery/           # The gallery as an app of its own (`npm run start:gallery`)
 ├── editor/                # Level editor (WIP)
 └── debugger/              # Debug visualization
 ```

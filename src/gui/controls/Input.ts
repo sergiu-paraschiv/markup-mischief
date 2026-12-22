@@ -40,6 +40,8 @@ export interface InputOptions {
   maxLength?: number;
   name?: string;
   autocomplete?: AutoFill;
+  /** What screen readers say. By default the placeholder. */
+  label?: string;
 }
 
 export default class Input extends Node2D {
@@ -67,6 +69,7 @@ export default class Input extends Node2D {
       maxLength,
       name,
       autocomplete,
+      label = placeholder,
     } = options;
 
     this._width = width;
@@ -92,6 +95,10 @@ export default class Input extends Node2D {
 
     // Create HTML input element
     this.inputElement = document.createElement('input');
+
+    if (label) {
+      this.inputElement.setAttribute('aria-label', label);
+    }
 
     // Mark as interactive element to exclude from masking system
     this.inputElement.setAttribute('data-interactive', 'true');
@@ -253,6 +260,13 @@ export default class Input extends Node2D {
    */
   public get isFocused(): boolean {
     return this._isFocused;
+  }
+
+  public setDisabled(disabled: boolean): void {
+    this.inputElement.disabled = disabled;
+    this.inputElement.style.opacity = disabled ? '0.5' : '1';
+    this.inputElement.style.cursor = disabled ? 'not-allowed' : '';
+    this.background.opacity = disabled ? 0.6 : 1;
   }
 
   /**

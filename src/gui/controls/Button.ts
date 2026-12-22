@@ -74,7 +74,7 @@ function createShadowedFace(
 /** Where to put a text so that its letters are in the middle of a button */
 export function centerOnFace(content: Text, size: Vector): Vector {
   return new Vector(
-    Math.floor((size.width - content.width) / 2),
+    Math.ceil((size.width - content.width) / 2),
     Math.floor((size.height - LIP) / 2 - content.middle)
   );
 }
@@ -135,7 +135,9 @@ export default class Button extends SpriteButton {
     textComponent.isReadAloud = false;
     this.label =
       label ??
-      (textComponent instanceof Icon ? textComponent.label : textComponent.text);
+      (textComponent instanceof Icon
+        ? textComponent.label
+        : textComponent.text);
     coverWithElement(this, this.buttonElement, this.size, isSized);
   }
 

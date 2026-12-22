@@ -6,6 +6,10 @@
     "outDir": "./out-tsc/app",
     "types": []
   },
-  "files": ["src/app-game/main.ts", "src/app-editor/main.ts"],
+  "files": [
+    "src/app-game/main.ts",
+    "src/app-editor/main.ts",
+    "src/app-gallery/main.ts"
+  ],
   "include": ["src/**/*.d.ts"]
 }

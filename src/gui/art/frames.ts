@@ -25,36 +25,38 @@ interface TiledFrame {
   /** The tiles of each row: left, middle, right and single */
   rows: number[][];
   /** How many empty pixels there are around the frame */
-  margin: [x: number, y: number];
-  /** The same for a single column (x) and a single row (y) */
-  singleMargin?: [x: number, y: number];
+  margin: { left: number; right: number; y: number };
+  /** Where a single column (x) and a single row (y) are in their tiles */
+  single?: { x: number; y: number; width: number; height: number };
 }
 
 function fromTiles(art: TiledFrame): FrameArt {
-  const { sheet, tileSize, rows, margin, singleMargin } = art;
-  const [marginX, marginY] = margin;
-  const range = (index: number, edge: number, single = 0) =>
-    [
-      [edge, tileSize - edge],
-      [0, tileSize],
-      [0, tileSize - edge],
-      [single, tileSize - 2 * single],
-    ][index];
+  const { sheet, tileSize, rows, margin, single } = art;
+  const { left, right, y: edge } = margin;
+  const columnRanges = [
+    [left, tileSize - left],
+    [0, tileSize],
+    [0, tileSize - right],
+    [single?.x ?? 0, single?.width ?? tileSize],
+  ];
+  const rowRanges = [
+    [edge, tileSize - edge],
+    [0, tileSize],
+    [0, tileSize - edge],
+    [single?.y ?? 0, single?.height ?? tileSize],
+  ];
 
   return {
     piece: (row, column) => {
-      const [x, width] = range(column, marginX, singleMargin?.[0]);
-      const [y, height] = range(row, marginY, singleMargin?.[1]);
+      const [x, width] = columnRanges[column];
+      const [y, height] = rowRanges[row];
       return crop(getTile(sheet, rows[row][column]), x, y, width, height);
     },
-    left: tileSize - marginX,
-    right: tileSize - marginX,
-    top: tileSize - marginY,
-    bottom: tileSize - marginY,
-    single: singleMargin && {
-      width: tileSize - 2 * singleMargin[0],
-      height: tileSize - 2 * singleMargin[1],
-    },
+    left: tileSize - left,
+    right: tileSize - right,
+    top: tileSize - edge,
+    bottom: tileSize - edge,
+    single,
   };
 }
 
@@ -67,16 +69,16 @@ const paper = (first: number): TiledFrame => ({
   sheet: 'boards',
   tileSize: 32,
   rows: grid(first, 12),
-  margin: [13, 15],
-  singleMargin: [9, 9],
+  margin: { left: 13, right: 13, y: 15 },
+  single: { x: 10, y: 11, width: 14, height: 14 },
 });
 
 const button = (rows: number[][]): TiledFrame => ({
   sheet: 'buttons',
   tileSize: 16,
   rows,
-  margin: [2, 2],
-  singleMargin: [1, 1],
+  margin: { left: 2, right: 2, y: 2 },
+  single: { x: 1, y: 1, width: 14, height: 14 },
 });
 
 const SCROLL: FrameArt = {
@@ -100,23 +102,27 @@ const TILED = {
     sheet: 'boards',
     tileSize: 32,
     rows: grid(1, 8),
-    margin: [1, 3],
-    singleMargin: [0, 0],
+    margin: { left: 1, right: 1, y: 3 },
+    single: { x: 0, y: 0, width: 32, height: 32 },
   },
   /** Yellow wooden board */
   yellow: {
     sheet: 'boards',
     tileSize: 32,
     rows: grid(5, 8),
-    margin: [5, 5],
-    singleMargin: [2, 0],
+    margin: { left: 5, right: 5, y: 5 },
+    single: { x: 2, y: 0, width: 28, height: 32 },
   },
   /** Yellow paper */
   paper: paper(33),
   /** Orange paper with a map on it */
   map: paper(37),
-  /** White paper. Has no pieces for single rows and columns. */
-  white: { ...paper(41), singleMargin: undefined },
+  /** White paper. The pack has no white pieces for single rows and columns. */
+  white: {
+    ...paper(41),
+    margin: { left: 12, right: 14, y: 15 },
+    single: undefined,
+  },
   greenButton: button([
     [14, 15, 16, 13],
     [23, 24, 25, 22],
@@ -158,7 +164,8 @@ export function createTiledFrame(
   size: Vector
 ): Layout9Slice {
   const { sheet, rows }: TiledFrame = TILED[style];
-  const get = (row: number, column: number) => getTile(sheet, rows[row][column]);
+  const get = (row: number, column: number) =>
+    getTile(sheet, rows[row][column]);
   return createNineSlice(size, get);
 }
 

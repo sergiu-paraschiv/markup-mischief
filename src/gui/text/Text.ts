@@ -82,7 +82,9 @@ export default class Text extends Node2D {
       return undefined;
     }
     const color = this.fillColor || 'none';
-    return `text:${this._text}:${this.style}:${this.letterSpacing}:${this.scale.x}:${this.scale.y}:${color}`;
+    const content =
+      this._text || this.textures.map(texture => texture.id).join('+');
+    return `text:${content}:${this.style}:${this.letterSpacing}:${this.scale.x}:${this.scale.y}:${this._padding.x}:${this._padding.y}:${color}`;
   }
 
   override get fillColor(): string | undefined {

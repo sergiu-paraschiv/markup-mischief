@@ -110,6 +110,9 @@ const PLACES = [
   [10, 2, 83, 8],
   [10, 3, 120, 8],
   [10, 4, 151, 8],
+  [10, 5, 171, 4],
+  [10, 6, 193, 4],
+  [10, 7, 215, 4],
   // Inventory
   [0, 9, 235, 5],
   [0, 10, 244, 3],
@@ -126,6 +129,9 @@ const PLACES = [
   [22, 0, 20, 3],
   [24, 1, 57, 1],
 ];
+
+const SPECK = { x: 472, y: 107 };
+const SCROLL_COLOR = '#de9970';
 
 /** A part of the big sheet, in pixels from its top left corner */
 export function cut(
@@ -147,5 +153,8 @@ export function cut(
         }
       }
     }
+    // One pixel of the scroll is white by mistake
+    context.fillStyle = SCROLL_COLOR;
+    context.fillRect(SPECK.x - x, SPECK.y - y, 1, 1);
   });
 }
