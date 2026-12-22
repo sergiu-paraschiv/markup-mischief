@@ -3,6 +3,7 @@ import {
   Checkbox,
   FormLayout,
   Group,
+  Icon,
   Input,
   OptionPicker,
   isPhone,
@@ -127,6 +128,19 @@ new OptionPicker(options, selected, onSelect)`,
       isFirst: true,
       node: new OptionPicker(FRUITS, 'plum', value =>
         log(`Option picker: ${value}`)
+      ),
+    },
+    {
+      caption: 'with pictures',
+      isFirst: true,
+      node: new OptionPicker(
+        (['skull', 'trophy'] as const).map(icon => ({
+          value: icon,
+          label: icon,
+          picture: { size: new Vector(40, 30), create: () => new Icon(icon) },
+        })),
+        'skull',
+        value => log(`Option picker: ${value}`)
       ),
     },
   ],

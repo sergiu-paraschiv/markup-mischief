@@ -243,9 +243,11 @@ describe('Settings', () => {
     expect(await SettingsService.getSetting('a')).toBeNull();
     await SettingsService.refreshSetting('a');
     expect(errors).toHaveBeenCalledTimes(2);
+    expect(SettingsService.isLoaded).toBe(false);
     server.failWith = undefined;
     store({ a: 'x' });
     expect(await SettingsService.getSetting('a')).toBe('x');
+    expect(SettingsService.isLoaded).toBe(true);
   });
 });
 
@@ -506,7 +508,7 @@ describe('LevelProgressionManager', () => {
       await signUp();
       await finish('css', 2);
       await finish('html', 4);
-      const saved = structuredClone(records());
+      const saved = records().map(record => ({ ...record }));
       const stored = { ...localStorage };
       server.calls = [];
 

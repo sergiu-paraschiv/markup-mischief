@@ -12,13 +12,18 @@ export default class OutlineGroup extends Node2D {
 
   constructor(
     position: Vector,
-    private readonly groupSize: Vector,
+    private groupSize: Vector,
     private readonly members: Node2D[],
     private readonly color = '#ffffff'
   ) {
     super(position);
     this.addChild(this.outline);
     members.forEach(member => this.addChild(member));
+    this.update();
+  }
+
+  public setSize(size: Vector): void {
+    this.groupSize = size;
     this.update();
   }
 

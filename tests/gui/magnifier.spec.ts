@@ -19,8 +19,9 @@ import {
   SlotGrid,
   Text,
   Window,
+  wrapWords,
 } from '@gui';
-import { isUprightPhone, wrapWords } from '@game/screen';
+import { isUprightPhone } from '@game/screen';
 import { cut } from '@src/gui/art/sheets';
 import { setUpGui, useDevice } from '@tests/helpers/gui';
 import { readRGBA } from '@tests/helpers/pixels';

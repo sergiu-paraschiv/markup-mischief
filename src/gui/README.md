@@ -28,6 +28,8 @@ http://localhost:4300. Each page also shows how to use its control.
   enlarges everything: art, words, gaps, and what can be pressed.
 - **Menus should be narrow on upright phones**, because then they are shown
   bigger. `isUprightPhone()` in `src/game/screen` tells.
+- **Arrow keys move the focus.** Menus call `moveFocus()` for them. It finds the
+  next button or input by its place on the screen.
 - **Fingers need 44 pixels.** `coverWithElement(…, true)` makes the element
   at least 26 pixels of the art big on phones, which are shown 1.7 times as big
   or more in most menus.

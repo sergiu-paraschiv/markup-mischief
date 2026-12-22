@@ -1,21 +1,20 @@
 import LoadingScene from './LoadingScene';
-import MainMenuScene from './MainMenuScene';
+import MenuScene from './MenuScene';
 import GameLevelScene from './GameLevelScene';
-import { MenuItem } from './menu/MainMenu';
+import { MenuItem } from './menu/Menu';
 import LoginScene from './auth/LoginScene';
 import RegisterScene from './auth/RegisterScene';
-import { createResetScene, SettingsMenus } from './menu/SettingsMenus';
+import { GameMenus } from './menu/GameMenus';
 
 import LEVELS from './level/levels.json';
 
 export {
   LoadingScene,
-  MainMenuScene,
+  MenuScene,
   GameLevelScene,
   LEVELS,
   LoginScene,
   RegisterScene,
-  SettingsMenus,
-  createResetScene,
+  GameMenus,
 };
 export type { MenuItem };

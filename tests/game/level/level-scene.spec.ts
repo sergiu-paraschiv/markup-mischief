@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { Query, Vector } from '@engine/core';
-import { Button, Character, HtmlPreview, Tag } from '@game/entities';
+import { Character, HtmlPreview, SpriteButton, Tag } from '@game/entities';
 import { GameMode, LevelProgressionManager } from '@game/progression';
 import { AuthStateManager } from '@game/services';
 import { GameLevelScene } from '@game/scenes';
@@ -13,6 +13,7 @@ import { server } from '@tests/helpers/fakeAppwrite';
 import { Game } from '@tests/helpers/game';
 import { loadGameAssets } from '@tests/helpers/gameAssets';
 import { expectGolden } from '@tests/helpers/golden';
+import { nameOf } from '@tests/helpers/gui';
 import { seedRandom } from '@tests/helpers/random';
 
 vi.mock('rasterizehtml', () => ({ drawHTML: vi.fn(async () => undefined) }));
@@ -312,27 +313,29 @@ describe('Menus', () => {
   });
 
   const byLabel = (scene: GameLevelScene, label: string) =>
-    Query.childrenByType(Button, scene).find(
-      button => button['textComponent']['_text'] === label
+    Query.childrenByType(SpriteButton, scene).find(
+      button => nameOf(button.getButtonElement()) === label
     )!;
 
-  it('Settings go back to the menu, and Escape closes them', () => {
+  it('Settings go back to the menu, with the arrow and with Escape', () => {
     const built = play();
     const { game, scene } = built;
     openAndClick(built, 1);
     expect(byLabel(scene, 'Crabby')).toBeDefined();
     expect(byLabel(scene, 'Continue')).toBeUndefined();
-    // Leaving the account is for the main menu, not in the middle of a level
-    expect(byLabel(scene, 'Profile')).toBeUndefined();
-    const back = Query.childrenByType(Button, scene).find(
-      button => button['textComponent']['_text'] === '' && button.isVisible
-    );
-    click(back);
+    // It decides about everything around the levels
+    expect(byLabel(scene, 'Minimal')).toBeUndefined();
+    click(byLabel(scene, 'Back'));
     expect(byLabel(scene, 'Continue')).toBeDefined();
     click(byLabel(scene, 'Settings'));
     game.tap('Escape');
-    expect(ui(scene).isPauseMenuShown()).toBe(false);
     expect(byLabel(scene, 'Crabby')).toBeUndefined();
+    expect(byLabel(scene, 'Continue')).toBeDefined();
+    game.tap('Escape');
+    expect(ui(scene).isPauseMenuShown()).toBe(false);
+    // And from the settings to the menu again, not to them
+    game.tap('Escape');
+    expect(byLabel(scene, 'Continue')).toBeDefined();
   });
 
   it('crisp text shows at once, but not through the menu', () => {
@@ -387,6 +390,24 @@ describe('Menus', () => {
     expect(added).toHaveLength(1);
     added[0].click();
     expect(last.onExit).toHaveBeenCalledTimes(1);
+  });
+
+  it('has the arrow keys for the win menu, not for the player', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    const { game, scene, pilot } = play('css');
+    scene['hasWon'] = true;
+    scene['activePlayer']!.enabled = false;
+    ui(scene).showWinMenu();
+    game.step();
+    vi.advanceTimersByTime(100);
+    vi.useRealTimers();
+    const { x } = pilot.player.position;
+    game.press('ArrowRight');
+    game.step(20);
+    expect(pilot.player.position.x).toBe(x);
+    expect(nameOf(document.activeElement!)).toBe('Exit');
+    game.tap('Shift'); // Would hand control to the other character
+    expect(scene['activePlayer']!.enabled).toBe(false);
   });
 
   it('stands still behind the pause menu', () => {

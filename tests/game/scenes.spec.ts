@@ -6,8 +6,8 @@ import { AuthStateManager } from '@game/services';
 import {
   LoadingScene,
   LoginScene,
-  MainMenuScene,
   MenuItem,
+  MenuScene,
   RegisterScene,
 } from '@game/scenes';
 import { AppwriteException, server } from '@tests/helpers/fakeAppwrite';
@@ -35,7 +35,7 @@ afterEach(() => {
 
 const buttons = (game: Game) => [...game.root.querySelectorAll('button')];
 
-describe('MainMenuScene', () => {
+describe('MenuScene', () => {
   const ITEMS = (action = () => undefined as void): MenuItem[] => [
     { type: 'text', text: 'All Levels Complete!' },
     { type: 'button', label: 'New Game', action, autofocus: true },
@@ -45,18 +45,20 @@ describe('MainMenuScene', () => {
   it('runs the action of the clicked button, and goes back', () => {
     const [action, back] = [vi.fn(), vi.fn()];
     const game = new Game();
-    game.load(new MainMenuScene(ITEMS(action), back));
+    game.load(new MenuScene(ITEMS(action), { title: 'Menu', onBack: back }));
     game.step();
     expect(buttons(game)).toHaveLength(3);
     buttons(game).forEach(b => b.click());
     expect(action).toHaveBeenCalledTimes(1);
     expect(back).toHaveBeenCalledTimes(1);
+    game.tap('Escape');
+    expect(back).toHaveBeenCalledTimes(2);
   });
 
   it('focuses its main button once loaded', () => {
     const game = new Game();
     vi.useFakeTimers({ toFake: ['setTimeout'] });
-    game.load(new MainMenuScene(ITEMS()));
+    game.load(new MenuScene(ITEMS()));
     game.step();
     vi.advanceTimersByTime(100);
     expect(buttons(game)).toContain(document.activeElement);
@@ -65,7 +67,7 @@ describe('MainMenuScene', () => {
   it('focuses nothing without a main button', () => {
     const game = new Game();
     vi.useFakeTimers({ toFake: ['setTimeout'] });
-    game.load(new MainMenuScene([{ type: 'button', label: 'A' }]));
+    game.load(new MenuScene([{ type: 'button', label: 'A' }]));
     game.step();
     vi.advanceTimersByTime(100);
     expect(document.activeElement).toBe(document.body);
@@ -73,7 +75,7 @@ describe('MainMenuScene', () => {
 
   it('is centred and drawn as designed', async () => {
     const game = new Game();
-    game.load(new MainMenuScene(ITEMS(), () => undefined));
+    game.load(new MenuScene(ITEMS()));
     game.step();
     await expectGolden(game.canvas, 'game/menu-main');
   });
@@ -112,18 +114,16 @@ describe('LoadingScene', () => {
 
 describe('Login and registration', () => {
   function open(kind: 'login' | 'register') {
-    const callbacks = { onSuccess: vi.fn(), onOther: vi.fn(), onBack: vi.fn() };
+    const callbacks = { onSuccess: vi.fn(), onOther: vi.fn() };
     const scene =
       kind === 'login'
         ? new LoginScene({
             onLoginSuccess: callbacks.onSuccess,
             onRegisterRequest: callbacks.onOther,
-            onBack: callbacks.onBack,
           })
         : new RegisterScene({
             onRegisterSuccess: callbacks.onSuccess,
             onLoginRequest: callbacks.onOther,
-            onBack: callbacks.onBack,
           });
     const game = new Game();
     game.load(scene as Scene);
@@ -139,7 +139,7 @@ describe('Login and registration', () => {
       await vi.waitFor(() => expect(isLoading()).toBe(false));
       return showError.mock.lastCall?.[0];
     };
-    return { isLoading, game, form, submit, ...callbacks };
+    return { isLoading, game, scene, form, submit, ...callbacks };
   }
 
   it('logs in, empties the form and moves on', async () => {
@@ -268,13 +268,44 @@ describe('Login and registration', () => {
       ).toBe(kind === 'login' ? 'Login failed' : 'Registration failed');
     });
 
-    it(`${kind} links to the other form and back`, () => {
-      const { game, onOther, onBack } = open(kind);
+    it(`${kind} links to the other form`, () => {
+      const { game, onOther } = open(kind);
       buttons(game)
         .filter(b => !b.closest('form'))
         .forEach(b => b.click());
       expect(onOther).toHaveBeenCalledTimes(1);
-      expect(onBack).toHaveBeenCalledTimes(1);
+    });
+
+    it(`${kind} does not open the keyboard of a phone`, () => {
+      GlobalContext.set('deviceInfo', { isMobile: true });
+      vi.useFakeTimers({ toFake: ['setTimeout'] });
+      open(kind);
+      vi.advanceTimersByTime(100);
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it(`${kind} shows long errors without leaving the screen`, () => {
+      for (const isUpright of [false, true]) {
+        GlobalContext.set('deviceInfo', { isMobile: true });
+        vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(
+          isUpright ? 390 : 844
+        );
+        vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(
+          isUpright ? 664 : 390
+        );
+        const { form, scene } = open(kind);
+        const before = (scene as LoginScene).focus;
+        form.showError('Password must be at least 8 characters');
+        const { x, y } = form.position;
+        expect(x).toBeGreaterThanOrEqual(before.x);
+        expect(x + form.width).toBeLessThanOrEqual(before.x + before.width);
+        if (!isUpright) {
+          expect(y).toBeGreaterThanOrEqual(before.y);
+          expect(y + form.height).toBeLessThanOrEqual(before.y + before.height);
+        }
+        form.hideError();
+        expect((scene as LoginScene).focus).toEqual(before);
+      }
     });
 
     it(`${kind} focuses the email field`, () => {

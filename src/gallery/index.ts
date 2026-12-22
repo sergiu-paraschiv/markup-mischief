@@ -1,5 +1,9 @@
 import type { Page, Sample } from './Page';
-import { buttonsPage, smallButtonsPage } from './pages/buttons';
+import {
+  buttonsPage,
+  pictureButtonsPage,
+  smallButtonsPage,
+} from './pages/buttons';
 import {
   checkboxesPage,
   choicesPage,
@@ -23,6 +27,7 @@ export const PAGES: Page[] = [
   textPage,
   iconsPage,
   buttonsPage,
+  pictureButtonsPage,
   smallButtonsPage,
   checkboxesPage,
   choicesPage,

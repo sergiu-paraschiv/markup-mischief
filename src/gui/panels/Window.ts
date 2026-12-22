@@ -29,53 +29,48 @@ const PAPER_PADDING = 4;
 const TITLE_OVERHANG = 8;
 const CORNER = new Vector(4, 3);
 
+/** Hides page elements that are behind something, like texts */
+function createMask(): HTMLElement {
+  const mask = document.createElement('div');
+  mask.setAttribute('data-mask', 'true');
+  mask.setAttribute('aria-hidden', 'true');
+  mask.style.pointerEvents = 'none';
+  return mask;
+}
+
 /**
  * A board with everything a menu needs around its content. Put the content into
  * `content`, which is the free space inside.
  */
 export default class Window extends Node2D {
-  public readonly content: Group;
+  /** How far the title and the buttons of a window can stick out of it */
+  public static readonly OVERHANG = { x: CORNER.x, top: TITLE_OVERHANG };
+
+  public readonly content = new Group(new Vector(), new Vector());
   public readonly closeButton: IconButton | undefined;
   public readonly backButton: IconButton | undefined;
+  private readonly style: 'green' | 'yellow';
   private readonly board: Panel;
+  private readonly banner: Ribbon | undefined;
+  private readonly paper: Panel | undefined;
 
   constructor(position: Vector, size: Vector, options: WindowOptions = {}) {
     super(position);
     const { style = 'green', title, paper, onClose, onBack } = options;
+    this.style = style;
     this.board = new Panel(new Vector(), size, style);
     this.addChild(this.board);
+    this.attachedDOM = createMask();
 
-    // Hides page elements that are behind the window, like texts
-    const mask = document.createElement('div');
-    mask.setAttribute('data-mask', 'true');
-    mask.setAttribute('aria-hidden', 'true');
-    mask.style.pointerEvents = 'none';
-    this.attachedDOM = mask;
-
-    const { left, top, right, bottom } = FRAMES[style];
-    let start = new Vector(left, top);
-    let end = new Vector(this.width - right, this.height - bottom);
     if (title) {
-      // What sticks into the window needs space
-      const banner = new Ribbon(new Vector(), title);
-      banner.position = new Vector(
-        Math.floor((this.width - banner.width) / 2),
-        -TITLE_OVERHANG
-      );
-      this.addChild(banner);
-      const free = banner.ownPosition.y + banner.height + 1;
-      start = new Vector(start.x, Math.max(start.y, free));
+      this.banner = new Ribbon(new Vector(), title);
+      this.banner.attachedDOM = createMask();
+      this.addChild(this.banner);
     }
     if (paper) {
-      const margin = new Vector(PAPER_MARGIN, PAPER_MARGIN);
-      start = start.add(margin);
-      end = end.sub(margin);
-      this.board.addChild(new Panel(start, end.sub(start), paper));
-      const padding = new Vector(PAPER_PADDING, PAPER_PADDING);
-      start = start.add(padding);
-      end = end.sub(padding);
+      this.paper = new Panel(new Vector(), size, paper);
+      this.board.addChild(this.paper);
     }
-    this.content = new Group(start, end.sub(start));
     this.addChild(this.content);
 
     const variant = style === 'green' ? 'primary' : 'secondary';
@@ -96,11 +91,64 @@ export default class Window extends Node2D {
         variant,
         onClick: onClose,
       });
+      this.addChild(this.closeButton);
+    }
+    this.arrange();
+  }
+
+  /** A window with exactly this much space for its content */
+  public static around(
+    position: Vector,
+    contentSize: Vector,
+    options: WindowOptions = {}
+  ): Window {
+    const window = new Window(position, contentSize, options);
+    window.setContentSize(contentSize);
+    return window;
+  }
+
+  public setSize(size: Vector): void {
+    this.board.setSize(size);
+    this.arrange();
+  }
+
+  public setContentSize(size: Vector): void {
+    // Whatever is around the content is as thick in every size
+    this.setSize(new Vector(200, 200));
+    this.setSize(this.size.sub(this.content.size).add(size));
+  }
+
+  private arrange(): void {
+    const { left, top, right, bottom } = FRAMES[this.style];
+    let start = new Vector(left, top);
+    let end = new Vector(this.width - right, this.height - bottom);
+    if (this.banner) {
+      // What sticks into the window needs space
+      this.banner.position = new Vector(
+        Math.floor((this.width - this.banner.width) / 2),
+        -TITLE_OVERHANG
+      );
+      const free = this.banner.ownPosition.y + this.banner.height + 1;
+      start = new Vector(start.x, Math.max(start.y, free));
+    }
+    if (this.paper) {
+      const margin = new Vector(PAPER_MARGIN, PAPER_MARGIN);
+      start = start.add(margin);
+      end = end.sub(margin);
+      this.paper.position = start;
+      this.paper.setSize(end.sub(start));
+      const padding = new Vector(PAPER_PADDING, PAPER_PADDING);
+      start = start.add(padding);
+      end = end.sub(padding);
+    }
+    this.content.position = start;
+    this.content.setSize(end.sub(start));
+
+    if (this.closeButton) {
       this.closeButton.position = new Vector(
         this.width - this.closeButton.width + CORNER.x,
         -CORNER.y
       );
-      this.addChild(this.closeButton);
     }
   }
 

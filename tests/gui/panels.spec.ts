@@ -5,6 +5,7 @@ import {
   crop,
   Group,
   Icon,
+  OutlinedWindow,
   OutlineGroup,
   Panel,
   ProgressBar,
@@ -141,6 +142,55 @@ describe('Window', () => {
     );
     expect(hidden.style.clipPath).not.toBe('');
     expect(title.style.clipPath).toBe('');
+  });
+});
+
+describe('Window around its content', () => {
+  it('leaves exactly the space that is asked for', () => {
+    for (const style of ['green', 'yellow'] as const) {
+      for (const title of [undefined, 'HELLO']) {
+        const size = new Vector(90, 50);
+        const window = Window.around(here(), size, {
+          style,
+          title,
+          paper: 'paper',
+        });
+        expect(window.content.size).toEqual(size);
+        window.setContentSize(new Vector(100, 80));
+        expect(window.content.size).toEqual(new Vector(100, 80));
+      }
+    }
+  });
+});
+
+describe('OutlinedWindow', () => {
+  const content = new Vector(80, 40);
+
+  it('has a size with everything that sticks out, also after a change', () => {
+    const logo = new Group(here(), new Vector(150, 30), [
+      new Panel(here(), new Vector(150, 30), 'paper'),
+    ]);
+    for (const options of [{}, { title: 'HELLO', onBack: vi.fn() }, { logo }]) {
+      const window = new OutlinedWindow(here(), content, options);
+      const stage = mount(window, 250, 220);
+      for (const size of [content, new Vector(120, 70)]) {
+        window.setContentSize(size);
+        const { x, y, width, height } = painted(stage);
+        expect(x).toBeGreaterThanOrEqual(20);
+        expect(y).toBeGreaterThanOrEqual(20);
+        expect(x + width).toBeLessThanOrEqual(20 + window.width);
+        expect(y + height).toBeLessThanOrEqual(20 + window.height);
+      }
+    }
+  });
+
+  it('has a back button only when it does something', () => {
+    const onBack = vi.fn();
+    const window = new OutlinedWindow(here(), content, { onBack });
+    mount(window);
+    window.backButton!.getButtonElement().click();
+    expect(onBack).toHaveBeenCalledOnce();
+    expect(new OutlinedWindow(here(), content).backButton).toBeUndefined();
   });
 });
 

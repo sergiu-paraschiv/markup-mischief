@@ -2,8 +2,10 @@ import { Vector } from '@engine/core';
 import {
   ArrowButton,
   Button,
+  createIconWordButton,
   IconButton,
   Icon,
+  PictureButton,
   Text,
   type ButtonVariant,
 } from '@gui';
@@ -44,6 +46,64 @@ export const buttonsPage: Page = {
 button.action = () => start()
 button.setDisabled(true)`,
   build: buildFittingButtons,
+};
+
+const DEMO_SIZE = new Vector(44, 34);
+
+export const pictureButtonsPage: Page = {
+  id: 'picture-buttons',
+  name: 'Picture buttons',
+  about:
+    'Buttons with anything on them, like the characters in the settings. An icon with a word is as high as a button with only a word.',
+  code: `new PictureButton(position, picture, new Vector(64, 42), {
+  label: 'Crabby',     // for screen readers
+  onClick: () => choose(),
+})
+createIconWordButton(position, 'settings', {
+  label: 'Settings',
+  onClick: () => open(),
+})`,
+  build: log =>
+    (['primary', 'secondary'] as const).flatMap(variant => [
+      {
+        caption: 'try it',
+        isFirst: true,
+        node: createIconWordButton(here(), 'settings', {
+          label: 'Settings',
+          variant,
+          onClick: () => log('Settings pressed'),
+        }),
+      },
+      ...STATES.map(state => ({
+        caption: state,
+        node: freeze(
+          createIconWordButton(here(), 'settings', {
+            label: 'Settings',
+            variant,
+          }),
+          state
+        ),
+      })),
+      {
+        caption: 'try it',
+        isFirst: true,
+        node: new PictureButton(here(), new Icon('skull'), DEMO_SIZE, {
+          label: 'Skull',
+          variant,
+          onClick: () => log('Skull pressed'),
+        }),
+      },
+      ...STATES.map(state => ({
+        caption: state,
+        node: freeze(
+          new PictureButton(here(), new Icon('skull'), DEMO_SIZE, {
+            label: 'Skull',
+            variant,
+          }),
+          state
+        ),
+      })),
+    ]),
 };
 
 const caps = (text: string) => new Text(text, 1, 'caps');

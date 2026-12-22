@@ -1,5 +1,6 @@
 // Text and pictures
 export { default as Text, type TextStyle } from './text/Text';
+export { wrapWords } from './text/wrapWords';
 export { default as Icon, ICON_NAMES, type IconName } from './text/Icon';
 export { default as Badge } from './text/Badge';
 
@@ -22,6 +23,10 @@ export { default as Panel } from './panels/Panel';
 export { default as Sign, type SignOptions } from './panels/Sign';
 export { default as Window, type WindowOptions } from './panels/Window';
 export { default as OutlineGroup } from './panels/OutlineGroup';
+export {
+  default as OutlinedWindow,
+  type OutlinedWindowOptions,
+} from './panels/OutlinedWindow';
 export type { FrameStyle } from './art/frames';
 
 // Things to press
@@ -40,6 +45,12 @@ export {
   type ArrowButtonOptions,
 } from './controls/ArrowButton';
 export { default as ArtButton } from './controls/ArtButton';
+export {
+  default as PictureButton,
+  createIconWordButton,
+  type PictureButtonOptions,
+} from './controls/PictureButton';
+export { ARROW_KEYS, moveFocus, type FocusDirection } from './controls/focus';
 export {
   default as Ribbon,
   type RibbonOptions,

@@ -139,6 +139,10 @@ export default class GameLevelScene extends Scene {
             console.error('Failed to advance level:', error);
           });
 
+          // The arrow keys are for the menu now
+          if (this.activePlayer) {
+            this.activePlayer.enabled = false;
+          }
           this.uiManager?.showWinMenu();
         }
       }
@@ -156,7 +160,7 @@ export default class GameLevelScene extends Scene {
     if (!(event instanceof KeyboardInputEvent)) return;
 
     if (event.action === KeyAction.DOWN && event.key === 'Escape') {
-      this.uiManager?.togglePauseMenu();
+      this.uiManager?.goBack();
     }
 
     if (this.paused) return;
@@ -176,7 +180,8 @@ export default class GameLevelScene extends Scene {
   }
 
   private switchActivePlayer(): void {
-    if (this.paused || !this.player1 || !this.player2) return;
+    if (this.paused || this.hasWon) return;
+    if (!this.player1 || !this.player2) return;
 
     // Toggle between players
     if (this.activePlayer === this.player1) {

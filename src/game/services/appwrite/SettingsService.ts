@@ -7,6 +7,8 @@ import { getAppwriteDatabases, APPWRITE_CONFIG } from './AppwriteConfig';
 export const SETTING_KEYS = {
   REGISTRATION_ENABLED: 'registrationEnabled',
   PLAY_ENABLED: 'playEnabled',
+  /** `story` or `minimal`: how the game starts */
+  DEFAULT_MODE: 'defaultMode',
 } as const;
 
 /**
@@ -123,6 +125,11 @@ class SettingsServiceSingleton {
       (await this.getBooleanSetting(SETTING_KEYS.PLAY_ENABLED, false)) ||
       window.location.hostname === 'localhost'
     );
+  }
+
+  /** Whether the server answered. Without it, all settings are defaults. */
+  public get isLoaded(): boolean {
+    return this.isInitialized;
   }
 
   /**

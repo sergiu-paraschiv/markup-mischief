@@ -28,6 +28,8 @@ type CompletedLevel = Omit<
 /** What this browser remembers, for when the database cannot be reached */
 interface LocalProgress {
   levels: Record<GameMode, number>;
+  /** The mode that was played last */
+  mode?: GameMode;
   unsaved: CompletedLevel[];
 }
 
@@ -40,6 +42,10 @@ export class LevelProgressionManager {
   private currentMode: GameMode = 'html'; // Default mode
   private currentLevelStartTime: Date | null = null;
   private unsaved: CompletedLevel[] = [];
+  private _unsavedCount = 0;
+  private _isLoaded = false;
+  /** Whose progress this is */
+  private userId: string | undefined;
   private lastChange: Promise<unknown> = Promise.resolve();
 
   private constructor() {
@@ -73,6 +79,10 @@ export class LevelProgressionManager {
     const userEmail = AuthStateManager.userEmail;
     const local = this.readLocal();
     this.unsaved = local?.unsaved ?? [];
+    this._unsavedCount = 0; // Not tried yet for this player
+    this._isLoaded = false;
+    this.userId = AuthStateManager.currentUser?.$id;
+    this.currentMode = MODES.find(mode => mode === local?.mode) ?? 'html';
     this.data = {
       html: { currentLevel: local?.levels.html ?? 1 },
       css: { currentLevel: local?.levels.css ?? 1 },
@@ -91,6 +101,7 @@ export class LevelProgressionManager {
           .map(record => record.level);
         this.data[mode].currentLevel = Math.max(saved, ...unsaved) + 1;
       }
+      this._isLoaded = true;
       this.writeLocal();
     } catch (error) {
       console.error('Failed to initialize progression data:', error);
@@ -115,6 +126,25 @@ export class LevelProgressionManager {
         console.error('Failed to save progress, will try again later:', error);
       }
     }
+    this._unsavedCount = this.unsaved.length;
+  }
+
+  /** Whether the progress is from the database, not only from this browser */
+  public get isLoaded(): boolean {
+    return this._isLoaded;
+  }
+
+  /** How many completed levels could not be saved when it was last tried */
+  public get unsavedCount(): number {
+    return this._unsavedCount;
+  }
+
+  /** Waits for levels that are being saved, and tries again what failed */
+  public async saveAgain(): Promise<void> {
+    const { userEmail } = AuthStateManager;
+    if (userEmail && this.unsaved.length > 0) {
+      await this.inOrder(() => this.saveUnsaved(userEmail));
+    }
   }
 
   private get storageKey(): string {
@@ -136,6 +166,7 @@ export class LevelProgressionManager {
         html: this.data.html.currentLevel,
         css: this.data.css.currentLevel,
       },
+      mode: this.currentMode,
       unsaved: this.unsaved,
     };
     try {
@@ -150,6 +181,10 @@ export class LevelProgressionManager {
    */
   public setMode(mode: GameMode): void {
     this.currentMode = mode;
+    // Before the progress is there, this would replace it with nothing
+    if (this.userId && this.userId === AuthStateManager.currentUser?.$id) {
+      this.writeLocal();
+    }
   }
 
   /**
@@ -252,6 +287,7 @@ export class LevelProgressionManager {
       await this.inOrder(async () => {
         await DatabaseService.markAllRecordsAsOld(userEmail, mode);
         this.unsaved = this.unsaved.filter(record => record.mode !== mode);
+        this._unsavedCount = this.unsaved.length;
         this.data[mode] = { currentLevel: 1 };
         this.writeLocal();
       });

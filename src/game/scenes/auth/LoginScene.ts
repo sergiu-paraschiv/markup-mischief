@@ -3,12 +3,25 @@ import { FixedSizeLayoutFlex, FormLayout } from '@game/entities';
 import { AuthStateManager } from '@game/services';
 import { focusOnCenter, isUprightPhone, Rect } from '@game/screen';
 import { SceneLoadedEvent } from '@engine';
+import { isPhone } from '@gui';
+import { useArrowKeys } from '../menu/keys';
 
 export interface LoginSceneCallbacks {
+  /** Fills in the form */
+  email?: string;
   onLoginSuccess: () => void;
-  onRegisterRequest: () => void;
-  onBack?: () => void;
+  /** Without it, there is no link to the registration */
+  onRegisterRequest?: () => void;
+  onSettings?: () => void;
 }
+
+interface Action {
+  label: string;
+  onAction: () => void;
+}
+
+const isAvailable = (action: Partial<Action>): action is Action =>
+  action.onAction !== undefined;
 
 export default class LoginScene extends Scene {
   private formLayout: FormLayout;
@@ -49,13 +62,12 @@ export default class LoginScene extends Scene {
         onAction: values => this.handleLogin(values, callbacks.onLoginSuccess),
       },
       secondaryActions: [
-        {
-          label: 'Register',
-          onAction: callbacks.onRegisterRequest,
-        },
-      ],
-      backAction: callbacks.onBack,
+        { label: 'Register', onAction: callbacks.onRegisterRequest },
+        { label: 'Settings', onAction: callbacks.onSettings },
+      ].filter(isAvailable),
     });
+    this.formLayout.setInputValue('email', callbacks.email ?? '');
+    useArrowKeys(this.formLayout, () => this.formLayout.triggerAutofocus());
 
     // Center the form on screen
     const mainLayout = new FixedSizeLayoutFlex(new Vector(0, 0), viewport);
@@ -65,23 +77,28 @@ export default class LoginScene extends Scene {
 
     this.addChild(mainLayout);
 
-    // Handle Enter key to submit (simplified)
-    this.setupKeyboardShortcuts();
-
     // Listen for scene loaded event to trigger autofocus
     this.on(SceneLoadedEvent, () => {
-      this.formLayout.triggerAutofocus();
+      // On phones this would open the keyboard over the form
+      if (!isPhone()) {
+        this.formLayout.triggerAutofocus();
+      }
     });
+  }
+
+  /** What was typed so far, to keep it on the way to another menu */
+  get email(): string {
+    return this.formLayout.getInputValue('email');
   }
 
   get focus(): Rect {
     // The margin has room for an error message
-    return focusOnCenter(GlobalContext.get('viewport'), this.formLayout, 24);
-  }
-
-  private setupKeyboardShortcuts(): void {
-    // Note: Enter key handling could be improved by checking input focus
-    // For now, keeping it simple
+    const margin = isUprightPhone() ? 8 : 24;
+    return focusOnCenter(
+      GlobalContext.get('viewport'),
+      this.formLayout,
+      margin
+    );
   }
 
   private async handleLogin(

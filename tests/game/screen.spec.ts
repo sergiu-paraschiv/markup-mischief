@@ -6,7 +6,7 @@ import { SpriteButton, Tag } from '@game/entities';
 import {
   GameLevelScene,
   LoginScene,
-  MainMenuScene,
+  MenuScene,
   RegisterScene,
 } from '@game/scenes';
 import {
@@ -166,7 +166,10 @@ describe('What a scene needs on screen', () => {
       onBack: noop,
     };
     const scenes = [
-      new MainMenuScene([{ type: 'button', label: 'HTML Mode' }], noop),
+      new MenuScene([{ type: 'button', label: 'HTML Mode' }], {
+        title: 'Menu',
+        onBack: noop,
+      }),
       new LoginScene(callbacks),
       new RegisterScene(callbacks),
     ];
@@ -230,7 +233,7 @@ describe('The menu in a level on a phone', () => {
 describe('Showing a part of the scene', () => {
   it('moves drawing, the mouse and page elements together', () => {
     const game = new Game();
-    const scene = game.load(new MainMenuScene([]));
+    const scene = game.load(new MenuScene([]));
     const item = new Node2D(new Vector(100, 60));
     game.renderer.setZoom(2);
     game.renderer.setViewport(new Vector(50, 40), new Vector(90, 50));

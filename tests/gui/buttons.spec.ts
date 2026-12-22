@@ -5,9 +5,11 @@ import {
   ArrowButton,
   Button,
   getUiScale,
+  createIconWordButton,
   Icon,
   IconButton,
   Magnifier,
+  PictureButton,
   Ribbon,
   SlotGrid,
   Text,
@@ -32,6 +34,18 @@ const BUTTONS: { name: string; create: () => SpriteButton }[] = [
       new Button(here(), new Text('OK', 1, 'caps'), 'secondary', {
         size: new Vector(30, 14),
       }),
+  },
+  {
+    name: 'PictureButton',
+    create: () =>
+      new PictureButton(here(), new Icon('skull'), new Vector(40, 30), {
+        label: 'Skull',
+      }),
+  },
+  {
+    name: 'button with an icon and a word',
+    create: () =>
+      createIconWordButton(here(), 'settings', { label: 'Settings' }),
   },
   {
     name: 'section of a Ribbon',
@@ -113,6 +127,32 @@ describe('names of buttons', () => {
     expect(name(new ArrowButton(here(), 'right', { label: 'Page 2' }))).toBe(
       'Page 2'
     );
+  });
+});
+
+describe('PictureButton', () => {
+  it('is as high with an icon as without one', () => {
+    const [plain, icon] = [
+      new Button(here(), new Text('Settings'), 'secondary'),
+      createIconWordButton(here(), 'settings', { label: 'Settings' }),
+    ];
+    expect(icon.height).toBe(plain.height);
+    expect(icon.width).toBeGreaterThan(plain.width);
+  });
+
+  it('says its name once, and has its action from the start', () => {
+    const onClick = vi.fn();
+    const button = createIconWordButton(here(), 'trophy', {
+      label: 'Profile',
+      onClick,
+    });
+    const stage = mount(button);
+    button.getButtonElement().click();
+    expect(onClick).toHaveBeenCalledOnce();
+    const names = [...stage.root.querySelectorAll('div,button')]
+      .map(element => nameOf(element))
+      .filter(name => name === 'Profile');
+    expect(names).toHaveLength(1);
   });
 });
 

@@ -2,7 +2,6 @@ import { GlobalContext, Query, Vector } from '@engine/core';
 import { AnimatedSprite, Node2D, Sprite } from '@engine/elements';
 import type { AssetsMap } from '@engine/loaders';
 import type { AnyContext2D } from '@engine/utils';
-import { wrapWords } from '@game/screen';
 import {
   Button,
   FormLayout,
@@ -17,6 +16,7 @@ import {
   type ButtonVariant,
   type IconName,
   type WindowOptions,
+  wrapWords,
 } from '@gui';
 
 export const animations = (asset: string) =>

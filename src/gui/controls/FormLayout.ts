@@ -4,11 +4,11 @@ import LayoutFlex, { FixedSizeLayoutFlex } from '../layout/LayoutFlex';
 import Box from '../layout/Box';
 import Group from '../layout/Group';
 import Layout3Slice from '../layout/Layout3Slice';
-import Board from '../panels/Board';
+import OutlinedWindow from '../panels/OutlinedWindow';
 import Text from '../text/Text';
+import { wrapWords } from '../text/wrapWords';
 import { AssetsMap } from '@engine/loaders';
 import Button from './Button';
-import IconButton from './IconButton';
 import Input from './Input';
 
 export interface FormLayoutConfig {
@@ -34,9 +34,12 @@ export interface FormLayoutConfig {
   errorMessage?: string;
 }
 
+/** The pieces of paper are wider than what is drawn on them */
+const PAPER_BESIDE_ERROR = 18;
+const ERROR_LINE_HEIGHT = 16;
+
 export default class FormLayout extends Node2D {
-  private board: Board;
-  private formBox: Box;
+  private readonly window: OutlinedWindow;
   private formLayout: LayoutFlex;
   private inputElements = new Map<string, Input>();
   private mainButton: Button;
@@ -71,26 +74,11 @@ export default class FormLayout extends Node2D {
       config.mainAction.onAction(values);
     });
 
-    // Create back button if provided
-    let backButton: Button | undefined;
-    if (config.backAction) {
-      // Over the corner, like in the art pack
-      backButton = new IconButton(new Vector(-3, 0), 'left', {
-        variant: 'secondary',
-        label: 'Back',
-        onClick: config.backAction,
-      });
-    }
-
     // Create form layout with dynamic sizing
     this.formLayout = new LayoutFlex(new Vector(0, 0));
     this.formLayout.flexDirection = 'column';
     this.formLayout.alignItems = 'center';
     this.formLayout.gap = 0;
-
-    // Title (hero style)
-    const titleText = new Text(config.title, 0, 'hero');
-    this.formLayout.addChild(titleText);
 
     // Input fields
     for (const inputConfig of config.inputs) {
@@ -177,32 +165,13 @@ export default class FormLayout extends Node2D {
       this.formLayout.addChild(secondaryActionsContainer);
     }
 
-    // Wrap form layout in a box with padding
-    this.formBox = new Box(
-      new Vector(0, 0),
-      {},
-      { top: 16, right: 16, bottom: 16, left: 16 },
-      0
-    );
-    this.formBox.setContent(this.formLayout);
-
-    // Create the board with Box's computed size
-    this.board = new Board(
-      new Vector(0, 0),
-      new Vector(this.formBox.width, this.formBox.height),
-      'primary',
-      false,
-      'none'
-    );
-
-    // Add back button to the board as overlay if provided (upper-left corner)
-    // Using addOverlay ensures it always renders on top, even after board resize
-    if (backButton) {
-      this.board.addOverlay(backButton);
-    }
-
-    this.addChild(this.board);
-    this.addChild(this.formBox);
+    this.window = new OutlinedWindow(new Vector(), this.formLayout.size, {
+      title: config.title.toUpperCase(),
+      paper: 'paper',
+      onBack: config.backAction,
+    });
+    this.window.content.addChild(this.formLayout);
+    this.addChild(this.window);
   }
 
   private getInput(key: string) {
@@ -244,9 +213,7 @@ export default class FormLayout extends Node2D {
     const error = this.getErrorElement(message);
     this.errorPlaceholder.setContent(error);
 
-    // LayoutFlex automatically recomputes layout when dimensions are accessed
-    // Update board size to match new dimensions
-    this.board.setSize(new Vector(this.formBox.width, this.formBox.height));
+    this.updateSize();
   }
 
   /**
@@ -259,9 +226,16 @@ export default class FormLayout extends Node2D {
       this.errorPlaceholder['content'] = undefined;
     }
 
-    // LayoutFlex automatically recomputes layout when dimensions are accessed
-    // Update board size to match new dimensions
-    this.board.setSize(new Vector(this.formBox.width, this.formBox.height));
+    this.updateSize();
+  }
+
+  private updateSize(): void {
+    this.window.setContentSize(this.formLayout.size);
+    // Whatever keeps the form in the middle has to do so again
+    if (this.parent instanceof LayoutFlex) {
+      this.parent.markLayoutDirty();
+      this.parent.layout();
+    }
   }
 
   /**
@@ -285,42 +259,55 @@ export default class FormLayout extends Node2D {
   }
 
   override get width(): number {
-    return this.formBox.width;
+    return this.window.width;
   }
 
   override get height(): number {
-    return this.formBox.height;
+    return this.window.height;
   }
 
-  private getErrorElement(message: string) {
+  /** A strip of paper for each line, so that the form doesn't get wider */
+  private getErrorElement(message: string): Group {
     const assets = GlobalContext.get<AssetsMap>('assets');
     const tilemap = assets['Wood and Paper UI'].tilemaps['Wood and Paper'];
+    const [left, middle, right] = [211, 212, 213].map(id => tilemap.get(id));
+    const startCapWidth = left?.width ?? 0;
+    const endCapWidth = right?.width ?? 0;
 
-    const errorText = new Text(message);
-    errorText.fillColor = '#000000';
+    const maxWidth =
+      Math.max(...[...this.inputElements.values()].map(({ width }) => width)) -
+      2 * PAPER_BESIDE_ERROR;
+    const lines = wrapWords(message, maxWidth, line => new Text(line).width);
 
-    const startCapWidth = tilemap.get(211)?.width ?? 0;
-    const endCapWidth = tilemap.get(213)?.width ?? 0;
+    const strips = lines.map((line, i) => {
+      const text = new Text(line);
+      text.fillColor = '#000000';
+      text.position = new Vector(startCapWidth, 13);
+      const paper = new Layout3Slice(
+        text.width + startCapWidth + endCapWidth,
+        left,
+        middle,
+        right
+      );
+      const strip = new Group(
+        new Vector(0, i * ERROR_LINE_HEIGHT),
+        new Vector(paper.width, paper.height),
+        [paper, text]
+      );
+      return { strip, visibleWidth: text.width + 2 * PAPER_BESIDE_ERROR };
+    });
 
-    // Create paper background (3-slice) for error message
-    const errorBg = new Layout3Slice(
-      errorText.width + startCapWidth + endCapWidth,
-      tilemap.get(211), // left
-      tilemap.get(212), // middle
-      tilemap.get(213) // right
-    );
-
-    // Position error text on top of background with padding
-    errorText.position = new Vector(startCapWidth, 13);
-
-    // Create container for background + text with proper dimensions
-    const errorContainer = new Group(
+    const width = Math.max(...strips.map(({ visibleWidth }) => visibleWidth));
+    for (const { strip } of strips) {
+      const x = Math.floor((width - strip.width) / 2);
+      strip.position = new Vector(x, strip.position.y);
+    }
+    const height =
+      strips[0].strip.height + (strips.length - 1) * ERROR_LINE_HEIGHT;
+    return new Group(
       new Vector(0, 0),
-      new Vector(errorBg.width, errorBg.height)
+      new Vector(width, height),
+      strips.map(({ strip }) => strip)
     );
-    errorContainer.addChild(errorBg);
-    errorContainer.addChild(errorText);
-
-    return errorContainer;
   }
 }

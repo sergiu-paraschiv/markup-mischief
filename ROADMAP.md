@@ -11,6 +11,8 @@ The game is used in a university course for an extra point. Students get one hou
 
 ## Two modes
 
+The choice is in the settings, and a switch on the server decides how the game starts. The two look the same until the map is there.
+
 **Minimal**: distraction-free, for the course.
 
 - Covers both HTML and CSS levels.
@@ -26,8 +28,9 @@ The game is used in a university course for an extra point. Students get one hou
 
 ## Menus and settings
 
+- Done: new menus with the GUI library: one click to continue, arrow keys and Escape, and a message for everything that can go wrong. The rest of the design is in `docs/menu-ux.md`.
 - Done: a settings menu, from the main menu and in the middle of a level, to switch character and font (pixel or crisp).
-- Done: a profile page to log out and to reset progress per mode. Resetting, and "New Game", ask first.
+- Done: a profile page to log out and to reset progress per mode. Resetting asks first.
 - Graphics level, for slow computers. On the first run the game detects a low frame rate and lowers it automatically.
 
 ## Screen

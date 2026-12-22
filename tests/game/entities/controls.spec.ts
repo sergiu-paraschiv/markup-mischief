@@ -287,12 +287,16 @@ describe('Input', () => {
     expect(document.activeElement).toBe(document.body);
   });
 
-  it('adds its autofill styles only once', () => {
+  it('has a hint that can be read, with styles that are added only once', () => {
+    const input = new Input(v(0, 0), { placeholder: 'Email' });
     new Input(v(0, 0));
-    new Input(v(0, 0));
-    expect(document.querySelectorAll('#input-autofill-override')).toHaveLength(
-      1
-    );
+    expect(document.querySelectorAll('#gui-input-styles')).toHaveLength(1);
+    const element = input.getInputElement();
+    document.body.append(element);
+    // Some browsers have a very light grey
+    const { color, opacity } = getComputedStyle(element, '::placeholder');
+    expect([color, opacity]).toEqual(['rgb(107, 91, 83)', '1']);
+    element.remove();
   });
 
   it('keeps its shape on phones, where the whole screen is bigger', () => {
@@ -409,9 +413,19 @@ describe('FormLayout', () => {
     const height = form.height;
     form.showError('Invalid email address');
     expect(form.height).toBeGreaterThan(height + 20);
-    expect(form['board'].height).toBe(form.height);
+    expect(form['window'].height).toBe(form.height);
     form.hideError();
     expect(form.height).toBe(height);
+  });
+
+  it('does not get wider for a long error', () => {
+    const { form } = setup();
+    const { width } = form;
+    form.showError('Invalid email address');
+    const { height } = form;
+    form.showError('This is a mistake that takes many more words to explain');
+    expect(form.width).toBe(width);
+    expect(form.height).toBeGreaterThan(height);
   });
 
   it('runs its action once per click, also with a half-typed email', () => {
@@ -425,7 +439,6 @@ describe('FormLayout', () => {
     const { stage, form } = setup({ backAction: () => undefined });
     await expectGolden(stage.canvas, 'ui/form');
     form.showError('Invalid email address');
-    // Shows FORM-1: this picture has to change when that is fixed.
     await expectGolden(stage.render().canvas, 'ui/form-error');
   });
 });

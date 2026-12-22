@@ -3,6 +3,7 @@ import {
   BAR_COLORS,
   BAR_ICONS,
   Checkbox,
+  OutlinedWindow,
   OutlineGroup,
   Panel,
   ProgressBar,
@@ -86,7 +87,9 @@ export const windowsPage: Page = {
   onClose: () => close(),
   onBack: () => back(),
 })
-window.content.addChild(...)`,
+window.content.addChild(...)
+// As big as its content, with a light line around everything
+new OutlinedWindow(position, contentSize, { title: 'SETTINGS' })`,
   build: log => {
     const plain = new Window(here(), new Vector(150, 110), {
       title: 'OPTIONS',
@@ -112,14 +115,30 @@ window.content.addChild(...)`,
     text.isReadAloud = true;
     text.position = new Vector(8, 8);
     paper.content.addChild(text);
+    const outlined = new OutlinedWindow(here(), new Vector(110, 40), {
+      style: 'yellow',
+      title: 'OUTLINED',
+      paper: 'paper',
+      onBack: () => log('Back'),
+    });
+    outlined.content.addChild(new Text('As big as this'));
+    const logo = new Text('Logo', 1, 'hero');
+    const withLogo = new OutlinedWindow(here(), new Vector(90, 40), {
+      paper: 'paper',
+      logo,
+    });
     return [
-      { caption: 'Green, with a title', node: plain },
-      { caption: 'Yellow, with paper', node: paper },
-    ].map(({ caption, node }) => ({
-      // The title and the buttons stick out
-      caption,
-      node: withMargin(node),
-    }));
+      ...[
+        { caption: 'Green, with a title', node: plain },
+        { caption: 'Yellow, with paper', node: paper },
+      ].map(({ caption, node }) => ({
+        // The title and the buttons stick out
+        caption,
+        node: withMargin(node),
+      })),
+      { caption: 'With an outline', node: outlined },
+      { caption: 'With a logo', node: withLogo },
+    ];
   },
 };
 

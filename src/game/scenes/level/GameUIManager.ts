@@ -4,10 +4,11 @@ import { Button, HtmlPreview, FixedSizeLayoutFlex, Text } from '@game/entities';
 import { getUiScale, isPhone, Magnifier } from '@gui';
 import PlayerSwitchButton from './PlayerSwitchButton';
 
-import { LevelData } from './LevelData';
+import type { LevelData } from './LevelData';
+import LEVELS from './levels.json';
 import { MENU_DEPTH } from './constants';
 import SolutionBoard from './SolutionBoard';
-import MainMenu, { MenuItem } from '../menu/MainMenu';
+import Menu, { type MenuItem, type MenuOptions } from '../menu/Menu';
 import { createSettingsItems } from '../menu/settingsItems';
 
 /**
@@ -32,6 +33,7 @@ export class GameUIManager {
 
   // State
   private isPaused = false;
+  private isInSettings = false;
   private showSolutionToggle = true;
   private hasNextLevel: boolean;
   private isCssMode: boolean;
@@ -253,8 +255,9 @@ export class GameUIManager {
   }
 
   private openPauseMenu(): void {
+    this.isInSettings = false;
     this.replacePauseMenu(
-      new MainMenu(new Vector(0, 0), [
+      [
         {
           type: 'button',
           label: 'Continue',
@@ -264,6 +267,7 @@ export class GameUIManager {
         {
           type: 'button',
           label: 'Settings',
+          variant: 'secondary',
           action: () => this.openSettings(),
         },
         {
@@ -273,13 +277,15 @@ export class GameUIManager {
             this.hidePauseMenu();
             this.onExit?.();
           },
+          variant: 'secondary',
         },
-      ])
+      ],
+      { title: 'Pause' }
     );
   }
 
   /** As big as it should be on this device, if it fits into the level */
-  private magnify(menu: MainMenu): Magnifier {
+  private magnify(menu: Menu): Magnifier {
     const { width, height } = this.viewport;
     const fitting = Math.min(width / menu.width, height / menu.height);
     const scale = Math.max(1, Math.min(getUiScale(), Math.floor(fitting)));
@@ -287,29 +293,42 @@ export class GameUIManager {
   }
 
   private openSettings(): void {
+    this.isInSettings = true;
     this.replacePauseMenu(
-      new MainMenu(
-        new Vector(0, 0),
-        createSettingsItems(() => this.onCharacterChange?.()),
-        () => this.openPauseMenu(),
-        'Settings'
-      )
+      createSettingsItems({
+        isInLevel: true,
+        onCharacterChange: () => this.onCharacterChange?.(),
+      }),
+      {
+        title: 'Settings',
+        style: 'yellow',
+        onBack: () => this.openPauseMenu(),
+      }
     );
   }
 
-  private replacePauseMenu(menu: MainMenu): void {
+  private replacePauseMenu(items: MenuItem[], options: MenuOptions): void {
     if (this.pauseMenu) {
       this.scene.removeChild(this.pauseMenu);
     }
+    this.pauseMenu = this.addMenu(items, options);
+  }
 
-    this.pauseMenu = new FixedSizeLayoutFlex(new Vector(0, 0), this.viewport);
-    this.pauseMenu.justifyContent = 'center';
-    this.pauseMenu.alignItems = 'center';
-    this.pauseMenu.addChild(this.magnify(menu));
-    this.scene.addChild(this.pauseMenu, MENU_DEPTH);
+  private addMenu(
+    items: MenuItem[],
+    options: MenuOptions
+  ): FixedSizeLayoutFlex {
+    // The level is as wide on every screen, so there is no need to be narrow
+    const menu = new Menu(new Vector(), items, { isNarrow: false, ...options });
+    const layout = new FixedSizeLayoutFlex(new Vector(0, 0), this.viewport);
+    layout.justifyContent = 'center';
+    layout.alignItems = 'center';
+    layout.addChild(this.magnify(menu));
+    this.scene.addChild(layout, MENU_DEPTH);
 
-    // Trigger autofocus after the menu is added to the scene
+    // Only works after the menu is added to the scene
     menu.triggerAutofocus();
+    return layout;
   }
 
   /**
@@ -338,59 +357,49 @@ export class GameUIManager {
       this.menuButton.isVisible = false;
     }
 
-    const buttons: MenuItem[] = [];
-
-    // Show "All Levels Complete!" text if no next level, otherwise "Next level" button
+    const name = this.isCssMode ? 'CSS' : 'HTML';
+    const levels = this.isCssMode ? LEVELS.cssLevels : LEVELS.htmlLevels;
+    const { id } = this.levelData;
+    const buttons: Extract<MenuItem, { type: 'button' }>[] = [];
     if (this.hasNextLevel && this.onWin) {
       buttons.push({
         type: 'button',
         label: 'Next level',
         autofocus: true,
-        action: () => {
-          if (this.onWin) {
-            this.onWin();
-          }
-        },
-      });
-    } else if (!this.hasNextLevel) {
-      buttons.push({
-        type: 'text',
-        text: 'All Levels Complete!',
+        action: () => this.onWin?.(),
       });
     }
-
     buttons.push({
       type: 'button',
       label: 'Exit',
-      autofocus: !this.hasNextLevel,
-      action: () => {
-        if (this.onExit) {
-          this.onExit();
-        }
-      },
-      variant: this.hasNextLevel ? 'secondary' : 'primary',
+      autofocus: buttons.length === 0,
+      action: () => this.onExit?.(),
+      variant: buttons.length === 0 ? 'primary' : 'secondary',
     });
 
-    const menu = new MainMenu(new Vector(0, 0), buttons);
-
-    const menuLayout = new FixedSizeLayoutFlex(new Vector(0, 0), this.viewport);
-    menuLayout.justifyContent = 'center';
-    menuLayout.alignItems = 'center';
-    menuLayout.addChild(this.magnify(menu));
-
-    this.winMenu = menuLayout;
-    this.scene.addChild(this.winMenu, MENU_DEPTH);
-
-    // Trigger autofocus after the menu is added to the scene
-    menu.triggerAutofocus();
+    this.winMenu = this.addMenu(
+      [
+        {
+          type: 'text',
+          text: this.hasNextLevel
+            ? `${id} of ${levels.length}`
+            : `All ${name} levels finished!`,
+        },
+        { type: 'row', items: buttons },
+      ],
+      { title: `${name} ${id} done` }
+    );
   }
 
   isPauseMenuShown(): boolean {
     return this.isPaused;
   }
 
-  togglePauseMenu(): void {
-    if (this.isPaused) {
+  /** Escape goes back one step, or opens the menu */
+  goBack(): void {
+    if (this.isInSettings) {
+      this.openPauseMenu();
+    } else if (this.isPaused) {
       this.hidePauseMenu();
     } else {
       this.showPauseMenu();

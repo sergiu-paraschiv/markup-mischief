@@ -1,0 +1,442 @@
+import { Vector, type Scene } from '@engine/core';
+import { LevelProgressionManager, type GameMode } from '@game/progression';
+import { AuthStateManager, SettingsService } from '@game/services';
+import { DeviceSettings } from '@game/settings';
+import { isUprightPhone } from '@game/screen';
+import { Group, ProgressBar, Text } from '@gui';
+import { SETTING_KEYS } from '../../services/appwrite/SettingsService';
+import LoginScene from '../auth/LoginScene';
+import RegisterScene from '../auth/RegisterScene';
+import GameLevelScene from '../GameLevelScene';
+import LEVELS from '../level/levels.json';
+import MenuScene from '../MenuScene';
+import type { MenuItem, MenuOptions } from './Menu';
+import { createSettingsItems } from './settingsItems';
+
+const MODES: GameMode[] = ['html', 'css'];
+const NAMES: Record<GameMode, string> = { html: 'HTML', css: 'CSS' };
+const LEVELS_OF = { html: LEVELS.htmlLevels, css: LEVELS.cssLevels };
+const ALL_LEVELS = MODES.reduce((sum, m) => sum + LEVELS_OF[m].length, 0);
+
+const MAX_EMAIL_LENGTH = 40;
+/** So that the menu can be shown big on upright phones */
+const MAX_EMAIL_LENGTH_ON_PHONES = 22;
+
+/** Email addresses can be longer than a menu is wide */
+function shorten(text: string): string {
+  const max = isUprightPhone() ? MAX_EMAIL_LENGTH_ON_PHONES : MAX_EMAIL_LENGTH;
+  return text.length > max ? `${text.slice(0, max - 3)}...` : text;
+}
+
+const countLevels = (count: number, name = '') =>
+  `${count} ${name}level${count === 1 ? '' : 's'}`;
+
+const text = (words: string): MenuItem => ({ type: 'text', text: words });
+
+const COLUMN_GAP = 8;
+
+/** A bar for each mode, with everything in columns */
+function createProgressTable(done: Record<GameMode, number>): Group {
+  const rows = MODES.map(mode => {
+    const max = LEVELS_OF[mode].length;
+    const name = new Text(NAMES[mode]);
+    const count = new Text(`${done[mode]} of ${max}`);
+    name.isReadAloud = true;
+    count.isReadAloud = true;
+    const bar = new ProgressBar(new Vector(), {
+      label: `${NAMES[mode]} levels finished`,
+      value: done[mode],
+      max,
+      length: isUprightPhone() ? 52 : 110,
+      color: 'green',
+    });
+    return { name, bar, count };
+  });
+
+  const nameWidth = Math.max(...rows.map(({ name }) => name.width));
+  const countWidth = Math.max(...rows.map(({ count }) => count.width));
+  const rowHeight = rows[0].name.height + 6;
+  const table = new Group(new Vector(), new Vector());
+  rows.forEach(({ name, bar, count }, row) => {
+    const y = row * rowHeight;
+    const barX = nameWidth + COLUMN_GAP;
+    name.position = new Vector(nameWidth - name.width, y);
+    bar.position = new Vector(
+      barX,
+      y + Math.round(name.middle - bar.height / 2)
+    );
+    count.position = new Vector(barX + bar.width + COLUMN_GAP, y);
+    [name, bar, count].forEach(element => table.addChild(element));
+  });
+  table.setSize(
+    new Vector(
+      nameWidth + rows[0].bar.width + countWidth + 2 * COLUMN_GAP,
+      rowHeight * (rows.length - 1) + rows[0].name.height
+    )
+  );
+  return table;
+}
+
+/** All menus outside of the levels, and the ways between them */
+export class GameMenus {
+  private readonly progression = LevelProgressionManager.getInstance();
+  /** Counts what was shown, to notice when the player has moved on */
+  private page = 0;
+
+  /** @param load Shows a scene. Only levels need physics. */
+  constructor(
+    private readonly load: (scene: Scene, enablePhysics?: boolean) => void
+  ) {}
+
+  /** Finds out who is here and what the server allows, and shows the start */
+  public async start(): Promise<void> {
+    await SettingsService.initialize();
+    if (SettingsService.isLoaded) {
+      DeviceSettings.getInstance().setDefaultPlayStyle(
+        await SettingsService.getSetting(SETTING_KEYS.DEFAULT_MODE)
+      );
+    }
+    await AuthStateManager.initialize();
+    await this.enter();
+  }
+
+  /** The main menu, or the login for those who have to log in first */
+  private async enter(): Promise<void> {
+    if (AuthStateManager.isAuthenticated) {
+      const page = this.page;
+      await this.progression.initialize();
+      if (page === this.page) {
+        await this.openMain();
+      }
+    } else {
+      await this.openLogin();
+    }
+  }
+
+  private show(scene: Scene, enablePhysics = false): void {
+    this.page += 1;
+    this.load(scene, enablePhysics);
+  }
+
+  private showMenu(items: MenuItem[], options: MenuOptions = {}): void {
+    this.show(new MenuScene(items, options));
+  }
+
+  private async openLogin(email = ''): Promise<void> {
+    const canRegister = await SettingsService.isRegistrationEnabled();
+    const scene: LoginScene = new LoginScene({
+      email,
+      onLoginSuccess: () => this.enter(),
+      onRegisterRequest: canRegister
+        ? () => this.openRegister(scene.email)
+        : undefined,
+      onSettings: () =>
+        this.openSettings(() => void this.openLogin(scene.email)),
+    });
+    this.show(scene);
+  }
+
+  private openRegister(email: string): void {
+    const goBack = () => void this.openLogin(scene.email);
+    const scene: RegisterScene = new RegisterScene({
+      email,
+      onRegisterSuccess: () => this.enter(),
+      onLoginRequest: goBack,
+    });
+    this.show(scene);
+  }
+
+  private nextLevel(mode: GameMode): number {
+    return this.progression.getCurrentLevelForMode(mode);
+  }
+
+  private canPlay(mode: GameMode): boolean {
+    return this.nextLevel(mode) <= LEVELS_OF[mode].length;
+  }
+
+  /** @param message Something that just happened */
+  private async openMain(message?: string): Promise<void> {
+    const { progression } = this;
+    const { unsavedCount } = progression;
+    const isOpen = await SettingsService.isPlayEnabled();
+
+    const items: MenuItem[] = message ? [text(message)] : [];
+    if (isOpen) {
+      items.push(...this.createPlayItems());
+    } else {
+      items.push(
+        text(
+          SettingsService.isLoaded
+            ? 'The levels are closed right now.'
+            : 'Could not reach the server.'
+        ),
+        {
+          type: 'button',
+          label: SettingsService.isLoaded ? 'Check again' : 'Try again',
+          autofocus: true,
+          action: () => void this.retry(() => SettingsService.refreshAll()),
+        }
+      );
+    }
+    items.push(
+      {
+        type: 'row',
+        items: [
+          {
+            type: 'button',
+            label: 'Settings',
+            icon: 'settings',
+            variant: 'secondary',
+            autofocus: isOpen && !MODES.some(mode => this.canPlay(mode)),
+            action: () => this.openSettings(() => void this.openMain()),
+          },
+          {
+            type: 'button',
+            label: 'Profile',
+            icon: 'trophy',
+            variant: 'secondary',
+            action: () => this.openProfile(),
+          },
+        ],
+      },
+      {
+        type: 'row',
+        items: [
+          { type: 'text', text: shorten(AuthStateManager.userEmail ?? '') },
+          {
+            type: 'button',
+            label: 'Log out',
+            variant: 'text',
+            action: () => void this.logOut(error => this.openMain(error)),
+          },
+        ],
+      }
+    );
+    this.showMenu(items);
+
+    // Only now it is certain whether the last win could be saved
+    await this.retry(() => progression.saveAgain(), unsavedCount);
+  }
+
+  /**
+   * Does something slow and then shows the main menu again, unless the player
+   * has opened something else meanwhile.
+   * @param shownCount Only if another number of levels is not saved now
+   */
+  private async retry(
+    action: () => Promise<void>,
+    shownCount?: number
+  ): Promise<void> {
+    const page = this.page;
+    await action();
+    if (page === this.page && this.progression.unsavedCount !== shownCount) {
+      await this.openMain();
+    }
+  }
+
+  private createPlayItems(): MenuItem[] {
+    const { progression } = this;
+    const last = progression.getMode();
+    // A finished mode has nothing to continue
+    const modes = [...MODES]
+      .sort((a, b) => Number(b === last) - Number(a === last))
+      .filter(mode => this.canPlay(mode));
+    const { isLoaded, unsavedCount } = progression;
+    const items: MenuItem[] = [];
+
+    if (!isLoaded) {
+      items.push(
+        text('Could not load your progress.'),
+        text('This is what this computer remembers:'),
+        {
+          type: 'button',
+          label: 'Try again',
+          autofocus: true,
+          action: () => void this.retry(() => progression.initialize()),
+        }
+      );
+    } else if (unsavedCount > 0) {
+      items.push(
+        text(
+          `${countLevels(unsavedCount)} ${unsavedCount === 1 ? 'is' : 'are'} not saved yet. Will try again.`
+        )
+      );
+    }
+    if (modes.length === 0) {
+      items.push(text(`All ${ALL_LEVELS} levels finished!`));
+    }
+
+    modes.forEach((mode, i) => {
+      const level = this.nextLevel(mode);
+      const name = `${NAMES[mode]} level ${level}`;
+      const isMain = i === 0 && isLoaded;
+      items.push({
+        type: 'button',
+        label:
+          level === 1
+            ? `Start ${NAMES[mode]}`
+            : i === 0
+              ? `Continue - ${name}`
+              : name,
+        variant: isMain ? 'primary' : 'secondary',
+        autofocus: isMain,
+        action: () => this.play(mode, level),
+      });
+    });
+    return items;
+  }
+
+  private play(mode: GameMode, levelId: number): void {
+    this.progression.setMode(mode);
+    const levels = LEVELS_OF[mode];
+    const next = levels[levels.findIndex(({ id }) => id === levelId) + 1];
+    this.show(
+      new GameLevelScene(
+        mode,
+        levelId,
+        () => void this.openMain(),
+        () => {
+          if (next) {
+            this.play(mode, next.id);
+          }
+        },
+        next !== undefined
+      ),
+      true
+    );
+  }
+
+  private openSettings(onBack: () => void): void {
+    const items = createSettingsItems({ isNarrow: isUprightPhone() });
+    this.showMenu(items, { title: 'Settings', style: 'yellow', onBack });
+  }
+
+  private openProfile(message?: string): void {
+    const done = {
+      html: this.nextLevel('html') - 1,
+      css: this.nextLevel('css') - 1,
+    };
+    const items: MenuItem[] = message ? [text(message)] : [];
+    items.push(text(shorten(AuthStateManager.userEmail ?? '')), {
+      type: 'custom',
+      element: createProgressTable(done),
+    });
+
+    const started = MODES.filter(mode => done[mode] > 0);
+    if (started.length > 0) {
+      items.push({
+        type: 'row',
+        items: started.map(mode => ({
+          type: 'button',
+          label: `Reset ${NAMES[mode]}`,
+          variant: 'secondary',
+          action: () => this.askToReset(mode, done[mode]),
+        })),
+      });
+    }
+    items.push({
+      type: 'button',
+      label: 'Log out',
+      action: () => void this.logOut(error => this.openProfile(error)),
+    });
+
+    this.showMenu(items, {
+      title: 'Profile',
+      style: 'yellow',
+      onBack: () => void this.openMain(),
+    });
+  }
+
+  /** Asks before something is lost. The safe answer is the one for Enter. */
+  private ask(
+    title: string,
+    lines: string[],
+    confirmLabel: string,
+    onConfirm: () => void,
+    onCancel: () => void
+  ): void {
+    this.showMenu(
+      [
+        ...lines.map(text),
+        {
+          type: 'row',
+          items: [
+            {
+              type: 'button',
+              label: 'Cancel',
+              autofocus: true,
+              action: onCancel,
+            },
+            {
+              type: 'button',
+              label: confirmLabel,
+              variant: 'secondary',
+              action: onConfirm,
+            },
+          ],
+        },
+      ],
+      { title, style: 'yellow', onBack: onCancel }
+    );
+  }
+
+  private askToReset(mode: GameMode, done: number): void {
+    this.ask(
+      'Start over',
+      [
+        `You finished ${countLevels(done, `${NAMES[mode]} `)}.`,
+        'Going back to level 1 cannot be undone.',
+      ],
+      `Reset ${NAMES[mode]}`,
+      () => void this.reset(mode),
+      () => this.openProfile()
+    );
+  }
+
+  private async reset(mode: GameMode): Promise<void> {
+    const page = this.page;
+    const success = await this.progression.resetProgressForMode(mode);
+    if (page === this.page) {
+      this.openProfile(
+        success
+          ? `${NAMES[mode]} starts at level 1 again.`
+          : 'Could not reset. Please try again'
+      );
+    }
+  }
+
+  /** @param onStay Shows the menu again, with the reason if there is one */
+  private async logOut(onStay: (error?: string) => void): Promise<void> {
+    const page = this.page;
+    // The last win may still be on its way
+    await this.progression.saveAgain();
+    if (page !== this.page) {
+      return;
+    }
+    const { unsavedCount } = this.progression;
+    if (unsavedCount === 0) {
+      await this.endSession(onStay);
+      return;
+    }
+    this.ask(
+      'Log out',
+      [
+        `${countLevels(unsavedCount)} ${unsavedCount === 1 ? 'is' : 'are'} not saved yet.`,
+        'They stay on this computer until you log in.',
+      ],
+      'Log out',
+      () => void this.endSession(onStay),
+      () => onStay()
+    );
+  }
+
+  private async endSession(onStay: (error?: string) => void): Promise<void> {
+    const { success } = await AuthStateManager.logout();
+    if (!success) {
+      onStay('Could not log out. Please try again');
+      return;
+    }
+    DeviceSettings.getInstance().forgetPlayStyle();
+    await this.openLogin();
+  }
+}

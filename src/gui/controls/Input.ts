@@ -147,16 +147,12 @@ export default class Input extends Node2D {
     input.style.zIndex = '1000';
     input.style.pointerEvents = 'auto'; // Re-enable pointer events for input
 
-    // Placeholder styling
-    const placeholderColor = '#888888';
-    input.style.setProperty('::placeholder', `color: ${placeholderColor}`);
-
     // Prevent default browser styling
     input.style.appearance = 'none';
     input.style.webkitAppearance = 'none';
 
-    // Override autofill background color - inject global styles once
-    this.injectAutofillStyles();
+    // What cannot be set on the element itself
+    this.injectStyles();
 
     // Event listeners
     input.addEventListener('focus', this.handleFocus.bind(this));
@@ -164,13 +160,17 @@ export default class Input extends Node2D {
     input.addEventListener('input', this.handleInput.bind(this));
   }
 
-  private injectAutofillStyles(): void {
+  private injectStyles(): void {
     // Only inject the styles once globally
-    const styleId = 'input-autofill-override';
+    const styleId = 'gui-input-styles';
     if (!document.getElementById(styleId)) {
       const style = document.createElement('style');
       style.id = styleId;
       style.textContent = `
+        input::placeholder {
+          color: #6b5b53;
+          opacity: 1;
+        }
         input:-webkit-autofill,
         input:-webkit-autofill:hover,
         input:-webkit-autofill:focus,

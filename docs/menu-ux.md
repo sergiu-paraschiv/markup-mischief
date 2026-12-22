@@ -301,14 +301,21 @@ Nothing here needs shadows, light or shaders. They can be added later. The light
 
 Each step is useful without the next one.
 
-1. **Fix progress for old levels.** Playing one again must not set the player back.
-2. **New menus on a plain background**, with the controls of the GUI library. One-click Continue, log out on the main menu, the messages for unusual situations, Escape and arrow keys. _This is also minimal mode._ The switch on the server belongs here too.
+1. **Fix progress for old levels.** _Done._ Playing one again must not set the player back.
+2. **New menus on a plain background.** _Done, see [below](#step-2-as-built)._ With the controls of the GUI library. One-click Continue, log out on the main menu, the messages for unusual situations, Escape and arrow keys. _This is also minimal mode._ The switch on the server belongs here too.
 3. **The map**, still on a plain background, and the trail in the levels.
 4. **The world, without walking.** The island behind the signs, and the camera.
 5. **The captain walks.**
 6. **Extras:** treasure, balloons, more life in the scenery.
 
 After step 3 the course has everything it needs. If the walks turn out to be annoying, you can stop after step 4.
+
+### Step 2 as built
+
+- All menus and the ways between them are in `src/game/scenes/menu/GameMenus.ts`.
+- The switch on the server is an entry `defaultMode` in the `settings` collection, `story` or `minimal`. Without it, the game starts with `story`. If the server cannot be reached, the last value counts.
+- Both choices look the same until step 3, because the map and the island are what they differ in.
+- There is no Map button yet, and nothing after every tenth level. That comes with step 3.
 
 ## Decided
 
