@@ -1,7 +1,7 @@
-import { GlobalContext, Scene, Vector } from '@engine/core';
+import { Scene, Vector } from '@engine/core';
 import { Node2D } from '@engine/elements';
 import { HtmlPreview, FixedSizeLayoutFlex } from '@game/entities';
-import { isUprightPhone } from '@game/screen';
+import { getScreenKind, isUprightPhone, type ScreenKind } from '@game/screen';
 import { DeviceSettings } from '@game/settings';
 import {
   getTreasure,
@@ -24,6 +24,12 @@ import type { LevelData } from './LevelData';
 import LEVELS from './levels.json';
 import type { LevelOptions } from '../GameLevelScene';
 import { MENU_DEPTH, TRAIL_DEPTH } from './constants';
+import {
+  anchored,
+  type Arrangement,
+  type LevelPlace,
+  type Spot,
+} from './places';
 import SolutionBoard from './SolutionBoard';
 import Menu, {
   type MenuItem,
@@ -32,23 +38,9 @@ import Menu, {
 } from '../menu/Menu';
 import { createSettings } from '../menu/settingsItems';
 
-/** In the rock below the floor, where no tag and no character can be */
-const TRAIL_X = 44;
-/** Its middle */
-const TRAIL_Y = 498;
-/** The name of the level is next to it */
-const TRAIL_WIDTH = 500;
 const SIGN_TRAIL_WIDTH = 170;
 /** So that everybody sees the trail on the sign grow */
 const GROW_DELAY = 350;
-
-/**
- * The whole level has to fit on the screen, so everything in it is small. With
- * this, menus and buttons are about as big as in the menus outside.
- */
-const SCALE = 2;
-/** An upright phone shows the whole level even smaller */
-const MENU_SCALE_UPRIGHT = 3;
 
 type MenuParts = { items: MenuItem[] } & Pick<MenuOptions, 'second'>;
 interface Choice {
@@ -107,16 +99,16 @@ const describeWay = ({ name }: Treasure, left: number) =>
 export class GameUIManager {
   private scene: Scene;
   private levelData: LevelData;
-  private viewport: Vector;
+  private arrangement: Arrangement;
 
   // UI Elements
-  private uiLayout?: FixedSizeLayoutFlex;
   private menuButton?: SpriteButton;
   private htmlPreview?: HtmlPreview;
-  private targetLayout?: FixedSizeLayoutFlex;
+  private solutionBoard?: SolutionBoard;
+  private levelName?: Sign;
   private solutionTabs?: RibbonTabs<'solution' | 'result'>;
   private pauseMenu?: FixedSizeLayoutFlex;
-  private winMenu?: Node2D;
+  private winMenu?: FixedSizeLayoutFlex;
   private trail?: StepTrail;
   private playerSwitchButton?: PlayerSwitchButton;
 
@@ -137,6 +129,7 @@ export class GameUIManager {
   constructor(
     scene: Scene,
     levelData: LevelData,
+    private readonly place: LevelPlace,
     private readonly options: LevelOptions = {},
     onCharacterChange?: () => void,
     isCssMode = false,
@@ -149,7 +142,7 @@ export class GameUIManager {
     this.isCssMode = isCssMode;
     this.onPlayerSwitch = onPlayerSwitch;
     this.onPauseChange = onPauseChange;
-    this.viewport = GlobalContext.get<Vector>('viewport');
+    this.arrangement = place.arrangements[getScreenKind()];
     this.isReplay = levelData.id <= this.finished;
     if (DeviceSettings.getInstance().playStyle === 'story') {
       this.treasure = getTreasure(isCssMode ? 'css' : 'html', levelData.id);
@@ -157,12 +150,50 @@ export class GameUIManager {
   }
 
   initialize(): void {
-    this.createBottomRightUI();
-    this.createTopRightUI();
+    this.createMenuButton();
+    this.createSolutionBoard();
     this.createTrail();
+    this.arrangeControls();
     if (this.isCssMode) {
       this.createPlayerSwitchButtons();
     }
+  }
+
+  /** Moves everything to where it belongs on another kind of screen */
+  public arrange(kind: ScreenKind): void {
+    this.arrangement = this.place.arrangements[kind];
+    if (this.trail) {
+      // It has another width
+      const { done, here } = this.trail;
+      this.trail.parent?.remove();
+      this.createTrail(done, here);
+    }
+    this.arrangeControls();
+    for (const menu of [this.pauseMenu, this.winMenu]) {
+      if (menu) this.arrangeMenu(menu);
+    }
+  }
+
+  private arrangeControls(): void {
+    const { board, tabs, menuButton, levelName, trail } = this.arrangement;
+    if (this.solutionBoard) {
+      this.solutionBoard.position = board;
+    }
+    if (this.place.holder) {
+      this.place.holder.position = board;
+    }
+    this.put(this.solutionTabs, tabs);
+    this.put(this.menuButton, menuButton);
+    this.put(this.levelName, levelName);
+    this.put(this.trail, trail);
+  }
+
+  private put(control: Node2D | undefined, spot: Spot): void {
+    const magnifier = control?.parent;
+    if (!(magnifier instanceof Magnifier)) return;
+    magnifier.contentScale = this.arrangement.controlScale;
+    const { x, y } = anchored(spot, magnifier);
+    magnifier.position = new Vector(x, y);
   }
 
   private get finished(): number {
@@ -175,50 +206,38 @@ export class GameUIManager {
   }
 
   /** Shows how far it is to the next piece of treasure */
-  private createTrail(): void {
+  private createTrail(
+    done = this.doneSteps,
+    here: number | undefined = this.step
+  ): void {
     if (!this.treasure) return;
+    const { trail, controlScale } = this.arrangement;
 
     this.trail = new StepTrail(new Vector(), {
       label: `Levels to the ${this.treasure.name}`,
-      width: TRAIL_WIDTH / SCALE,
+      width: Math.floor(trail.width / controlScale),
       prize: this.treasure.picture,
-      done: this.doneSteps,
-      here: this.step,
+      done,
+      here,
       on: 'rock',
     });
-    const magnifier = new Magnifier(this.trail, SCALE);
-    magnifier.position = new Vector(TRAIL_X, TRAIL_Y - magnifier.height / 2);
-    this.scene.addChild(magnifier, TRAIL_DEPTH);
+    this.addControl(this.trail, TRAIL_DEPTH);
   }
 
-  /**
-   * Creates the UI layout in bottom-right corner (menu button, level name)
-   */
-  private createBottomRightUI(): void {
-    const levelName = new Sign(new Vector(), `LEVEL ${this.levelData.id}`);
+  /** Its place and size are decided by arrangeControls() */
+  private addControl(control: Node2D, depth?: number): void {
+    this.scene.addChild(new Magnifier(control, 1), depth);
+  }
+
+  private createMenuButton(): void {
+    this.levelName = new Sign(new Vector(), `LEVEL ${this.levelData.id}`);
     this.menuButton = createIconWordButton(new Vector(), 'pause', {
       label: 'Menu',
       variant: 'primary',
       onClick: () => this.showPauseMenu(),
     });
-
-    this.uiLayout = new FixedSizeLayoutFlex(
-      new Vector(0, 0),
-      new Vector(this.viewport.width / SCALE, 60)
-    );
-    this.uiLayout.flexDirection = 'column';
-    this.uiLayout.justifyContent = 'flex-end';
-    this.uiLayout.alignItems = 'flex-end';
-    this.uiLayout.padding = { top: 0, right: 10, bottom: 4, left: 0 };
-    this.uiLayout.gap = 3;
-
-    // Add elements to layout
-    this.uiLayout.addChild(this.menuButton);
-    this.uiLayout.addChild(levelName);
-
-    const magnifier = new Magnifier(this.uiLayout, SCALE);
-    magnifier.position = new Vector(0, this.viewport.height - magnifier.height);
-    this.scene.addChild(magnifier);
+    this.addControl(this.menuButton);
+    this.addControl(this.levelName);
   }
 
   /**
@@ -254,17 +273,10 @@ export class GameUIManager {
     this.playerSwitchButton.blur();
   }
 
-  /**
-   * Creates the UI layout in top-right corner (HTML preview, solution toggle)
-   */
-  private createTopRightUI(): void {
-    this.htmlPreview = new HtmlPreview(
-      new Vector(0, 0),
-      new Vector(300, 260),
-      ''
-    );
-
-    const solutionBoard = new SolutionBoard(new Vector(0, 0), this.htmlPreview);
+  private createSolutionBoard(): void {
+    this.htmlPreview = new HtmlPreview(new Vector(), this.place.page, '');
+    this.solutionBoard = new SolutionBoard(new Vector(), this.htmlPreview);
+    this.scene.addChild(this.solutionBoard);
 
     this.solutionTabs = new RibbonTabs(
       new Vector(),
@@ -277,27 +289,7 @@ export class GameUIManager {
       // Else the space that grabs a tag would also press the button
       false
     );
-    // Below the board it would cover tags. Beside it is only sky.
-    const tabs = new Magnifier(this.solutionTabs, SCALE);
-    tabs.translation = new Vector(
-      -solutionBoard.width - 8,
-      8 - solutionBoard.height
-    );
-
-    this.targetLayout = new FixedSizeLayoutFlex(
-      new Vector(0, 0),
-      this.viewport
-    );
-    this.targetLayout.flexDirection = 'column';
-    this.targetLayout.justifyContent = 'flex-start';
-    this.targetLayout.alignItems = 'flex-end';
-    this.targetLayout.padding = { top: 0, right: 20, bottom: 20, left: 20 };
-    this.targetLayout.gap = 4;
-
-    this.targetLayout.addChild(solutionBoard);
-    this.targetLayout.addChild(tabs);
-
-    this.scene.addChild(this.targetLayout);
+    this.addControl(this.solutionTabs);
   }
 
   /**
@@ -423,13 +415,22 @@ export class GameUIManager {
     return Math.min(LEVELS_PER_TREASURE, this.finished - before);
   }
 
-  /** As big as it should be on this device, if it fits into the level */
-  private magnify(menu: Menu): Magnifier {
-    const { width, height } = this.viewport;
-    const fitting = Math.min(width / menu.width, height / menu.height);
-    const wanted = isUprightPhone() ? MENU_SCALE_UPRIGHT : SCALE;
-    const scale = Math.max(1, Math.min(wanted, Math.floor(fitting)));
-    return new Magnifier(menu, scale);
+  /** In the middle, as big as it should be on this device, if it fits */
+  private arrangeMenu(layout: FixedSizeLayoutFlex): void {
+    const { menuArea, menuScale } = this.arrangement;
+    const { x, y, width, height } = menuArea;
+    const [magnifier] = layout.children;
+    if (magnifier instanceof Magnifier) {
+      magnifier.contentScale = 1;
+      magnifier.contentScale = Math.min(
+        menuScale,
+        width / magnifier.width,
+        height / magnifier.height
+      );
+    }
+    layout.position = new Vector(x, y);
+    layout.setSize(new Vector(width, height));
+    layout.layout();
   }
 
   private openSettings(): void {
@@ -460,10 +461,11 @@ export class GameUIManager {
   ): FixedSizeLayoutFlex {
     // The level is as wide on every screen, so there is no need to be narrow
     const menu = new Menu(new Vector(), items, { isNarrow: false, ...options });
-    const layout = new FixedSizeLayoutFlex(new Vector(0, 0), this.viewport);
+    const layout = new FixedSizeLayoutFlex(new Vector(), new Vector());
     layout.justifyContent = 'center';
     layout.alignItems = 'center';
-    layout.addChild(this.magnify(menu));
+    layout.addChild(new Magnifier(menu, 1));
+    this.arrangeMenu(layout);
     this.scene.addChild(layout, MENU_DEPTH);
 
     // Only works after the menu is added to the scene

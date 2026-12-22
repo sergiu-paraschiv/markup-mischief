@@ -26,7 +26,8 @@ export class Autopilot {
   }
   /** Platform rows count up from the bottom; -1 is the floor. */
   private rowAt(y: number) {
-    return Math.floor((448 - y + 1) / 32);
+    const [lowest] = this.scene['place'].html.platforms;
+    return Math.floor((lowest.y * 32 - y + 1) / 32);
   }
   private get row() {
     const { position, dimensions } = this.player.collider;
@@ -43,7 +44,22 @@ export class Autopilot {
     }
   }
 
+  /** Where there is a platform on every row */
+  private get stairs(): [left: number, right: number] {
+    const { html, css } = this.scene['place'];
+    const isSecond = this.player === this.scene['player2'];
+    const { platforms } = isSecond && css ? css : html;
+    return [
+      Math.max(...platforms.map(({ x }) => x * 32)),
+      Math.min(...platforms.map(({ x, width }) => (x + width) * 32)),
+    ];
+  }
+
   climbTo(row: number) {
+    const [left, right] = this.stairs;
+    if (this.row !== row && (this.centre < left || this.centre > right)) {
+      this.walkTo(Math.min(Math.max(this.centre, left + 10), right - 10));
+    }
     for (let i = 0; i < 40 && this.row !== row; i += 1) {
       const key = this.row < row ? 'ArrowUp' : 'ArrowDown';
       this.game.press(key);
@@ -79,6 +95,8 @@ export class Autopilot {
       t => t.tagType === type
     );
     tags.forEach((text, i) => {
+      // With luck, the others are in the right order already
+      if (this.won) return;
       const index = left.findIndex(t => t.text === text);
       const [tag] = left.splice(index, 1);
       this.carry(tag, rows[i], x);

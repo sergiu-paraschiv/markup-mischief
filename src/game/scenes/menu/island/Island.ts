@@ -10,9 +10,9 @@ import {
 import type { AssetsMap } from '@engine/loaders';
 import { TickEvent } from '@engine/renderer';
 import type { GameMode } from '@game/progression';
-import { isUprightPhone, type Rect } from '@game/screen';
+import { getScreenKind, type Rect, type ScreenKind } from '@game/screen';
 import { DeviceSettings } from '@game/settings';
-import { Balloon, isPhone, Panel, Ribbon } from '@gui';
+import { Balloon, Panel, Ribbon } from '@gui';
 import CharacterSelectionManager, {
   AVAILABLE_CHARACTERS,
 } from '../../../CharacterSelectionManager';
@@ -20,7 +20,7 @@ import { CHARACTER_ASSET_MAP } from '../../../entities/characters/Player1';
 import Captain, { type WaitingPlace } from './Captain';
 import Chest from './Chest';
 import { HEIGHTS, type Ground } from './route';
-import { createScenery, HATCH, type ScreenKind } from './scenery';
+import { createScenery, HATCH } from './scenery';
 import { createShelves } from './shelves';
 import Still from './Still';
 
@@ -186,9 +186,6 @@ const DEPTH = {
 /** These open something, and he goes there from where he is */
 const CHOOSING_KEYS = ['Enter', ' ', 'Escape'];
 
-const getKind = (): ScreenKind =>
-  isUprightPhone() ? 'upright' : isPhone() ? 'sideways' : 'computer';
-
 const wantsNoMotion = () =>
   window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -248,7 +245,7 @@ const mix = (from: Vector, to: Vector, t: number) =>
  * the first moment. The captain runs there too.
  */
 export default class Island extends Node2D {
-  private kind = getKind();
+  private kind = getScreenKind();
   private scenery: Node2D | undefined;
   private chest: Chest | undefined;
   private readonly closedSigns = new Node2D();
@@ -311,7 +308,7 @@ export default class Island extends Node2D {
     }
     this.closeSign(place);
 
-    const kind = getKind();
+    const kind = getScreenKind();
     if (!this.scenery || kind !== this.kind) {
       this.kind = kind;
       this.scenery?.remove();

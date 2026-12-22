@@ -3,7 +3,8 @@ import { CharacterGrabEvent, Character, Player1 } from '@game/entities';
 import { TickEvent } from '@engine/renderer';
 import { KeyboardInputEvent, KeyAction } from '@engine/input';
 import { LevelProgressionManager, type GameMode } from '@game/progression';
-import type { Rect } from '@game/screen';
+import { getScreenKind, type Rect } from '@game/screen';
+import { DeviceSettings } from '@game/settings';
 import { CharacterSelectionManager } from '@game';
 import { LevelData, LevelsData } from './level/LevelData';
 import LEVELS_DATA from './level/levels.json';
@@ -11,6 +12,7 @@ import { LevelBuilder } from './level/LevelBuilder';
 import { WinConditionChecker } from './level/WinConditionChecker';
 import { PlayerTagInteraction } from './level/PlayerTagInteraction';
 import { GameUIManager } from './level/GameUIManager';
+import { createPlace, type LevelPlace } from './level/places';
 
 export interface LevelOptions {
   /**
@@ -30,9 +32,8 @@ export interface LevelOptions {
  * Handles common functionality for both HTML and CSS game modes
  */
 export default class GameLevelScene extends Scene {
-  /** Everything but the outermost rocks */
-  readonly focus: Rect = { x: 8, y: 4, width: 752, height: 504 };
-
+  private readonly place: LevelPlace;
+  private kind = getScreenKind();
   private currentLevel: LevelData;
   private mode: GameMode;
   private hasWon = false;
@@ -63,12 +64,33 @@ export default class GameLevelScene extends Scene {
     }
 
     this.currentLevel = level;
+    const { playStyle } = DeviceSettings.getInstance();
+    this.place = createPlace(mode, levelId, playStyle);
 
     this.run();
   }
 
+  /** What must be visible */
+  get focus(): Rect {
+    return this.place.arrangements[this.kind].focus;
+  }
+
+  /** To be called when the screen changes: a phone can be turned */
+  public adaptToScreen(): void {
+    const kind = getScreenKind();
+    if (kind !== this.kind) {
+      this.kind = kind;
+      this.uiManager?.arrange(kind);
+    }
+  }
+
   private async run() {
-    const levelBuilder = new LevelBuilder(this, this.currentLevel, this.mode);
+    const levelBuilder = new LevelBuilder(
+      this,
+      this.currentLevel,
+      this.mode,
+      this.place
+    );
     const players = levelBuilder.build();
     this.player1 = players.player1;
     this.player2 = players.player2;
@@ -84,6 +106,7 @@ export default class GameLevelScene extends Scene {
     this.uiManager = new GameUIManager(
       this,
       this.currentLevel,
+      this.place,
       this.options,
       () => this.changePlayer1Character(),
       this.mode === 'css',

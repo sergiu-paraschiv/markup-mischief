@@ -14,10 +14,8 @@ import {
   AVAILABLE_CHARACTERS,
   CharacterType,
 } from '@src/game/CharacterSelectionManager';
-import {
-  makeEdgeWall,
-  makePlatformWall,
-} from '@src/game/scenes/level/LevelBuilder';
+import { makePlatformWall } from '@src/game/scenes/level/LevelBuilder';
+import { makeEdgeWall } from '@src/game/scenes/level/walls';
 import { loadGameAssets } from '@tests/helpers/gameAssets';
 import { Game } from '@tests/helpers/game';
 import { expectGolden } from '@tests/helpers/golden';

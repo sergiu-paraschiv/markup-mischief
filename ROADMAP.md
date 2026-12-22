@@ -41,6 +41,7 @@ The choice is in the settings, and a switch on the server decides how the game s
 - Still open: the empty space around the platforms, mostly in HTML mode, where they take 10 of the 22 columns. A narrower board would make everything bigger, but needs new walls and scenery.
 - Full-screen mode.
 - A better way to show the solution board. It must always be on screen, and fully visible in every level.
+- A new place every ten levels, only in story mode, see [docs/level-layouts.md](docs/level-layouts.md). The first one, the jetty for HTML levels 1–10, is built. The other nine are not.
 - Done: a more readable pixel font with small letters (`src/game/entities/pixelFont.ts`). The big font for titles still has capitals only.
 
 ## Livelier levels

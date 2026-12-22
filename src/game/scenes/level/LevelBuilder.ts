@@ -1,132 +1,52 @@
 import { Scene, Vector } from '@engine/core';
-import { SpriteMash, SpriteMashData } from '@engine/elements';
-import { StaticBody } from '@engine/physics';
-import {
-  Character,
-  CaptainClownNose,
-  Tag,
-  Wall,
-  Platform,
-} from '@game/entities';
+import { Character, CaptainClownNose, Tag, Platform } from '@game/entities';
 import {
   LevelData,
   gridToPixel,
   generateRandomTagPositions,
-  HTML_PLATFORM_CONFIG,
-  CSS_LEFT_PLATFORM_CONFIG,
-  CSS_RIGHT_PLATFORM_CONFIG,
   PlatformConfig,
   PositionData,
 } from './LevelData';
 import { sortInReadingOrder } from './readingOrder';
+import { createCove, type LevelPlace } from './places';
 import { PLAYER_DEPTH, TAG_DEPTH, PLAYER_OUTLINE_DEPTH } from './constants';
-import BOARD_BACKGROUND_DATA from './Board_Background.json';
-import BOARD_CSS_BACKGROUND_OVERLAU_DATA from './Board_CSS_BackgroundOverlay.json';
 import CharacterSelectionManager from '../../CharacterSelectionManager';
-
-const LEVEL_WIDTH = 24;
-const LEVEL_HEIGHT = 16;
 
 type LevelMode = 'html' | 'css';
 
 /**
  * Builds and populates a level from level data.
  *
- * Uses platform configurations to automatically generate platforms and
- * determine valid tag positions. Platform layouts are defined in LevelData.ts.
+ * The scenery and the platforms come from the place, the tags get random
+ * positions on them.
  */
 export class LevelBuilder {
   private scene: Scene;
   private levelData: LevelData;
-  private mode: LevelMode;
   private htmlPlatformConfig: PlatformConfig;
   private cssPlatformConfig: PlatformConfig | undefined;
 
-  constructor(scene: Scene, levelData: LevelData, mode: LevelMode) {
+  constructor(
+    scene: Scene,
+    levelData: LevelData,
+    mode: LevelMode,
+    private readonly place: LevelPlace = createCove(mode)
+  ) {
     this.scene = scene;
     this.levelData = levelData;
-    this.mode = mode;
-
-    // Set platform configs based on mode
-    if (mode === 'html') {
-      this.htmlPlatformConfig = HTML_PLATFORM_CONFIG;
-    } else {
-      this.htmlPlatformConfig = CSS_LEFT_PLATFORM_CONFIG;
-      this.cssPlatformConfig = CSS_RIGHT_PLATFORM_CONFIG;
-    }
+    this.htmlPlatformConfig = place.html;
+    this.cssPlatformConfig = place.css;
   }
 
   /**
    * Builds the complete level including background, walls, platforms, tags, and player(s)
    */
   build(): { player1: Character; player2?: Character } {
-    this.buildBackground();
-    this.buildWalls();
+    this.place.build(this.scene);
     this.buildPlatforms();
     this.buildTags();
 
     return this.buildPlayers();
-  }
-
-  private buildBackground(): void {
-    const boardBg = SpriteMash.fromData(
-      BOARD_BACKGROUND_DATA as SpriteMashData
-    ).mergeStaticSprites('board');
-
-    this.scene.addChild(boardBg);
-    if (this.mode === 'css') {
-      this.scene.addChild(
-        SpriteMash.fromData(
-          BOARD_CSS_BACKGROUND_OVERLAU_DATA as SpriteMashData
-        ).mergeStaticSprites('board-css')
-      );
-    }
-  }
-
-  private buildWalls(): void {
-    // Left edge wall
-    this.scene.addChild(
-      makeEdgeWall(new Vector(0, 0), new Vector(32, 32 * LEVEL_HEIGHT))
-    );
-
-    // Right edge wall
-    this.scene.addChild(
-      makeEdgeWall(
-        new Vector(32 * (LEVEL_WIDTH - 1), 0),
-        new Vector(32, 32 * LEVEL_HEIGHT)
-      )
-    );
-
-    // Top edge wall
-    this.scene.addChild(
-      makeEdgeWall(new Vector(32, 0), new Vector(32 * LEVEL_WIDTH, 32))
-    );
-
-    // Bottom edge wall
-    this.scene.addChild(
-      makeEdgeWall(
-        new Vector(32, 32 * (LEVEL_HEIGHT - 1)),
-        new Vector(32 * LEVEL_WIDTH, 32)
-      )
-    );
-
-    // Bottom-right corner wall
-    this.scene.addChild(
-      makeEdgeWall(
-        new Vector(32 * (LEVEL_WIDTH - 4), 32 * (LEVEL_HEIGHT - 3)),
-        new Vector(32 * 3, 32 * 2)
-      )
-    );
-
-    if (this.mode === 'css') {
-      // Middle wall
-      this.scene.addChild(
-        makeEdgeWall(
-          new Vector(32 * 11, 0),
-          new Vector(32, 32 * (LEVEL_HEIGHT - 1))
-        )
-      );
-    }
   }
 
   private buildPlatforms(): void {
@@ -317,17 +237,6 @@ export class LevelBuilder {
     }
     return true;
   }
-}
-
-/**
- * Factory function to create solid edge walls
- */
-export function makeEdgeWall(position: Vector, size: Vector): StaticBody {
-  const body = new StaticBody(position);
-  body.addChild(new Wall(position, size));
-  body.setColliderDimensions(size);
-
-  return body;
 }
 
 /**

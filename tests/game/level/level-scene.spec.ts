@@ -76,7 +76,7 @@ describe('Playing with the keyboard only', () => {
   it('HTML level 1 can be won, is saved, and leads to the next level', async () => {
     const { scene, pilot, onNext, game } = play();
     expect(pilot.won).toBe(false);
-    pilot.solve(['<a>', 'text', '</a>'], 'html', [4, 2, 0], 320);
+    pilot.solve(['<a>', 'text', '</a>'], 'html', [2, 1, 0], 320);
     expect(scene['winChecker']!.getCurrentHtml()).toBe('<a> text </a>');
     expect(pilot.won).toBe(true);
 
@@ -93,6 +93,13 @@ describe('Playing with the keyboard only', () => {
     scene['uiManager']!.showWinMenu();
     expect(ui(scene)['winMenu']).toBe(next);
     expect(onNext).not.toHaveBeenCalled();
+  });
+
+  it('minimal mode can be won in the old place', () => {
+    DeviceSettings.getInstance().playStyle = 'minimal';
+    const { pilot } = play();
+    pilot.solve(['<a>', 'text', '</a>'], 'html', [4, 2, 0], 320);
+    expect(pilot.won).toBe(true);
   });
 
   it('CSS level 1 needs both characters', () => {
@@ -195,20 +202,20 @@ describe('Carrying tags', () => {
   });
 
   it('is not a win while the last tag is still in hand', () => {
+    seedRandom(2);
     const { pilot, scene, game } = play();
-    pilot.solve(['<a>', 'text'], 'html', [4, 2], 320);
+    pilot.solve(['<a>', 'text'], 'html', [2, 1], 320);
+    expect(pilot.won).toBe(false);
     const last = tags(scene).find(t => t.text === '</a>')!;
-    if (!pilot.won) {
-      pilot.climbTo(pilot['rowAt'](last.position.y + last.height));
-      pilot.walkTo(last.position.x + last.width / 2);
-      game.step(20);
-      game.tap(' ');
-      pilot.climbTo(0);
-      expect(scene['winChecker']!.isCorrect()).toBe(true);
-      expect(pilot.won).toBe(false);
-      game.tap(' ');
-      game.step(2);
-    }
+    pilot.climbTo(pilot['rowAt'](last.position.y + last.height));
+    pilot.walkTo(last.position.x + last.width / 2);
+    game.step(20);
+    game.tap(' ');
+    pilot.climbTo(0);
+    expect(scene['winChecker']!.isCorrect()).toBe(true);
+    expect(pilot.won).toBe(false);
+    game.tap(' ');
+    game.step(2);
     expect(pilot.won).toBe(true);
   });
 });
@@ -578,8 +585,16 @@ describe('GameLevelScene', () => {
 
   it('draws a whole HTML level, exactly', async () => {
     await expectGolden(
-      play('html', 1, true, true).game.canvas,
+      play('html', 11, true, true).game.canvas,
       'game/level-html'
+    );
+  });
+
+  it('draws a level without decoration in minimal mode, exactly', async () => {
+    DeviceSettings.getInstance().playStyle = 'minimal';
+    await expectGolden(
+      play('html', 1, true, true).game.canvas,
+      'game/level-minimal'
     );
   });
 
@@ -591,7 +606,7 @@ describe('GameLevelScene', () => {
   });
 
   it('draws the pause menu over it', async () => {
-    const paused = play('html', 1, true, true);
+    const paused = play('html', 11, true, true);
     paused.game.tap('Escape');
     await expectGolden(paused.game.canvas, 'game/menu-pause');
   });

@@ -1,12 +1,24 @@
-import { GlobalContext, Vector } from '@engine/core';
+import { Vector } from '@engine/core';
 import { AnimatedSprite, Node2D, Sprite, SpriteMash } from '@engine/elements';
-import type { AssetsMap, Texture } from '@engine/loaders';
+import type { Texture } from '@engine/loaders';
 import { Platform } from '@game/entities';
+import type { ScreenKind } from '@game/screen';
 import { crop } from '@gui';
+import {
+  animation,
+  getAsset,
+  ISLAND,
+  MERCHANT,
+  palm,
+  PIECE,
+  piece,
+  SHIP,
+  tile,
+  TILE,
+} from './pieces';
 import Sky, { HORIZON } from './Sky';
 import { getFittingTile, getPlaceInSheet, type TileTest } from './terrain';
 
-const TILE = 32;
 const COLUMNS = 55;
 const ROWS = 33;
 
@@ -26,9 +38,6 @@ const SEA_BED = 20;
 const JETTY = { left: 5.5, right: 17 };
 const CLIFFS = { left: 1, right: 52 };
 
-/** Which kind of screen the signs are made for */
-export type ScreenKind = 'computer' | 'sideways' | 'upright';
-
 /** Rows of rock end here. On upright phones the signs are higher. */
 const ROOMS = {
   computer: { beach: 10, hill: 7, hold: 23 },
@@ -36,105 +45,6 @@ const ROOMS = {
   upright: { beach: 2, hill: -6, hold: 19 },
 };
 type Rooms = (typeof ROOMS)[ScreenKind];
-
-const ISLAND = 'Palm Tree Island';
-const SHIP = 'Pirate Ship Decorations';
-const MERCHANT = 'Merchant Ship';
-
-const getAsset = (name: string) => GlobalContext.get<AssetsMap>('assets')[name];
-
-function tile(
-  asset: string,
-  tileset: string,
-  id: number,
-  x: number,
-  y: number
-): Sprite {
-  return new Sprite(
-    getAsset(asset).tilemaps[tileset].get(id),
-    new Vector(x, y)
-  );
-}
-
-function animation(
-  asset: string,
-  name: string,
-  x: number,
-  y: number,
-  speed = 1
-): AnimatedSprite {
-  const sprite = new AnimatedSprite(
-    getAsset(asset).animations[name],
-    new Vector(x, y)
-  );
-  sprite.animationSpeed = speed;
-  return sprite;
-}
-
-/** Things that don't move, but are frames of animations in their files */
-const PIECES = {
-  barrel: [SHIP, 'Other', 0],
-  roundBarrel: [SHIP, 'Other', 1],
-  blueBottle: [SHIP, 'Other', 2],
-  lyingBlueBottle: [SHIP, 'Other', 3],
-  greenBottle: [SHIP, 'Other', 4],
-  crate: [MERCHANT, 'Idle', 0],
-  strongBarrel: [MERCHANT, 'Idle 2', 0],
-} as const;
-
-/** All pieces are in the middle of a picture, and stand this far down in it */
-const PIECE = { center: 48, feet: 64 };
-
-function piece(
-  name: keyof typeof PIECES,
-  center: number,
-  bottom: number
-): Sprite {
-  const [asset, animationName, frame] = PIECES[name];
-  return new Sprite(
-    getAsset(asset).animations[animationName].frames[frame].texture,
-    new Vector(center - PIECE.center, bottom - PIECE.feet)
-  );
-}
-
-const PALMS = {
-  front: {
-    tileset: 'Palm Trees Front',
-    trunk: [9, 10],
-    roots: [12, 13],
-    crown: 'P Front',
-    crownHeight: 48,
-  },
-  back: {
-    tileset: 'Palm Trees Back',
-    trunk: [7, 8],
-    roots: [],
-    crown: 'P Back',
-    crownHeight: 64,
-  },
-};
-
-/** @param height Of the trunk, in tiles */
-function palm(
-  kind: keyof typeof PALMS,
-  column: number,
-  ground: number,
-  height: number,
-  speed: number
-): Node2D[] {
-  const { tileset, trunk, roots, crown, crownHeight } = PALMS[kind];
-  const x = Math.round(column * TILE);
-  const row = (tiles: number[], y: number) =>
-    tiles.map((id, i) => tile(ISLAND, tileset, id, x + i * TILE, y));
-  const top = ground - height * TILE;
-  const parts: Node2D[] = row(roots, ground);
-  for (let y = top; y < ground; y += TILE) {
-    parts.push(...row(trunk, y));
-  }
-  const leaves = `${ISLAND} Palm Tree`;
-  parts.push(animation(leaves, crown, x, top - crownHeight, speed));
-  return parts;
-}
 
 /** Light on the water */
 const GLITTER = [49, 50, 0, 51, 52, 53, 54, 55, 56, 57];

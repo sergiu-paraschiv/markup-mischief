@@ -1,0 +1,67 @@
+# Level layouts
+
+Ten places for the levels, a new one every ten levels, **only in story mode**. Minimal mode keeps today's place for all levels. All of them use the art the game already has.
+
+**Built so far:** the jetty (HTML 1–10), in `src/game/scenes/level/places/`. The other nine are pictures from a prototype.
+
+![All ten places, HTML on the left and CSS on the right](level-layouts/overview.png)
+
+## The idea
+
+Today all 100 levels share one place, with a solution board of 300 × 260 pixels. The first levels need far less than that, so they are small for no reason. Here every place is only as big as its ten levels need, and the game zooms in.
+
+The places tell a journey: from the jetty over the island for HTML, then across the sea and through the ship to the treasure for CSS.
+
+| Levels     | Place                                           | Platforms                          | Board                 | Bigger than today |
+| ---------- | ----------------------------------------------- | ---------------------------------- | --------------------- | ----------------- |
+| HTML 1–10  | [The jetty](level-layouts/html-1.png)           | 3 rows, like stairs                | Small, right          | 59%               |
+| HTML 11–20 | [The beach](level-layouts/html-2.png)           | 4 rows, a pyramid                  | Left                  | 49%               |
+| HTML 21–30 | [The cave](level-layouts/html-3.png)            | 5 rows on chains, some with a gap  | Tall, right           | 41%               |
+| HTML 31–40 | [The lookout](level-layouts/html-4.png)         | 5 rows, zigzag, high above the sea | Wide, right           | 32%               |
+| HTML 41–50 | [The temple](level-layouts/html-5.png)          | 6 long rows between two pillars    | Large, right, at dusk | 26%               |
+| CSS 1–10   | [Two sandbanks](level-layouts/css-1.png)        | 3 rows on each side                | Wide, in the middle   | 43%               |
+| CSS 11–20  | [On deck](level-layouts/css-2.png)              | 4 rows on each side of the mast    | It is the sail        | 26%               |
+| CSS 21–30  | [The hold](level-layouts/css-3.png)             | HTML upstairs, CSS downstairs      | Right                 | 20%               |
+| CSS 31–40  | [The gun deck](level-layouts/css-4.png)         | Two floors with 4 rows each        | Left                  | 13%               |
+| CSS 41–50  | [The treasure chamber](level-layouts/css-5.png) | 8 rows on each side                | Large, in the middle  | 14%               |
+
+"Bigger" is the size of tags and characters on a screen of 1366 × 768. The first and the last place, today and new:
+
+![Today on the left, new on the right](level-layouts/compare.png)
+
+## Rules for all of them
+
+- The solution board is always on screen, fully visible, and never covers a tag.
+- The Menu button, the tabs, the sign and the trail stay equally big on a computer, whatever the zoom is.
+- Rows are one tile apart. The characters can't jump much higher.
+- The scenery goes on outside the picture, so wide screens show more of it instead of black sides.
+
+## What was checked
+
+- **Space:** the tags of all 100 levels fit, both mixed up and in the right order. They would still fit if they were 1.7 times as big.
+- **Jumps:** every row can be reached from the one below, tried with the real physics of the game (70 jumps).
+- **The jetty, in the game:** a whole level played by a test, turning a phone, and a WebKit from January 2021.
+- **Not checked for the other nine:** playing a whole level, and older browsers.
+
+## Phones
+
+Upright, the board moves above the platforms, and everything is about twice as big as today. This is drawn for three places so far.
+
+![Three places on an upright phone](level-layouts/phones-upright.png)
+
+On its side, a phone gains up to 36% in the first places. The last two CSS places are not bigger than today (3 to 4% smaller), and the buttons get crowded in some places.
+
+![Four places on a phone on its side](level-layouts/phones-sideways.png)
+
+Two things to solve when building them:
+
+- (Solved for the jetty.) The tabs and the Menu button could move to the free space next to the level.
+- The game is meant to show bigger tags on phones, but that has no effect today: `Tag.ts` sets a scale that `HighResText` ignores. All places have room for it.
+
+## Building them
+
+- A level reads its place from data: `LevelPlace` has the platforms, the size of the solution page, the scenery, and where everything is on a computer, on a phone on its side and on an upright phone. `createPlace()` chooses the place, `cove.ts` is today's place, `jetty.ts` the first new one.
+- For the next place, take its platforms and scenery from `prototypes/level-layouts/`, and add it to `createPlace()` and to `tests/game/level/places.spec.ts`.
+- The other levels keep today's place until theirs is ready.
+
+To walk around in the places, see the [prototype](../prototypes/level-layouts/README.md).

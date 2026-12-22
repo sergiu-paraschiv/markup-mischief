@@ -1,0 +1,52 @@
+import type { Scene, Vector } from '@engine/core';
+import type { Node2D } from '@engine/elements';
+import type { Rect, ScreenKind } from '@game/screen';
+import type { PlatformConfig } from '../LevelData';
+
+/** Where a control goes. What stays there if its size changes is `anchor`. */
+export interface Spot {
+  x: number;
+  y: number;
+  /** From 0, the left or upper side, to 1, the right or lower one */
+  anchor: readonly [x: number, y: number];
+}
+
+/** Where everything around the platforms is, in pixels of the scene */
+export interface Arrangement {
+  /** What must be visible */
+  focus: Rect;
+  /** The upper left corner of the solution board */
+  board: Vector;
+  tabs: Spot;
+  menuButton: Spot;
+  levelName: Spot;
+  trail: Spot & { width: number };
+  /**
+   * How much bigger than their art the controls are. The bigger the focus is,
+   * the smaller is everything on the screen, and the bigger this has to be.
+   */
+  controlScale: number;
+  /** The same for the pause menu and the win menu, if they fit */
+  menuScale: number;
+  /** The menus are in the middle of this */
+  menuArea: Rect;
+}
+
+/** The scenery of a level, and how everything in it is arranged */
+export interface LevelPlace {
+  html: PlatformConfig;
+  /** Only for levels with CSS */
+  css?: PlatformConfig;
+  /** The page on the solution board. All solutions must fit. */
+  page: Vector;
+  /** Adds the scenery and what stops the characters, but no platforms */
+  build(scene: Scene): void;
+  /** What holds the board. It moves with it, and is behind the ground. */
+  holder?: Node2D;
+  arrangements: Record<ScreenKind, Arrangement>;
+}
+
+export const anchored = (
+  { x, y, anchor }: Spot,
+  { width, height }: Pick<Rect, 'width' | 'height'>
+) => ({ x: x - anchor[0] * width, y: y - anchor[1] * height });

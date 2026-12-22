@@ -4,6 +4,8 @@ import { Vector } from '@engine/core';
 import { HtmlPreview } from '@game/entities';
 import { LEVELS } from '@game/scenes';
 import type { LevelData } from '@src/game/scenes/level/LevelData';
+import { createPlace } from '@src/game/scenes/level/places';
+import { loadGameAssets } from '@tests/helpers/gameAssets';
 import { pixelAt } from '@tests/helpers/pixels';
 
 // Real rasterizeHTML by default; single tests replace it to look at the input.
@@ -75,15 +77,23 @@ describe('HtmlPreview', () => {
   it('has room for the solution of every level', async () => {
     stub();
     const page = document.createElement('iframe');
-    page.style.cssText = 'width: 1200px; height: 1040px; border: 0';
     document.body.appendChild(page);
+    await loadGameAssets();
     const levels = [...LEVELS.htmlLevels, ...LEVELS.cssLevels];
     const tooBig: string[] = [];
     expect(levels).toHaveLength(100);
 
     for (const level of levels) {
       const css = (level as LevelData).css?.tags.join(' ') ?? '';
-      new HtmlPreview(v(0, 0), v(300, 260), level.html.tags.join(' '), css);
+      // It is drawn four times as big
+      const { page: size } = createPlace(
+        css ? 'css' : 'html',
+        level.id,
+        'story'
+      );
+      const [width, height] = [4 * size.width, 4 * size.height];
+      page.style.cssText = `width: ${width}px; height: ${height}px; border: 0`;
+      new HtmlPreview(v(0, 0), size, level.html.tags.join(' '), css);
       const doc = page.contentDocument!;
       doc.open();
       doc.write(lastHtml());
@@ -109,7 +119,8 @@ describe('HtmlPreview', () => {
       });
 
       const fits = boxes.every(
-        ({ left, right, bottom }) => left > 0 && right < 1200 && bottom < 1040
+        ({ left, right, bottom }) =>
+          left > 0 && right < width && bottom < height
       );
       if (boxes.length === 0 || !fits) {
         tooBig.push(`${css && 'CSS '}${level.id} ${level.name}`);

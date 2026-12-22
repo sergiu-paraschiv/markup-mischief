@@ -175,6 +175,9 @@ export class AppComponent implements AfterViewInit, OnDestroy {
     if (width === 0 || height === 0) return;
 
     const isLevel = this.scene instanceof GameLevelScene;
+    if (this.scene instanceof GameLevelScene) {
+      this.scene.adaptToScreen();
+    }
     const { canvas, view, zoom, touchButtons } = fitScreen(
       { width, height },
       getFocus(this.scene, this.viewport),
