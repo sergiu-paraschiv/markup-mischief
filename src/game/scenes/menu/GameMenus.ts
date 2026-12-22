@@ -132,11 +132,19 @@ export class GameMenus {
     }
   }
 
+  private countFinished(): Record<GameMode, number> {
+    // Before logging in, nobody knows who it is
+    const count = (mode: GameMode) =>
+      AuthStateManager.isAuthenticated ? this.nextLevel(mode) - 1 : 0;
+    return { html: count('html'), css: count('css') };
+  }
+
   /** @param line What the captain says next to it */
   private show(scene: SignScene, place: Place, line: string): void {
     const settings = DeviceSettings.getInstance();
     if (settings.playStyle === 'story' && !settings.isSceneryTooSlow) {
       this.island ??= this.createIsland();
+      this.island.finished = this.countFinished();
       scene.standOn(this.island, place, line);
     } else {
       this.leaveIsland();
@@ -443,10 +451,7 @@ export class GameMenus {
   }
 
   private openProfile(message?: string): void {
-    const done = {
-      html: this.nextLevel('html') - 1,
-      css: this.nextLevel('css') - 1,
-    };
+    const done = this.countFinished();
     const items: MenuItem[] = message ? [text(message)] : [];
     items.push(text(shorten(AuthStateManager.userEmail ?? '')), {
       type: 'custom',

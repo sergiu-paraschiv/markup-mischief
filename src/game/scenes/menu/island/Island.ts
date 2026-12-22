@@ -8,7 +8,8 @@ import {
   MouseInputEvent,
 } from '@engine/input';
 import type { AssetsMap } from '@engine/loaders';
-import { globalRenderCache, TickEvent } from '@engine/renderer';
+import { TickEvent } from '@engine/renderer';
+import type { GameMode } from '@game/progression';
 import { isUprightPhone, type Rect } from '@game/screen';
 import { DeviceSettings } from '@game/settings';
 import { Balloon, isPhone, Panel, Ribbon } from '@gui';
@@ -19,6 +20,8 @@ import { CHARACTER_ASSET_MAP } from '../../../entities/characters/Player1';
 import Captain, { type WaitingPlace } from './Captain';
 import { HEIGHTS, type Ground } from './route';
 import { createScenery, HATCH, type ScreenKind } from './scenery';
+import { createShelves } from './shelves';
+import Still from './Still';
 
 export type Place = 'jetty' | 'beach' | 'hill' | 'settings' | 'profile';
 
@@ -156,7 +159,13 @@ const BALLOON_MAX_WIDTH = 130;
 /** With more lines it would be a tower */
 const BALLOON_MAX_LINES = 3;
 
+/** From the lower shelf to the ground, high enough for the captain to speak */
+const SHELF_HEIGHT = 74;
+/** From the shelves to the sign */
+const SHELF_DISTANCE = 6;
+
 const DEPTH = {
+  shelves: 4,
   signs: 5,
   openSign: 10,
   characters: 20,
@@ -201,46 +210,6 @@ function createPosts(sign: Rect, ground: number): Node2D {
   return posts;
 }
 
-/** Drawn once, and then only a picture: it gets no input and has no buttons */
-class Still extends Node2D {
-  private static nextId = 0;
-
-  /** @param id The same for things that look the same */
-  constructor(
-    position: Vector,
-    private readonly content: Node2D,
-    private readonly id = `${Still.nextId++}`
-  ) {
-    super(position);
-    content.position = new Vector();
-    this.addChild(content);
-    this.cacheable = true;
-  }
-
-  override get cacheKey(): string {
-    return `island-still:${this.id}`;
-  }
-
-  /** For pictures that nothing else will show again */
-  public forget(): void {
-    this.remove();
-    globalRenderCache.invalidate(this.cacheKey);
-  }
-
-  /** Nothing in it hears about keys, clicks or time */
-  override dispatchEvent(): void {
-    return;
-  }
-
-  override get width(): number {
-    return this.content.width;
-  }
-
-  override get height(): number {
-    return this.content.height;
-  }
-}
-
 /** What a place shows while its menu is closed: a board with its name */
 function createClosedSign(area: Rect, info: PlaceInfo) {
   const { x, y, width, height } = area;
@@ -283,6 +252,9 @@ export default class Island extends Node2D {
   private captain: Captain | undefined;
   /** What he says when he has arrived */
   private line: string | undefined;
+  private shelves: Still | undefined;
+  /** How many levels of each mode are finished. Decides about the treasure. */
+  public finished: Record<GameMode, number> = { html: 0, css: 0 };
   /** `none` if there is no space for it */
   private balloon: Balloon | 'none' | undefined;
   private screen: Rect | undefined;
@@ -342,6 +314,7 @@ export default class Island extends Node2D {
     this.addChild(sign, DEPTH.openSign);
     this.placeSign();
     this.placeCharacters();
+    this.placeShelves();
     this.sendCaptain(place);
 
     this.updateClosedSigns(this.leavingSign && oldPlace);
@@ -470,6 +443,7 @@ export default class Island extends Node2D {
       this.closedSigns,
       this.posts,
       this.characters,
+      this.shelves,
       this.captain,
     ].forEach(part => part?.remove());
   }
@@ -514,7 +488,11 @@ export default class Island extends Node2D {
 
     // Usually in the middle: the sign, the captain and a bit of the ground
     const usual = this.getUsualSign(place);
-    const top = usual.y - margin;
+    const hasShelvesAbove = this.kind === 'upright' && place === 'profile';
+    const top =
+      usual.y -
+      margin -
+      (hasShelvesAbove ? this.shelves!.height + SHELF_DISTANCE : 0);
     const bottom = getHeight(place) + GROUND_HEIGHT;
     const middleX =
       usual.x + (usual.width + (captainOn === 'right' ? beside : -beside)) / 2;
@@ -618,6 +596,31 @@ export default class Island extends Node2D {
         }
       }
     );
+  }
+
+  /** The treasure is beside the profile, or above it on upright phones */
+  private placeShelves(): void {
+    this.shelves?.remove();
+    const shelves = createShelves(this.finished);
+    const { width, height } = shelves;
+    const sign = this.getUsualSign('profile');
+    if (this.kind === 'upright') {
+      // A sign with more on it than usual needs the space itself
+      const isCovered =
+        this.place === 'profile' && this.sign!.height > sign.height;
+      shelves.isVisible = !isCovered;
+      shelves.position = new Vector(
+        Math.round(sign.x + (sign.width - width) / 2),
+        sign.y - SHELF_DISTANCE - height
+      );
+    } else {
+      shelves.position = new Vector(
+        sign.x - SHELF_DISTANCE - width,
+        getHeight('profile') - SHELF_HEIGHT - height
+      );
+    }
+    this.shelves = shelves;
+    this.addChild(shelves, DEPTH.shelves);
   }
 
   private getWaitingPlace(place: Place): WaitingPlace {

@@ -15,6 +15,7 @@ import Captain, {
   LONGEST_WALK_MS,
   type WaitingPlace,
 } from '@src/game/scenes/menu/island/Captain';
+import { createShelves } from '@src/game/scenes/menu/island/shelves';
 import {
   createScenery,
   GROUND,
@@ -844,6 +845,126 @@ describe('What the captain says', () => {
     await vi.waitFor(() => expect(page.names()).toContain('Map'));
     page.game.step(2);
     expect(wordsOf(page)).toBe('Where to?');
+  });
+});
+
+describe('The shelves with treasure', () => {
+  /** Found pieces have their colours, the others are shadows */
+  const lookAt = (shelves: Node2D) => {
+    const pieces = Query.childrenByType(Sprite, shelves).filter(
+      ({ parent, height }) => height > 10 && parent === shelves.children[0]
+    );
+    expect(pieces).toHaveLength(10);
+    const isFound = pieces.map(({ fillColor }) => !fillColor);
+    const count = (from: number) => {
+      const row = isFound.slice(from, from + 5);
+      const found = row.filter(Boolean).length;
+      // From the left, without gaps
+      expect(row).toEqual(row.map((_, i) => i < found));
+      return found;
+    };
+    return { html: count(0), css: count(5) };
+  };
+  const shelvesOf = (page: Page) => page.island!['shelves']!;
+
+  it.each([
+    { html: 0, css: 0, found: { html: 0, css: 0 } },
+    { html: 9, css: 10, found: { html: 0, css: 1 } },
+    { html: 49, css: 25, found: { html: 4, css: 2 } },
+    { html: 50, css: 50, found: { html: 5, css: 5 } },
+  ])('have $found for $html and $css levels', ({ html, css, found }) => {
+    expect(lookAt(createShelves({ html, css }))).toEqual(found);
+  });
+
+  it('are drawn again only when something was found', () => {
+    const key = (html: number) => createShelves({ html, css: 3 }).cacheKey;
+    expect(key(12)).toBe(key(19));
+    expect(key(20)).not.toBe(key(19));
+  });
+
+  it.each(['computer', 'sideways', 'upright'] as const)(
+    'can be seen next to the profile, and cover nothing: %s',
+    async device => {
+      useDevice(device);
+      const page = await start();
+      page.arrive();
+      await page.open(...OPEN.profile);
+      page.arrive();
+      const shelves = shelvesOf(page);
+      expect(shelves.isVisible).toBe(true);
+      expect(lookAt(shelves)).toEqual({ html: 2, css: 0 });
+
+      const { x, y, width, height } = page.scene.focus;
+      // Phones on their side show more: a small one is 667 x 375
+      const more =
+        device === 'sideways' ? ((height * 667) / 375 - width) / 2 : 0;
+      const area = {
+        left: shelves.position.x,
+        top: shelves.position.y,
+        right: shelves.position.x + shelves.width,
+        bottom: shelves.position.y + shelves.height,
+      };
+      expect(area.left).toBeGreaterThanOrEqual(x - more);
+      expect(area.top).toBeGreaterThanOrEqual(y);
+      expect(area.right).toBeLessThanOrEqual(x + width);
+
+      const covers = (other: Node2D, top = other.position.y) => {
+        const { x: left } = other.position;
+        return (
+          area.right > left &&
+          area.left < left + other.width &&
+          area.bottom > top &&
+          area.top < top + other.height
+        );
+      };
+      expect(covers(page.island!['sign']!)).toBe(false);
+      const balloon = balloonOf(page);
+      if (balloon) expect(covers(balloon)).toBe(false);
+      expect(area.bottom).toBeLessThan(captainOf(page).position.y - 28);
+    }
+  );
+
+  it('are empty again after starting over', async () => {
+    const page = await start();
+    await page.open(...OPEN.profile);
+    expect(lookAt(shelvesOf(page))).toEqual({ html: 2, css: 0 });
+    await page.open('Reset HTML', 'Cancel');
+    page.find('Reset HTML').click();
+    await vi.waitFor(() => expect(page.names()).toContain('Log out'));
+    expect(lookAt(shelvesOf(page))).toEqual({ html: 0, css: 0 });
+  });
+
+  it('do not show the treasure of somebody who has logged out', async () => {
+    const page = await start();
+    expect(lookAt(shelvesOf(page))).toEqual({ html: 2, css: 0 });
+    await page.open('Log out', 'Register');
+    expect(lookAt(shelvesOf(page))).toEqual({ html: 0, css: 0 });
+  });
+
+  it('make room for a big sign on upright phones', async () => {
+    useDevice('upright');
+    vi.spyOn(
+      LevelProgressionManager.prototype,
+      'getCurrentLevelForMode'
+    ).mockReturnValue(30);
+    vi.spyOn(
+      LevelProgressionManager.prototype,
+      'resetProgressForMode'
+    ).mockImplementation(async () => false);
+    const page = await start();
+    await page.open('Profile', 'Reset CSS');
+    expect(shelvesOf(page).isVisible).toBe(true);
+    await page.open('Reset CSS', 'Cancel');
+    page.find('Reset CSS').click();
+    // With the message, the sign needs one line more
+    await vi.waitFor(() => expect(page.names()).toContain('Log out'));
+    expect(shelvesOf(page).isVisible).toBe(false);
+  });
+
+  it('go away with the island on a slow computer', async () => {
+    const page = await start();
+    page.game.step(60, 100);
+    expect(shelvesOf(page).parent).toBeUndefined();
   });
 });
 

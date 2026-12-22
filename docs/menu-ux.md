@@ -155,7 +155,7 @@ _Main alternative:_ the player steers the captain with the arrows and stands in 
 | ![](menu-ux/main-sideways.png) | ![](menu-ux/main-upright.png) |
 | ![](menu-ux/map-sideways.png)  | ![](menu-ux/map-upright.png)  |
 
-It is the same world and the same signs, only shown bigger. Upright, the signs are narrower, so that they can be shown as big as possible. The captain stands below the sign instead of next to it, and the map has 5 levels per row instead of 10. The level buttons on the map are at least 45 pixels apart on these two screens, which is enough for a finger. On a smaller phone it can be less. Phones leave out the speech balloons, and the treasure shelves where there is no space.
+It is the same world and the same signs, only shown bigger. Upright, the signs are narrower, so that they can be shown as big as possible. The captain stands below the sign instead of next to it, and the map has 5 levels per row instead of 10. The level buttons on the map are at least 45 pixels apart on these two screens, which is enough for a finger. On a smaller phone it can be less. Phones leave out the speech balloons.
 
 More pictures: login ([sideways](menu-ux/login-sideways.png), [upright](menu-ux/login-upright.png)), settings ([sideways](menu-ux/settings-sideways.png), [upright](menu-ux/settings-upright.png)), profile ([sideways](menu-ux/profile-sideways.png), [upright](menu-ux/profile-upright.png)).
 
@@ -306,7 +306,7 @@ Each step is useful without the next one.
 3. **The map**, still on a plain background, and the trail in the levels. _Done, see [below](#step-3-as-built)._
 4. **The world, without walking.** _Done, see [below](#step-4-as-built)._ The island behind the signs, and the camera.
 5. **The captain walks.** _Done, see [below](#step-5-as-built)._
-6. **Extras:** treasure, balloons, more life in the scenery. _Balloons are done, see [below](#step-6-as-built-so-far)._
+6. **Extras:** treasure, balloons, more life in the scenery. _Balloons and treasure are done, see [below](#step-6-as-built-so-far)._
 
 After step 3 the course has everything it needs. If the walks turn out to be annoying, you can stop after step 4.
 
@@ -358,7 +358,14 @@ After step 3 the course has everything it needs. If the walks turn out to be ann
 - **A balloon never covers a sign and is always completely visible.** The app tells the island how much of it the screen shows. If the space beside the sign is too small, a line gets up to three rows, and after that there is no balloon. A test tries every line next to every sign, in windows of all widths.
 - Phones have no balloons, as planned.
 
-Still to do: shelves with treasure in Profile, and more life on the island.
+**Shelves with treasure**
+
+- `shelves.ts`: one shelf for HTML and one for CSS, with a piece for every ten levels. Missing pieces are shadows.
+- **They are on the left, above the captain**, not on the right as in the picture. Since the signs are shown bigger, only half of them would be visible there on a usual laptop.
+- **Phones have them too.** Held upright, they are above the sign. If the sign needs that space itself, for a message, they go away.
+- Both shelves are one picture, which is drawn again only when there is another piece.
+
+Still to do: more life on the island.
 
 ## Decided
 
