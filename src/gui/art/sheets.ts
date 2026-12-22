@@ -130,6 +130,10 @@ const PLACES = [
   [24, 1, 57, 1],
 ];
 
+/**
+ * One pixel of the scroll is grey in the Aseprite file by mistake. Only that
+ * colour is painted over, so that the file can be corrected.
+ */
 const SPECK = { x: 472, y: 107 };
 const SCROLL_COLOR = '#de9970';
 
@@ -153,8 +157,14 @@ export function cut(
         }
       }
     }
-    // One pixel of the scroll is white by mistake
-    context.fillStyle = SCROLL_COLOR;
-    context.fillRect(SPECK.x - x, SPECK.y - y, 1, 1);
+    const left = SPECK.x - x;
+    const top = SPECK.y - y;
+    if (left >= 0 && top >= 0 && left < width && top < height) {
+      const [red, , blue] = context.getImageData(left, top, 1, 1).data;
+      if (red === blue) {
+        context.fillStyle = SCROLL_COLOR;
+        context.fillRect(left, top, 1, 1);
+      }
+    }
   });
 }

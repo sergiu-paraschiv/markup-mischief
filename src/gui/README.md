@@ -10,6 +10,9 @@ http://localhost:4300. Each page also shows how to use its control.
 
 - `art/` cuts the pictures of the art pack into frames, ribbons, bars and so
   on. Nothing else should know where something is on the sheets.
+  All of it comes from the Aseprite files, through `AssetsLoader`. Paint in
+  those files and the controls change too. Moving or renumbering tiles needs a
+  change in `art/` as well. The PNG copies in `Sprites` are never loaded.
 - `text/`, `layout/`, `panels/` and `controls/` are what a menu is made of.
 
 ## Rules for controls

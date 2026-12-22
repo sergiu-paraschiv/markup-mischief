@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { GlobalContext, Scene, Vector } from '@engine/core';
 import type { Node2D } from '@engine/elements';
 import { DeviceSettings, type FontStyle } from '@game/settings';
@@ -11,7 +12,8 @@ export const useDevice = (device: 'computer' | 'phone') =>
 
 export async function setUpGui(font: FontStyle = 'pixel') {
   await loadGameAssets();
-  DeviceSettings.getInstance().font = font;
+  // Setting it would save it, and the next test file would start with it
+  vi.spyOn(DeviceSettings.getInstance(), 'font', 'get').mockReturnValue(font);
 }
 
 /** Puts a control on a real page, where it can be clicked */
