@@ -17,7 +17,9 @@ import { nameOf } from '@tests/helpers/gui';
 import { StepTrail, Text } from '@gui';
 import { seedRandom } from '@tests/helpers/random';
 
-vi.mock('rasterizehtml', () => ({ drawHTML: vi.fn(async () => undefined) }));
+vi.mock('rasterizehtml', () => ({
+  drawHTML: vi.fn(async () => ({ image: new Image(), errors: [] })),
+}));
 
 const PLAYER = { email: 'player@example.test', password: 'password' };
 

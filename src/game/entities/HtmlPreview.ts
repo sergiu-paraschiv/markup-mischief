@@ -2,12 +2,39 @@ import { drawHTML } from 'rasterizehtml';
 import { Vector } from '@engine/core';
 import { Node2D } from '@engine/elements';
 
+const PICTURE = '/sample-img.png';
+
+/**
+ * WebKit of 2020 says that a page is ready to be drawn when the pictures in it
+ * may still be missing, and nothing tells when they arrive. So pages with a
+ * picture have a second, tiny one below the part that is shown. All of them
+ * arrive together, and until then this one is magenta, which has no green.
+ * It costs some milliseconds, so other browsers go without.
+ */
+const picturesMayArriveLate = () => navigator.vendor.startsWith('Apple');
+const MARK_SIZE = 4;
+const MARK_CSS = (top: number) => `
+            html::after {
+              content: '';
+              position: absolute;
+              left: 0;
+              top: ${top}px;
+              width: ${MARK_SIZE}px;
+              height: ${MARK_SIZE}px;
+              z-index: 2147483647;
+              background: #ff00ff url("${PICTURE}");
+            }`;
+const WAIT_MS = 20;
+const MAX_WAITS = 100;
+
 export default class HtmlPreview extends Node2D {
   private _size: Vector;
   private htmlContent: string;
   private cssContent: string;
   private previewCanvas: HTMLCanvasElement;
   private context: CanvasRenderingContext2D;
+  /** Counts up, so that a drawing knows when a newer one has replaced it */
+  private drawing = 0;
 
   constructor(position: Vector, size: Vector, html: string, css = '') {
     super();
@@ -45,18 +72,14 @@ export default class HtmlPreview extends Node2D {
   }
 
   public async renderHtml(): Promise<void> {
-    // Clear the canvas (using internal resolution)
-    this.context.clearRect(
-      0,
-      0,
-      this.previewCanvas.width,
-      this.previewCanvas.height
-    );
+    const drawing = ++this.drawing;
+    const { width, height } = this.previewCanvas;
 
     const finalHTML = this.htmlContent.replace(
       /<img\/>/g,
-      '<img src="/sample-img.png" />'
+      `<img src="${PICTURE}" />`
     );
+    const hasMark = finalHTML.includes(PICTURE) && picturesMayArriveLate();
 
     // Wrap HTML in a minimal document with basic styling
     // Scale all dimensions by 4x to match internal canvas resolution
@@ -106,7 +129,9 @@ export default class HtmlPreview extends Node2D {
               line-height: 1.4;
             }
 
-            /* User-provided CSS */
+            ${hasMark ? MARK_CSS(height) : ''}
+
+            /* User-provided CSS. Last, because it may lack closing braces. */
             ${scaledCSS}
           </style>
         </head>
@@ -114,15 +139,46 @@ export default class HtmlPreview extends Node2D {
       </html>
     `;
 
+    let image: HTMLImageElement | undefined;
     try {
-      // Use internal resolution for high-quality rendering
-      await drawHTML(wrappedHtml, this.previewCanvas, {
-        width: this.previewCanvas.width,
-        height: this.previewCanvas.height,
+      // Not drawn on the preview itself: it may not be ready, or outdated
+      const probe = document.createElement('canvas');
+      probe.width = probe.height = 1;
+      const result = await drawHTML(wrappedHtml, probe, {
+        width,
+        height: hasMark ? height + MARK_SIZE : height,
         executeJs: false,
       });
+      image = result.image;
+
+      // A picture that could not be loaded never arrives
+      if (hasMark && result.errors.length === 0) {
+        for (let i = 0; i < MAX_WAITS; i++) {
+          if (drawing !== this.drawing || this.hasArrived(image, probe)) break;
+          await new Promise(resolve => setTimeout(resolve, WAIT_MS));
+        }
+      }
     } catch (error) {
       console.error('Error rendering HTML with rasterizehtml:', error);
+    }
+
+    if (drawing !== this.drawing) return;
+    // The old content stays until here, so nothing flickers
+    this.context.clearRect(0, 0, width, height);
+    if (image) {
+      this.context.drawImage(image, 0, 0);
+    }
+  }
+
+  /** Whether the pictures in the page are there, see MARK_CSS */
+  private hasArrived(page: HTMLImageElement, probe: HTMLCanvasElement) {
+    const context = probe.getContext('2d')!;
+    context.clearRect(0, 0, 1, 1);
+    context.drawImage(page, 0, -this.previewCanvas.height);
+    try {
+      return context.getImageData(0, 0, 1, 1).data[1] > 0;
+    } catch {
+      return true; // This browser does not let us look
     }
   }
 

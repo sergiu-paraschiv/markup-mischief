@@ -21,7 +21,9 @@ import { Game } from '@tests/helpers/game';
 import { loadGameAssets } from '@tests/helpers/gameAssets';
 import { seedRandom } from '@tests/helpers/random';
 
-vi.mock('rasterizehtml', () => ({ drawHTML: vi.fn(async () => undefined) }));
+vi.mock('rasterizehtml', () => ({
+  drawHTML: vi.fn(async () => ({ image: new Image(), errors: [] })),
+}));
 
 const LEVEL: Rect = { x: 8, y: 4, width: 752, height: 504 };
 const ALL = { width: 768, height: 512 };

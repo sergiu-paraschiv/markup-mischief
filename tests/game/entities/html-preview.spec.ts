@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { drawHTML } from 'rasterizehtml';
 import { Vector } from '@engine/core';
 import { HtmlPreview } from '@game/entities';
@@ -11,7 +11,37 @@ vi.mock('rasterizehtml', { spy: true });
 const draw = vi.mocked(drawHTML);
 const v = (x: number, y: number) => new Vector(x, y);
 const lastHtml = () => draw.mock.lastCall![0];
-const stub = () => draw.mockResolvedValue({} as never);
+const result = (image = new Image(), errors: unknown[] = []) =>
+  ({ image, errors }) as never;
+const stub = () => draw.mockResolvedValue(result());
+
+type Color = [number, number, number];
+const RED: Color = [255, 0, 0];
+const BLUE: Color = [0, 0, 255];
+const MAGENTA: Color = [255, 0, 255];
+const WHITE: Color = [255, 255, 255];
+
+/** A drawn page for a preview of 10 by 10, with the mark below what is shown */
+function fakePage(color: Color, mark: Color) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 40;
+  canvas.height = 44;
+  const paint = (color: Color, mark: Color) => {
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = `rgb(${color.join()})`;
+    context.fillRect(0, 0, 40, 40);
+    context.fillStyle = `rgb(${mark.join()})`;
+    context.fillRect(0, 40, 4, 4);
+  };
+  paint(color, mark);
+  return { image: canvas as unknown as HTMLImageElement, paint };
+}
+
+const useWebKit = () =>
+  vi.spyOn(navigator, 'vendor', 'get').mockReturnValue('Apple Computer, Inc.');
+const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+const shown = (preview: HtmlPreview) =>
+  pixelAt(preview.attachedDOM as HTMLCanvasElement, 5, 5);
 
 afterEach(() => draw.mockReset());
 
@@ -27,10 +57,11 @@ describe('HtmlPreview', () => {
     ]);
     expect(preview.position).toEqual(v(1, 2));
     expect(preview.size).toEqual(v(300, 260));
-    expect(draw.mock.lastCall!.slice(1)).toEqual([
-      canvas,
-      { width: 1200, height: 1040, executeJs: false },
-    ]);
+    expect(draw.mock.lastCall![2]).toEqual({
+      width: 1200,
+      height: 1040,
+      executeJs: false,
+    });
   });
 
   it('puts the HTML in the body, with a real picture for <img/>', () => {
@@ -133,5 +164,133 @@ describe('HtmlPreview', () => {
       10_000
     );
     expect(pixelAt(canvas, 10, 10)[3]).toBe(0); // the page margin
+  });
+
+  it.each(['Google Inc.', 'Apple Computer, Inc.'])(
+    'shows the picture, and nothing else, in browsers by %s',
+    async vendor => {
+      vi.spyOn(navigator, 'vendor', 'get').mockReturnValue(vendor);
+      const preview = new HtmlPreview(v(0, 0), v(100, 100), '<img/>');
+      const canvas = preview.attachedDOM as HTMLCanvasElement;
+      // The bright corner of the picture, inside of its black border. Browsers
+      // shrink it a bit differently.
+      const corner = [245, 241, 222, 255];
+      await vi.waitFor(
+        () =>
+          pixelAt(canvas, 74, 74).forEach((value, i) =>
+            expect(Math.abs(value - corner[i])).toBeLessThan(4)
+          ),
+        10_000
+      );
+      expect(pixelAt(canvas, 2, 398)[3]).toBe(0);
+      // One more in WebKit. They only arrive together if their address is the same.
+      const { svg } = await draw.mock.results[0].value;
+      const pictures = String(svg).match(/data:image\/png;base64,[\w+/=]+/g)!;
+      expect(pictures).toHaveLength(vendor.startsWith('Apple') ? 2 : 1);
+      expect(new Set(pictures).size).toBe(1);
+    }
+  );
+
+  describe('in WebKit of 2020, where pictures arrive after the page', () => {
+    beforeEach(() => void useWebKit());
+
+    it('waits for them, and then shows everything at once', async () => {
+      const page = fakePage(BLUE, MAGENTA);
+      draw.mockResolvedValue(result(page.image));
+      const preview = new HtmlPreview(v(0, 0), v(10, 10), '<img/>');
+      await wait(100);
+      expect(shown(preview)[3]).toBe(0);
+      page.paint(RED, WHITE);
+      await vi.waitFor(() => expect(shown(preview)).toEqual([...RED, 255]));
+    });
+
+    it('sees them arrive even if the CSS is not complete yet', async () => {
+      const css = 'b{ color: red; } a{ color: ';
+      const preview = new HtmlPreview(v(0, 0), v(50, 50), '<img/>', css);
+      const look = vi.spyOn(CanvasRenderingContext2D.prototype, 'getImageData');
+      await vi.waitFor(() => expect(look).toHaveBeenCalled(), 10_000);
+      await wait(100);
+      // It would look every 20 milliseconds if it was still waiting
+      const looks = look.mock.calls.length;
+      await wait(100);
+      expect(look).toHaveBeenCalledTimes(looks);
+      expect(
+        pixelAt(preview.attachedDOM as HTMLCanvasElement, 100, 100)[3]
+      ).toBe(255);
+    });
+
+    it('keeps the old content until then', async () => {
+      draw.mockResolvedValueOnce(result(fakePage(RED, WHITE).image));
+      const preview = new HtmlPreview(v(0, 0), v(10, 10), '');
+      await vi.waitFor(() => expect(shown(preview)).toEqual([...RED, 255]));
+      const page = fakePage(BLUE, MAGENTA);
+      draw.mockResolvedValueOnce(result(page.image));
+      preview.setHtml('<img/>');
+      await wait(100);
+      expect(shown(preview)).toEqual([...RED, 255]);
+      page.paint(BLUE, WHITE);
+      await vi.waitFor(() => expect(shown(preview)).toEqual([...BLUE, 255]));
+    });
+
+    it('stops waiting when there is something newer to show', async () => {
+      const old = fakePage(BLUE, MAGENTA);
+      draw.mockResolvedValueOnce(result(old.image));
+      const preview = new HtmlPreview(v(0, 0), v(10, 10), '<img/>');
+      await wait(50);
+      draw.mockResolvedValueOnce(result(fakePage(RED, WHITE).image));
+      preview.setHtml('<b><img/></b>');
+      old.paint(BLUE, WHITE);
+      await wait(100);
+      expect(shown(preview)).toEqual([...RED, 255]);
+    });
+
+    it('shows the rest if they never arrive', async () => {
+      vi.useFakeTimers();
+      draw.mockResolvedValue(result(fakePage(RED, MAGENTA).image));
+      const preview = new HtmlPreview(v(0, 0), v(10, 10), '<img/>');
+      await vi.advanceTimersByTimeAsync(1_900);
+      expect(shown(preview)[3]).toBe(0);
+      await vi.advanceTimersByTimeAsync(200);
+      expect(shown(preview)).toEqual([...RED, 255]);
+    });
+  });
+
+  it.each([
+    ['there is no picture', '<p>x</p>', [], 'Apple Computer, Inc.'],
+    ['the picture failed', '<img/>', [{}], 'Apple Computer, Inc.'],
+    ['the browser is not WebKit', '<img/>', [], 'Google Inc.'],
+  ])('does not wait when %s', async (_, html, errors, vendor) => {
+    vi.spyOn(navigator, 'vendor', 'get').mockReturnValue(vendor);
+    draw.mockResolvedValue(result(fakePage(RED, MAGENTA).image, errors));
+    const preview = new HtmlPreview(v(0, 0), v(10, 10), html);
+    await wait(0);
+    expect(shown(preview)).toEqual([...RED, 255]);
+  });
+
+  it('does not wait when the browser forbids to look at the page', async () => {
+    useWebKit();
+    draw.mockResolvedValue(result(fakePage(RED, MAGENTA).image));
+    const look = vi
+      .spyOn(CanvasRenderingContext2D.prototype, 'getImageData')
+      .mockImplementation(() => {
+        throw new DOMException('tainted', 'SecurityError');
+      });
+    const preview = new HtmlPreview(v(0, 0), v(10, 10), '<img/>');
+    await wait(0);
+    expect(look).toHaveBeenCalledTimes(1);
+    look.mockRestore();
+    expect(shown(preview)).toEqual([...RED, 255]);
+  });
+
+  it('shows the newest content, even if older content is drawn later', async () => {
+    let finishOld!: (result: never) => void;
+    draw.mockReturnValueOnce(new Promise(resolve => (finishOld = resolve)));
+    const preview = new HtmlPreview(v(0, 0), v(10, 10), 'old');
+    draw.mockResolvedValueOnce(result(fakePage(RED, WHITE).image));
+    preview.setHtml('new');
+    await wait(0);
+    finishOld(result(fakePage(BLUE, WHITE).image));
+    await wait(0);
+    expect(shown(preview)).toEqual([...RED, 255]);
   });
 });

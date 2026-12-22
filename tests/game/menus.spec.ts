@@ -14,7 +14,9 @@ import { loadGameAssets } from '@tests/helpers/gameAssets';
 import { expectGolden } from '@tests/helpers/golden';
 import { nameOf } from '@tests/helpers/gui';
 
-vi.mock('rasterizehtml', () => ({ drawHTML: vi.fn(async () => undefined) }));
+vi.mock('rasterizehtml', () => ({
+  drawHTML: vi.fn(async () => ({ image: new Image(), errors: [] })),
+}));
 
 const PLAYER = { email: 'player@example.test', password: 'password' };
 const STORED_SETTINGS = 'markup-mischief:settings';
