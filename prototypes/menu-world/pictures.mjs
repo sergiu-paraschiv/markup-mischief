@@ -110,7 +110,7 @@ await Promise.all([
     await shoot('map-done', show, { place: 'map', state: 'done' });
     await shoot('profile-confirm', show, { place: 'profile', confirm: 'html' });
   }),
-  open({ viewport: { width: 1984, height: 1120 } }, '&world=1').then(
+  open({ viewport: { width: 1760, height: 896 } }, '&world=1').then(
     ({ shoot }) => shoot('world', show, { place: 'main' })
   ),
 ]);

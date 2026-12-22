@@ -2,6 +2,8 @@
 
 This is a proposal to decide on. Nothing in the game has changed. The pictures come from a rough prototype that uses the real renderer, buttons and art. You can walk around in it, see [Try it](#try-it).
 
+This is the second version of the look. It follows the samples on the [page of the art pack](https://pixelfrog-assets.itch.io/treasure-hunters): scenes framed by rock, big clouds, palms in groups, a real ship's inside, and signs with ribbons and a white line around them. The menus and the way they work are the same as in the first version.
+
 ## The idea
 
 All menus are signs on one small island. When you choose Settings, the captain runs over the beach, drops through a hatch and lands in front of the Settings sign.
@@ -10,15 +12,15 @@ All menus are signs on one small island. When you choose Settings, the captain r
 
 ![The whole world](menu-ux/world.png)
 
-| Place           | What is there                  | What it looks like                              |
-| --------------- | ------------------------------ | ----------------------------------------------- |
-| **Jetty**       | Login, register                | Wooden jetty, a ship has just arrived           |
-| **Beach**       | Main menu                      | Palms, and the character you chose              |
-| **Hill**        | Map: progress and level picker | The highest point, with a flag                  |
-| **Hold, left**  | Settings                       | An old ship's hold under the beach, with a helm |
-| **Hold, right** | Profile                        | The same hold, with shelves for treasure        |
+| Place           | What is there                  | What it looks like                                             |
+| --------------- | ------------------------------ | -------------------------------------------------------------- |
+| **Jetty**       | Login, register                | Wooden jetty, a ship has just arrived                          |
+| **Beach**       | Main menu                      | Palms, clouds, and the character you chose                     |
+| **Hill**        | Map: progress and level picker | The highest point, with a flag                                 |
+| **Hold, left**  | Settings                       | Inside an old ship under the beach: planks, portholes, candles |
+| **Hold, right** | Profile                        | The same ship, with shelves for treasure                       |
 
-The picture shows every sign open. In the game only the sign you are using is open. The others are closed and show their name.
+The picture shows every sign open. In the game only the sign you are using is open. The others are closed and show their name. The two characters you did not choose live elsewhere on the island.
 
 ## How the menus lead to each other
 
@@ -143,7 +145,7 @@ _Main alternative:_ minimal mode uses the world without walks. That is less plai
 ### The map: 100 levels, and playing one again
 
 - HTML and CSS have a tab each, with 50 levels on one page. No scrolling.
-- **Green** levels are finished. The **next** one looks different and has a spinning coin. Later ones are only numbers.
+- **Green** levels are finished. The **next** one looks different and has a spinning coin. Later ones are faded. Every tenth level has its piece of treasure, as a shadow until you get there.
 - **You can choose every finished level and the next one.** This is as far as a player can get today, so nobody can skip ahead in the course.
 - **Playing an old level again never changes the progress.** After winning it, the first button is "Map".
 
@@ -159,12 +161,14 @@ I measured the prototype in Chrome without a GPU, at 1366 x 650, on this compute
 
 | Frames per second            | Normal | 6x slower |
 | ---------------------------- | ------ | --------- |
-| Main menu                    | 60     | 58        |
-| Map                          | 60     | 39        |
-| Walking all the time         | 60     | 30 to 38  |
-| For comparison: HTML level 1 | 60     | 56 to 60  |
+| Main menu                    | 60     | 55 to 60  |
+| Map                          | 60     | 58 to 59  |
+| Walking all the time         | 60     | 41 to 44  |
+| For comparison: HTML level 1 | 60     | 43 to 60  |
 
-The map is slower because it draws 50 numbers and buttons one by one in every frame. Drawing the parts that don't move as one picture should fix most of this. I have not tried it. I have also not tested a really old computer, or Safari 14.
+These are two runs, so small differences mean nothing. The new look first halved the speed of the main menu. The cure was simple: everything that stands still is drawn as one picture, and only the moving parts on top of it. The real menus must do the same.
+
+I have not tested a really old computer, or Safari 14.
 
 ### Log out on shared computers
 
@@ -185,7 +189,10 @@ _Main alternative:_ only in Profile. The main menu is calmer, but students forge
 | --------------------------------------- | ----------------------------- |
 | Button: primary, secondary, text        | Yes                           |
 | Text input and form with error line     | Yes                           |
-| Sign with title                         | Yes                           |
+| Sign                                    | Yes                           |
+| Title on a ribbon                       | No                            |
+| White line around a sign                | No                            |
+| Button with an icon and a word          | No, but the font has icons    |
 | Confirm sign                            | Yes, as a menu                |
 | Text in several lines                   | No                            |
 | Button with a picture, in a fixed size  | No                            |
@@ -203,42 +210,51 @@ _Main alternative:_ only in Profile. The main menu is calmer, but students forge
 - **A camera.** Moving the view today also resizes the canvas every time. It needs a way to move the view only.
 - **Walking to a place.** A list of steps (run, jump, fall) without physics. The prototype has one, about 200 lines.
 - **Unused signs as one picture.** The engine can already do this. It matters, because the store for ready-made pictures holds only 100, and the map alone has 50 numbers.
+- **Texts must not share a picture by mistake.** The ready-made picture of a text is stored under its words, but not its padding or icon. So a title "Settings" can get the picture of a button "Settings", shifted, and all icons look the same. The prototype works around it. The real fix is small, in `cacheKey` of `Text.ts`.
 - **Focus without scrolling.** The browser scrolls the page when a button outside the screen gets the focus. Newer browsers can switch this off. Safari 14 can't, so the game has to scroll back there.
-- **Loading the walls of the hold.** They are in `TileSets.aseprite`, on the layer "Background". That layer is a picture, not a tilemap, so `AssetsLoader` leaves it out. The engine can already read it as a frame; what is missing is a way to list it in `assets.json` and cut it into tiles. The prototype does this in about 20 lines.
+- **Loading the inside of the ship.** Its planks and back wall are in `TileSets.aseprite`, on the layer "Background". That layer is a picture, not a tilemap, so `AssetsLoader` leaves it out. The engine can already read it as a frame; what is missing is a way to list it in `assets.json` and cut it into tiles. The prototype does this in about 20 lines.
+- **Single frames as scenery.** Barrels, bottles, crates and the light of the portholes are frames of animations. A level background can only hold tiles and whole animations. The prototype turns those frames into tiles.
 
 ### Art
 
 All art in the pictures comes from the Aseprite files in `public/sprites/Treasure Hunters`, read by the game's own loader. No PNG is used, and no Aseprite file has to change.
 
-| For                              | File                                              | Tilemap, layer or tag                                                    |
-| -------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------ |
-| Sky, sea, clouds                 | `Palm Tree Island (ArtBoard)`                     | Tilemaps "Sky and Water", "Clouds"                                       |
-| Glitter on the water             | `Water Reflect`                                   | "Big", "Medium", "Small"                                                 |
-| Ground and rock                  | `Palm Tree Island (ArtBoard)`                     | Tilemaps "Terrain", "Grass"                                              |
-| Palms                            | `Palm Tree Island (ArtBoard)`, `Palm Tree`        | Tilemaps "Palm Trees Front", "Palm Trees Back"; tags "P Front", "P Back" |
-| Jetty, hatch, shelves            | `TileSets` (Pirate Ship)                          | Tilemap "Platforms"                                                      |
-| Posts of the jetty and the signs | `Palm Tree Island (ArtBoard)`                     | Tilemap "Objects", tile 10                                               |
-| Walls of the hold                | `TileSets` (Pirate Ship)                          | Layer "Background", see above                                            |
-| Chains in the hold               | `Decorations` (Pirate Ship)                       | "Small", "Big"                                                           |
-| Flag, helm                       | `Flag`, `Ship Helm`                               | "Flag"; "Idle"                                                           |
-| Ships                            | `Merchant Ship`                                   | "Ship Idle" with the sail "Wind" or "No Wind"                            |
-| Crate, barrel                    | `Merchant Ship`                                   | The "Idle" tags inside "Box" and "Barrel"                                |
-| Treasure, coin on the map        | `Pirate Treasure`                                 | The coin, diamond, potion, bottle and skull tags; "Idle" is the open map |
-| Captain                          | `Captain Clown Nose`                              | "Idle", "Run", "Jump", "Fall"                                            |
-| Dust when he runs                | `Dust Particles`                                  | "Run"                                                                    |
-| Characters                       | `Pink Star`, `Crabby`, `Fierce Tooth`             | "Idle"                                                                   |
-| Signs, buttons                   | `Wood and Paper Boards`, `Wood and Paper Buttons` | Tilemap "Wood and Paper"                                                 |
+| For                             | File                                              | Tilemap, layer or tag                                                                   |
+| ------------------------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Sky, sea, clouds                | `Palm Tree Island (ArtBoard)`                     | Tilemaps "Sky and Water", "Clouds"                                                      |
+| Glitter on the water            | `Water Reflect`                                   | "Big", "Medium", "Small"                                                                |
+| Ground, rock, grass             | `Palm Tree Island (ArtBoard)`                     | Tilemaps "Terrain", "Grass"                                                             |
+| Palms                           | `Palm Tree Island (ArtBoard)`, `Palm Tree`        | Tilemaps "Palm Trees Front", "Palm Trees Back"; tags "P Front", "P Back"                |
+| Jetty, hatch, shelves           | `TileSets` (Pirate Ship)                          | Tilemap "Platforms"                                                                     |
+| Posts, chest with coins         | `Palm Tree Island (ArtBoard)`                     | Tilemap "Objects", tile 10; tiles 6 and 7                                               |
+| Planks and walls of the ship    | `TileSets` (Pirate Ship)                          | Layer "Background", see above                                                           |
+| Chains, door, portholes         | `Decorations` (Pirate Ship)                       | "Small", "Big"; "Door"; "Window", "Window Light"                                        |
+| Candles                         | `Decorations` (Pirate Ship)                       | "Candle", "Candle Light"                                                                |
+| Barrels and bottles in the ship | `Decorations` (Pirate Ship)                       | The six frames of "Other"                                                               |
+| Flag                            | `Flag`                                            | "Flag"                                                                                  |
+| Ship at the jetty               | `Merchant Ship`                                   | "Ship Idle" with the sail "No Wind"                                                     |
+| Clear water in front            | `Merchant Ship`                                   | "Water", "Reflexes 1", "Reflexes 2"                                                     |
+| Crate, barrel                   | `Merchant Ship`                                   | The "Idle" tags inside "Box" and "Barrel"                                               |
+| Treasure, coin on the map       | `Pirate Treasure`                                 | The coin, diamond, potion, bottle and skull tags; "Small Map 1"; "Idle" is the open map |
+| Captain                         | `Captain Clown Nose`                              | "Idle", "Run", "Jump", "Fall"                                                           |
+| Dust when he runs               | `Dust Particles`                                  | "Run"                                                                                   |
+| Characters                      | `Pink Star`, `Crabby`, `Fierce Tooth`             | "Idle"                                                                                  |
+| Signs, buttons                  | `Wood and Paper Boards`, `Wood and Paper Buttons` | Tilemap "Wood and Paper"                                                                |
+| Ribbons                         | `Wood and Paper`                                  | Tilemap "Wood and Paper", tiles 9, 10 and 15                                            |
+| Icons on buttons                | `Chars`                                           | Tilemap "Chars", tiles 53, 72, 76 and 84                                                |
+| Name of the game                | `CharsHero`                                       | The big letters the game already has                                                    |
 
 The captain's file has one more tag, "Ground", for landing. His sword and knocked-out animations are only PNGs. The menus don't need them.
 
 Still to draw:
 
-- **A speech balloon for text.** `Dialogue.aseprite` only has the small "!", "?" and "Dead" bubbles. The prototype uses a strip of paper from `Wood and Paper Boards`.
+- **Perhaps a speech balloon for text.** `Dialogue.aseprite` only has the small "!", "?" and "Dead" bubbles. The prototype draws one in their style with a few rectangles. That may be good enough.
 - **Perhaps a ladder and a climbing captain.** The pack has neither. Until then he jumps up over two shelves, which looks fine to me.
+- **Better icons.** The font has no person and no map. Profile uses a small arrow-like sign, and Map uses nine dots.
 
-Useful for later, in the same files: a door that opens, candles and windows (`Decorations`), a chest that opens (`Chest`), the four small map pieces and a big map that unfolds (`Pirate Treasure`).
+Useful for later, in the same files: the door can open (`Decorations`), a chest that opens (`Chest`), the four small map pieces and a big map that unfolds (`Pirate Treasure`).
 
-Nothing here needs shadows, light or shaders. They can be added later.
+Nothing here needs shadows, light or shaders. They can be added later. The light of the candles and portholes is part of the drawings.
 
 ## Build order
 
@@ -259,7 +275,7 @@ After step 3 the course has everything it needs. If the walks turn out to be ann
 2. **Who chooses minimal mode?** I recommend that the server setting decides how the game starts, and the player can switch it in Settings. If the course must look the same for everybody, the switch has to be hidden there.
 3. **Do later levels stay locked?** I recommend yes, as today.
 4. **Should playing an old level again be recorded?** I recommend no. If you want it for the course, it should be marked as a repeat.
-5. **Do you like the island?** Jetty, beach, hill and hold are my choice. The layout matters more than the theme: places close together, one step from the main menu.
+5. **Do you like the island?** Jetty, beach, hill and hold are my choice. The new look is my reading of the pack's samples. The layout matters more than the theme: places close together, one step from the main menu.
 
 ## Try it
 

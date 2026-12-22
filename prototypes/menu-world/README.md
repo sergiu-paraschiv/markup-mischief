@@ -18,4 +18,4 @@ With the server running, in this folder:
 | `node measure.mjs`                                     | Checks keys and clicks, measures walks and frames per second. About a minute; `quick` leaves out the frames  |
 | `node sheet.mjs <folder> <output> <height> <names...>` | Puts pictures next to each other                                                                             |
 
-Known shortcuts: levels are only a cover, Register does nothing, and the map draws everything again in every frame.
+Known shortcuts: levels are only a cover, and Register does nothing.

@@ -24,15 +24,17 @@ import {
   PlaceBoard,
   ProgressBar,
   Words,
+  ICONS,
   button,
+  iconButton,
 } from './boards';
 import { Captain, type Spot } from './captain';
 import {
   createWorld,
-  EXTRA_SKY,
   GROUND,
-  loadShipWalls,
+  loadShip,
   TILE,
+  ROOMS,
   WORLD,
   type Ground,
 } from './world';
@@ -76,6 +78,18 @@ const CREW: [string, string, string, number, number][] = [
   ['FierceTooth', 'Fierce Tooth', 'The Crusty Crew Fierce Tooth', 33, 34],
 ];
 
+/** One piece for every ten levels */
+const TREASURE: Record<Mode, string[]> = {
+  html: [
+    'Silver Coin',
+    'Green Diamond',
+    'Blue Diamond',
+    'Red Diamond',
+    'Golden Skull',
+  ],
+  css: ['Blue Potion', 'Red Potion', 'Green Bottle', 'Small Map 1', 'Idle'],
+};
+
 const TITLES: Record<PlaceId, string> = {
   login: 'Login',
   main: 'Markup Mischief',
@@ -113,11 +127,18 @@ const loader = new AssetsLoader();
 await loader.init(ASSETS.dynamic, ASSETS.chars as never);
 GlobalContext.set('assets', loader.assets);
 GlobalContext.set('chars', loader.chars);
-await loadShipWalls(ASSETS.dynamic['Pirate Ship'].path);
+await loadShip(ASSETS.dynamic['Pirate Ship'].path);
 
 const renderer = new CanvasRenderer(canvas, root, 1);
 const scene = new Scene();
-const world = createWorld();
+const roomsFor = () =>
+  innerHeight > innerWidth
+    ? 'upright'
+    : DeviceDetection.getDeviceInfo().isMobile
+      ? 'sideways'
+      : 'computer';
+let rooms: keyof typeof ROOMS = roomsFor();
+let world = createWorld(ROOMS[rooms]);
 const captain = new Captain('beach', 455);
 const boardLayer = new Node2D();
 const extras = new Node2D();
@@ -165,7 +186,7 @@ function createBoards(): Record<PlaceId, PlaceBoard> {
 
   const login = new FormBoard(
     new FormLayout(new Vector(0, 0), {
-      title: 'Login',
+      title: ' ',
       inputs: [
         {
           key: 'email',
@@ -186,7 +207,8 @@ function createBoards(): Record<PlaceId, PlaceBoard> {
         { label: 'Register', onAction: () => undefined },
         { label: 'Settings', onAction: () => goTo('settings') },
       ],
-    })
+    }),
+    'Login'
   );
 
   const other: Mode = player.mode === 'html' ? 'css' : 'html';
@@ -235,11 +257,11 @@ function createBoards(): Record<PlaceId, PlaceBoard> {
       ]);
     }
   }
-  const mapButton = button('Map', () => goTo('map'), 'secondary');
+  const mapButton = iconButton(ICONS.map, 'Map', () => goTo('map'));
   mainRows.push([
     mapButton,
-    button('Settings', () => goTo('settings'), 'secondary'),
-    button('Profile', () => goTo('profile'), 'secondary'),
+    iconButton(ICONS.settings, 'Settings', () => goTo('settings')),
+    iconButton(ICONS.profile, 'Profile', () => goTo('profile')),
   ]);
   mainRows.push([
     text('student@example.com'),
@@ -247,6 +269,7 @@ function createBoards(): Record<PlaceId, PlaceBoard> {
   ]);
   const main = new MenuBoard({
     title: 'Markup Mischief',
+    hasLogo: true,
     rows: mainRows,
     maxWidth,
     autofocus: mainFocus ?? mapButton,
@@ -270,6 +293,7 @@ function createBoards(): Record<PlaceId, PlaceBoard> {
     next: nextLevel(player.mode),
     columns: isUpright() ? 5 : 10,
     isClosed: has('closed'),
+    treasure: TREASURE[player.mode],
     header: modes,
     back,
     play: level => play(player.mode, level),
@@ -308,6 +332,7 @@ function createBoards(): Record<PlaceId, PlaceBoard> {
   });
   const settings = new MenuBoard({
     title: 'Settings',
+    wood: 'secondary',
     maxWidth,
     back: leaveSettings,
     autofocus: crew[CREW.findIndex(([id]) => id === player.crew)],
@@ -327,6 +352,7 @@ function createBoards(): Record<PlaceId, PlaceBoard> {
     });
     profile = new MenuBoard({
       title: 'Start over',
+      wood: 'secondary',
       maxWidth,
       autofocus: cancel,
       back: () => {
@@ -378,6 +404,7 @@ function createBoards(): Record<PlaceId, PlaceBoard> {
     const logOut = button('Log out', () => goTo('login'));
     profile = new MenuBoard({
       title: 'Profile',
+      wood: 'secondary',
       maxWidth,
       back,
       rows: [
@@ -499,21 +526,22 @@ function dressUp(): void {
     boards.main.ownPosition.x - 22 - width / 2,
     GROUND.beach - 64
   ).flipH = true;
-  add('Palm Tree Island Ship Helm', 'Idle', 940, GROUND.hold - 64);
+  // The other two are somewhere else on the island
+  const others = CREW.filter(other => other !== crew);
+  for (const [i, x, ground] of [
+    [0, 1586, GROUND.hill],
+    [1, 1442, GROUND.hold],
+  ] as const) {
+    const [, , asset] = others[i];
+    // Not in front of a sign: those are bigger on phones
+    const sign = boards[ground === GROUND.hill ? 'map' : 'profile'];
+    if (x - 24 < sign.ownPosition.x + sign.width) continue;
+    const half = assets[asset].animations['Idle'].frames[0].texture.width / 2;
+    add(asset, 'Idle', x - half, ground - 64);
+  }
 
   // One piece of treasure for every ten levels
-  const treasure = [
-    'Silver Coin',
-    'Gold Coin',
-    'Green Diamond',
-    'Blue Diamond',
-    'Red Diamond',
-    'Blue Potion',
-    'Red Potion',
-    'Green Bottle',
-    'Golden Skull',
-    'Idle',
-  ];
+  const treasure = [...TREASURE.html, ...TREASURE.css];
   const pieces = [nextLevel('html') - 1, nextLevel('css') - 1].map(done =>
     Math.floor(done / 10)
   );
@@ -537,7 +565,10 @@ function dressUp(): void {
   });
 
   const { line, captainOn } = PLACES[place];
-  const balloon = new Balloon(confirm ? 'Are you sure?' : line);
+  const balloon = new Balloon(
+    confirm ? 'Are you sure?' : line,
+    captainOn === 'right'
+  );
   const spot = captainSpot(place);
   const space = isUpright() || isPhone() ? 0 : view.x / 2;
   const { x: centre } = centreOf(place);
@@ -547,21 +578,17 @@ function dressUp(): void {
     left > centre - space + 4 &&
     left + balloon.width < centre + space - 4;
   if (fits && !captain.isWalking) {
-    balloon.position = new Vector(left, GROUND[PLACES[place].ground] - 74);
+    balloon.position = new Vector(
+      left,
+      GROUND[PLACES[place].ground] - 36 - balloon.height
+    );
     extras.addChild(balloon);
   }
 }
 
 function centreOf(id: PlaceId): Vector {
   const { x, y, width, height } = getFocus(id);
-  const clamp = (value: number, size: number, from: number, to: number) =>
-    to - from <= size
-      ? (from + to) / 2
-      : Math.min(Math.max(value, from + size / 2), to - size / 2);
-  return new Vector(
-    clamp(x + width / 2, view.x, 0, WORLD.width),
-    clamp(y + height / 2, view.y, -EXTRA_SKY, WORLD.height)
-  );
+  return new Vector(x + width / 2, y + height / 2);
 }
 
 /** One zoom for the whole world, so that the pixels never change their size */
@@ -570,7 +597,6 @@ function fit(): void {
   if (query.has('world')) {
     zoom = Number(query.get('world')) || 1;
     view = new Vector(WORLD.width, WORLD.height);
-    position = new Vector(WORLD.width / 2, WORLD.height / 2);
   } else {
     zoom = Math.min(
       ...(Object.keys(PLACES) as PlaceId[]).map(
@@ -593,10 +619,12 @@ function fit(): void {
 }
 
 const origin = () =>
-  new Vector(
-    Math.round(position.x - view.x / 2),
-    Math.round(position.y - view.y / 2)
-  );
+  query.has('world')
+    ? new Vector(WORLD.x, WORLD.y)
+    : new Vector(
+        Math.round(position.x - view.x / 2),
+        Math.round(position.y - view.y / 2)
+      );
 const isMoving = () => now < camera.start + camera.duration;
 
 function goTo(id: PlaceId): void {
@@ -749,6 +777,12 @@ window.addEventListener('keydown', event => {
 });
 
 window.addEventListener('resize', () => {
+  if (rooms !== roomsFor()) {
+    rooms = roomsFor();
+    scene.removeChild(world);
+    world = createWorld(ROOMS[rooms]);
+    scene.addChild(world);
+  }
   rebuild();
   finish();
 });
