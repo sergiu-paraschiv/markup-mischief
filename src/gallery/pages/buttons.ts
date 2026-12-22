@@ -1,0 +1,122 @@
+import { Vector } from '@engine/core';
+import {
+  ArrowButton,
+  Button,
+  IconButton,
+  Icon,
+  Text,
+  type ButtonVariant,
+} from '@gui';
+import type { Example, Log, Page } from '../Page';
+import { freeze, STATES } from '../states';
+
+const here = () => new Vector();
+
+const withAction = <T extends { action: unknown }>(
+  button: T,
+  action: unknown
+) => Object.assign(button, { action });
+
+const VARIANTS: ButtonVariant[] = ['primary', 'secondary', 'text'];
+
+function buildFittingButtons(log: Log): Example[] {
+  return VARIANTS.flatMap(variant => [
+    {
+      caption: `${variant}: try it`,
+      isFirst: true,
+      node: withAction(new Button(here(), new Text('Start'), variant), () =>
+        log(`${variant} button pressed`)
+      ),
+    },
+    ...STATES.map(state => ({
+      caption: state,
+      node: freeze(new Button(here(), new Text('Start'), variant), state),
+    })),
+  ]);
+}
+
+export const buttonsPage: Page = {
+  id: 'buttons',
+  name: 'Buttons',
+  about:
+    'Buttons that are as big as their text needs, like in the menus of the game. They look the same while they are pressed and while the mouse is over them, because the game has them like that.',
+  code: `const button = new Button(position, new Text('Start'), 'primary')
+button.action = () => start()
+button.setDisabled(true)`,
+  build: buildFittingButtons,
+};
+
+const caps = (text: string) => new Text(text, 1, 'caps');
+
+export const smallButtonsPage: Page = {
+  id: 'small-buttons',
+  name: 'Icon and sized buttons',
+  about:
+    'Buttons of exactly the size you ask for, from 14 by 14 pixels of the art, without a shadow. They also show when they are pressed. Fingers can hit an area that is bigger than the picture.',
+  code: `new IconButton(position, 'settings', { onClick: () => open() })
+new Button(position, new Text('PLAY', 1, 'caps'), 'primary', {
+  size: new Vector(28, 28),
+})
+new ArrowButton(position, 'left', { onClick: () => turnPage(-1) })`,
+  build: log => [
+    ...(['primary', 'secondary'] as const).flatMap(variant => [
+      {
+        caption: 'try it',
+        isFirst: true,
+        node: new IconButton(here(), 'settings', {
+          variant,
+          onClick: () => log(`${variant} icon button pressed`),
+        }),
+      },
+      ...STATES.map(state => ({
+        caption: state,
+        node: freeze(new IconButton(here(), 'settings', { variant }), state),
+      })),
+    ]),
+    {
+      caption: 'sizes',
+      isFirst: true,
+      node: withAction(
+        new Button(here(), caps('PLAY'), 'primary', {
+          size: new Vector(28, 28),
+        }),
+        () => log('PLAY pressed')
+      ),
+    },
+    {
+      caption: '',
+      node: withAction(
+        new Button(here(), caps('OK'), 'secondary', {
+          size: new Vector(40, 14),
+        }),
+        () => log('OK pressed')
+      ),
+    },
+    {
+      caption: '',
+      node: withAction(
+        new Button(here(), new Icon('play'), 'secondary', {
+          size: new Vector(20, 40),
+        }),
+        () => log('Play pressed')
+      ),
+    },
+    {
+      caption: 'arrows',
+      isFirst: true,
+      node: new ArrowButton(here(), 'left', {
+        onClick: () => log('Previous page'),
+      }),
+    },
+    {
+      caption: '',
+      node: new ArrowButton(here(), 'right', {
+        onClick: () => log('Next page'),
+      }),
+    },
+    ...STATES.map(state => ({
+      caption: state,
+      node: freeze(new ArrowButton(here(), 'right'), state),
+    })),
+  ],
+};

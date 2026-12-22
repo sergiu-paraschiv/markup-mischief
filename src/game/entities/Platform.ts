@@ -1,7 +1,7 @@
 import { Vector, GlobalContext } from '@engine/core';
 import { AssetsMap } from '@engine/loaders';
 import { StaticBody } from '@engine/physics';
-import Layout3Slice from './Layout3Slice';
+import { Layout3Slice } from '@gui';
 
 export default class Platform extends StaticBody {
   private readonly gfx: Layout3Slice;

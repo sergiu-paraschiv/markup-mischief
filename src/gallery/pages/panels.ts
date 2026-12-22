@@ -1,0 +1,307 @@
+import { Vector } from '@engine/core';
+import {
+  BAR_COLORS,
+  BAR_ICONS,
+  Checkbox,
+  OutlineGroup,
+  Panel,
+  ProgressBar,
+  Ribbon,
+  Sign,
+  SlotGrid,
+  Text,
+  Window,
+  type BarColor,
+  type FrameStyle,
+} from '@gui';
+import type { Page } from '../Page';
+import { getTreasure } from '../treasure';
+
+const here = () => new Vector();
+const STYLES: FrameStyle[] = [
+  'green',
+  'yellow',
+  'paper',
+  'map',
+  'white',
+  'scroll',
+];
+
+export const panelsPage: Page = {
+  id: 'panels',
+  name: 'Panels and signs',
+  about:
+    'Wood and paper of any size. Very low and very narrow ones have art of their own. A sign is a paper with a few words. An outline goes around everything that is in it.',
+  code: `const board = new Panel(position, new Vector(80, 60), 'green')
+board.addChild(...)
+new Sign(position, 'VOLUME', { width: 70 })
+new OutlineGroup(position, size, [board, sign])`,
+  build: () => [
+    ...STYLES.map(style => ({
+      caption: style,
+      node: new Panel(here(), new Vector(86, 70), style),
+    })),
+    ...STYLES.map((style, i) => ({
+      caption: i === 0 ? 'low and narrow' : '',
+      isFirst: i === 0,
+      node: new Panel(here(), new Vector(52, 14), style),
+    })),
+    ...STYLES.map(style => ({
+      caption: '',
+      node: new Panel(here(), new Vector(14, 60), style),
+    })),
+    {
+      caption: 'signs',
+      isFirst: true,
+      node: new Sign(here(), 'VOLUME'),
+    },
+    { caption: '', node: new Sign(here(), 'SETTINGS', { style: 'map' }) },
+    {
+      caption: '',
+      node: new Sign(here(), 'Regular', {
+        textStyle: 'regular',
+        width: 80,
+        height: 24,
+      }),
+    },
+    {
+      caption: 'outline',
+      node: new OutlineGroup(here(), new Vector(90, 50), [
+        new Panel(new Vector(0, 0), new Vector(60, 44), 'yellow'),
+        new Panel(new Vector(50, 20), new Vector(40, 30), 'map'),
+      ]),
+    },
+  ],
+};
+
+export const windowsPage: Page = {
+  id: 'windows',
+  name: 'Windows',
+  about:
+    'A board with a title and buttons in its corners. The content goes into the free space inside. Texts behind a window are hidden, also those that the browser draws.',
+  code: `const window = new Window(position, new Vector(160, 110), {
+  style: 'green',      // or 'yellow'
+  title: 'SETTINGS',
+  paper: 'paper',
+  onClose: () => close(),
+  onBack: () => back(),
+})
+window.content.addChild(...)`,
+  build: log => {
+    const plain = new Window(here(), new Vector(150, 110), {
+      title: 'OPTIONS',
+      onClose: () => log('Window closed'),
+    });
+    ['Music', 'Sounds'].forEach((label, i) =>
+      plain.content.addChild(
+        new Checkbox(new Vector(20, 10 + i * 34), {
+          label,
+          isChecked: i === 0,
+          variant: 'secondary',
+          onChange: isOn => log(`${label}: ${isOn ? 'on' : 'off'}`),
+        })
+      )
+    );
+    const paper = new Window(here(), new Vector(150, 110), {
+      style: 'yellow',
+      paper: 'paper',
+      onBack: () => log('Back'),
+      onClose: () => log('Window closed'),
+    });
+    const text = new Text('With paper');
+    text.isReadAloud = true;
+    text.position = new Vector(8, 8);
+    paper.content.addChild(text);
+    return [
+      { caption: 'Green, with a title', node: plain },
+      { caption: 'Yellow, with paper', node: paper },
+    ].map(({ caption, node }) => ({
+      // The title and the buttons stick out
+      caption,
+      node: withMargin(node),
+    }));
+  },
+};
+
+/** Leaves space for what sticks out of a window */
+function withMargin(window: Window) {
+  const margin = new Vector(10, 18);
+  window.position = margin;
+  return new OutlineGroup(
+    here(),
+    window.size.add(margin).add(margin),
+    [window],
+    'transparent'
+  );
+}
+
+export const ribbonsPage: Page = {
+  id: 'ribbons',
+  name: 'Ribbons and banners',
+  about:
+    'For titles, or for a few choices in one piece. A banner has one line. A scroll is a tall paper. Each section can go up or down, lie over or under the one before it, and be a button.',
+  code: `new Ribbon(position, 'ITEMS')
+new Ribbon(position, [
+  { text: 'INFO', onClick: () => info() },
+  { text: 'EXIT', step: 'down', onClick: () => exit() },
+], { start: 'torn' })
+new Ribbon(position, [{ text: 'LEVELS', icon: 'levels' }], {
+  style: 'scroll', height: 50,
+})`,
+  build: log => {
+    const button = (text: string) => ({
+      text,
+      onClick: () => log(`${text} pressed`),
+    });
+    return [
+      { caption: 'folded', node: new Ribbon(here(), 'ITEMS') },
+      {
+        caption: 'tails up',
+        node: new Ribbon(here(), 'ITEMS', { tails: 'up' }),
+      },
+      {
+        caption: 'torn',
+        node: new Ribbon(here(), 'TORN', { start: 'torn', end: 'torn' }),
+      },
+      {
+        caption: 'cut',
+        node: new Ribbon(here(), 'CUT', { start: 'cut', end: 'cut' }),
+      },
+      {
+        caption: 'sections as buttons',
+        node: new Ribbon(
+          here(),
+          [
+            button('INFO'),
+            { ...button('EXIT'), step: 'down' },
+            { ...button('LOCKED'), step: 'up', isDisabled: true },
+          ],
+          { start: 'torn' }
+        ),
+      },
+      {
+        caption: 'over and under',
+        node: new Ribbon(here(), [
+          { text: 'GAME' },
+          { text: 'OVER', step: 'up', isInFront: true },
+          { text: 'AGAIN', step: 'down', isInFront: true },
+        ]),
+      },
+      {
+        caption: 'scroll',
+        node: new Ribbon(
+          here(),
+          [
+            { ...button('LEVELS'), icon: 'levels' },
+            { ...button('BOSS'), icon: 'skull', step: 'down' },
+          ],
+          { style: 'scroll', start: 'torn' }
+        ),
+      },
+      {
+        caption: 'other scrolls',
+        node: new Ribbon(here(), 'ONE', { style: 'scroll', height: 30 }),
+      },
+      {
+        caption: '',
+        node: new Ribbon(
+          here(),
+          [
+            { text: 'A' },
+            { text: 'B', step: 'up', isInFront: true },
+            { text: 'C', step: 'down', isInFront: true },
+          ],
+          { style: 'scroll', height: 70, tails: 'up', end: 'torn' }
+        ),
+      },
+    ];
+  },
+};
+
+export const barsPage: Page = {
+  id: 'bars',
+  name: 'Progress bars',
+  about:
+    'For health, time or how much is loaded. Players cannot change them. A bar that is not quite full never looks full, and one that is not quite empty never looks empty.',
+  code: `const bar = new ProgressBar(position, {
+  label: 'Health', value: 60, max: 100,
+  icon: 'heart',       // without it the bar is small
+  color: 'red',
+  length: 96,          // in pixels of the art
+})
+bar.value = 40`,
+  build: () => [
+    ...BAR_ICONS.map((icon, i) => ({
+      caption: icon,
+      node: new ProgressBar(here(), {
+        label: icon,
+        icon,
+        length: 96,
+        value: 90 - 20 * i,
+        color: (['red', 'yellow', 'blue', 'yellow', 'green'] as const)[i],
+      }),
+    })),
+    ...(Object.keys(BAR_COLORS) as BarColor[]).map((color, i) => ({
+      caption: color,
+      isFirst: i === 0,
+      node: new ProgressBar(here(), {
+        label: color,
+        color,
+        length: 50,
+        value: 70,
+        isRound: i % 2 === 1,
+      }),
+    })),
+    ...[0, 1, 50, 99, 100].map((value, i) => ({
+      caption: `${value}`,
+      isFirst: i === 0,
+      node: new ProgressBar(here(), { label: `${value}`, value, length: 40 }),
+    })),
+  ],
+};
+
+export const slotsPage: Page = {
+  id: 'slots',
+  name: 'Item slots',
+  about:
+    'For things that the player has. One is selected. Tab goes to the grid, and the arrow keys go from slot to slot.',
+  code: `const slots = new SlotGrid(position, {
+  columns: 3, rows: 2,
+  items: [{ name: 'Potion', picture, count: 3 }],
+  selected: 0,
+  onSelect: (index, item) => show(item),
+})
+slots.setItem(4, item)`,
+  build: log => {
+    const items = getTreasure();
+    return [
+      {
+        caption: 'try it',
+        node: new SlotGrid(here(), {
+          columns: 3,
+          rows: 2,
+          items,
+          onSelect: (index, item) =>
+            log(`Slot ${index + 1}: ${item?.name ?? 'empty'}`),
+        }),
+      },
+      {
+        caption: 'one row',
+        node: new SlotGrid(here(), {
+          columns: 3,
+          rows: 1,
+          items: [undefined, items[1]],
+          selected: 1,
+        }),
+      },
+      {
+        caption: 'one slot',
+        node: new SlotGrid(here(), { columns: 1, rows: 1, selected: -1 }),
+      },
+      {
+        caption: 'one column',
+        node: new SlotGrid(here(), { columns: 1, rows: 3, selected: 2 }),
+      },
+    ];
+  },
+};

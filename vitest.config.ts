@@ -47,7 +47,7 @@ export default defineConfig(({ mode }) => ({
     // Mirrors "paths" and "baseUrl" in tsconfig.json
     alias: [
       {
-        find: /^@(engine|game|debugger|editor)$/,
+        find: /^@(engine|game|gui|debugger|editor)$/,
         replacement: `${src}/$1/index.ts`,
       },
       {
@@ -115,6 +115,7 @@ export default defineConfig(({ mode }) => ({
       include: [
         'src/engine/**/*.ts',
         'src/game/**/*.ts',
+        'src/gui/**/*.ts',
         'src/debugger/**/*.ts',
         'src/editor/*.ts',
       ],

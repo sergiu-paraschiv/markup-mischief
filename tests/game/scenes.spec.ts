@@ -18,7 +18,7 @@ import {
   LOADING,
   loadGameAssets,
 } from '@tests/helpers/gameAssets';
-import { getGlyph } from '@src/game/entities/pixelFont';
+import { getGlyph } from '@src/gui/text/pixelFont';
 import { expectGolden } from '@tests/helpers/golden';
 
 const EMAIL = 'player@example.test';

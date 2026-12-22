@@ -1,37 +1,15 @@
 import { Node2D } from '@engine/elements';
 import { Vector, GlobalContext } from '@engine/core';
-import {
-  LayoutFlex,
-  FixedSizeLayoutFlex,
-  Button,
-  Text,
-  Board,
-  Box,
-  Layout3Slice,
-} from '@game/entities';
+import LayoutFlex, { FixedSizeLayoutFlex } from '../layout/LayoutFlex';
+import Box from '../layout/Box';
+import Group from '../layout/Group';
+import Layout3Slice from '../layout/Layout3Slice';
+import Board from '../panels/Board';
+import Text from '../text/Text';
 import { AssetsMap } from '@engine/loaders';
+import Button from './Button';
+import IconButton from './IconButton';
 import Input from './Input';
-
-/**
- * Container that reports specific dimensions for layout purposes
- */
-class SizedContainer extends Node2D {
-  constructor(
-    position: Vector,
-    private _width: number,
-    private _height: number
-  ) {
-    super(position);
-  }
-
-  override get width(): number {
-    return this._width;
-  }
-
-  override get height(): number {
-    return this._height;
-  }
-}
 
 export interface FormLayoutConfig {
   title: string;
@@ -96,10 +74,12 @@ export default class FormLayout extends Node2D {
     // Create back button if provided
     let backButton: Button | undefined;
     if (config.backAction) {
-      const backText = new Text();
-      backText.setTextFromCodes([53]); // Back arrow character
-      backButton = new Button(new Vector(0, 0), backText, 'secondary');
-      backButton.action = config.backAction;
+      // Over the corner, like in the art pack
+      backButton = new IconButton(new Vector(-3, 0), 'left', {
+        variant: 'secondary',
+        label: 'Back',
+        onClick: config.backAction,
+      });
     }
 
     // Create form layout with dynamic sizing
@@ -184,10 +164,12 @@ export default class FormLayout extends Node2D {
       // Wrap in container with margin
       const topMargin = 8;
       const bottomMargin = 8;
-      const secondaryActionsContainer = new SizedContainer(
+      const secondaryActionsContainer = new Group(
         new Vector(0, 0),
-        secondaryActionsWidth,
-        secondaryActionsHeight + topMargin + bottomMargin
+        new Vector(
+          secondaryActionsWidth,
+          secondaryActionsHeight + topMargin + bottomMargin
+        )
       );
       secondaryActionsLayout.position = new Vector(0, topMargin);
       secondaryActionsContainer.addChild(secondaryActionsLayout);
@@ -332,10 +314,9 @@ export default class FormLayout extends Node2D {
     errorText.position = new Vector(startCapWidth, 13);
 
     // Create container for background + text with proper dimensions
-    const errorContainer = new SizedContainer(
+    const errorContainer = new Group(
       new Vector(0, 0),
-      errorBg.width,
-      errorBg.height
+      new Vector(errorBg.width, errorBg.height)
     );
     errorContainer.addChild(errorBg);
     errorContainer.addChild(errorText);

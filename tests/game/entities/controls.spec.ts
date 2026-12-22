@@ -12,8 +12,8 @@ import {
   InputBlurEvent,
   InputChangeEvent,
   InputFocusEvent,
-} from '@src/game/entities/Input';
-import { FormLayoutConfig } from '@src/game/entities/FormLayout';
+} from '@src/gui/controls/Input';
+import { FormLayoutConfig } from '@src/gui/controls/FormLayout';
 import { loadGameAssets } from '@tests/helpers/gameAssets';
 import { expectGolden } from '@tests/helpers/golden';
 import { solid } from '@tests/helpers/pixels';
@@ -206,10 +206,10 @@ describe('Button', () => {
     expect(label.position).toEqual(v(x, y));
   });
 
-  it('is bigger on phones', () => {
-    const width = new Button(v(0, 0), new Text('Play')).width;
+  it('keeps its shape on phones, where the whole screen is bigger', () => {
+    const { size } = new Button(v(0, 0), new Text('Play'));
     GlobalContext.set('deviceInfo', { isMobile: true });
-    expect(new Button(v(0, 0), new Text('Play')).width).toBeGreaterThan(width);
+    expect(new Button(v(0, 0), new Text('Play')).size).toEqual(size);
   });
 
   it('draws every variant in every state', async () => {
@@ -295,9 +295,9 @@ describe('Input', () => {
     );
   });
 
-  it('is taller on phones', () => {
+  it('keeps its shape on phones, where the whole screen is bigger', () => {
     GlobalContext.set('deviceInfo', { isMobile: true });
-    expect(new Input(v(0, 0)).height).toBeCloseTo(67.2);
+    expect(new Input(v(0, 0)).height).toBe(48);
   });
 });
 

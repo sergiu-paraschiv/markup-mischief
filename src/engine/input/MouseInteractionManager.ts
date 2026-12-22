@@ -86,8 +86,8 @@ export default class MouseInteractionManager extends EventEmitter {
     }
 
     const pos = this.target.position;
-    const width = this.target.width;
-    const height = this.target.height;
+    const width = this.target.width * this.target.globalScale;
+    const height = this.target.height * this.target.globalScale;
 
     return (
       point.x >= pos.x &&

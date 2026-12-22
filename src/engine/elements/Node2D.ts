@@ -26,6 +26,12 @@ export default class Node2D extends CanvasItem {
   private _translation: Vector;
   private _opacity = 1.0;
   private _scale: Vector = new Vector(1, 1);
+  /**
+   * How many times bigger everything in this node is: pictures, distances and
+   * page elements. The node itself stays as it is, see `Magnifier` in the GUI
+   * library. Use whole numbers, so that all pixels are equally big.
+   */
+  public contentScale = 1;
   private _fillColor: string | undefined = undefined;
   public clipRegion: ClipMask | ClipMask[] | undefined = undefined;
 
@@ -73,11 +79,22 @@ export default class Node2D extends CanvasItem {
     return this._position.add(this._translation);
   }
 
+  /** How many times bigger than its own size it is in the scene */
+  get globalScale(): number {
+    return Query.parentByType(Node2D, this)?.scaleOfContent ?? 1;
+  }
+
+  private get scaleOfContent(): number {
+    return this.globalScale * this.contentScale;
+  }
+
   get position() {
     const ownPosition = this.ownPosition;
     const positionedParent = Query.parentByType(Node2D, this);
     if (positionedParent) {
-      return positionedParent.position.add(ownPosition);
+      return positionedParent.position.add(
+        ownPosition.mul(positionedParent.scaleOfContent)
+      );
     }
     return ownPosition;
   }

@@ -1,6 +1,19 @@
-import LayoutFlex, { FixedSizeLayoutFlex } from './LayoutFlex';
-import Layout3Slice from './Layout3Slice';
-import Layout9Slice from './Layout9Slice';
+import {
+  LayoutFlex,
+  FixedSizeLayoutFlex,
+  Layout3Slice,
+  Layout9Slice,
+  Text,
+  Button,
+  PaperBoard,
+  Board,
+  Box,
+  Input,
+  FormLayout,
+  AbsoluteLayout,
+  SpriteButton,
+  type ButtonVariant,
+} from '@gui';
 import {
   Character,
   Pointing,
@@ -9,27 +22,28 @@ import {
   CharacterGrabEvent,
   CaptainClownNose,
 } from './characters';
-import Text from './Text';
 import HighResText from './HighResText';
 import Tag from './Tag';
-import Button, { ButtonVariant } from './Button';
 import Wall from './Wall';
 import HtmlPreview from './HtmlPreview';
-import PaperBoard from './PaperBoard';
-import Board from './Board';
-import Box from './Box';
 import Platform from './Platform';
-import Input from './Input';
-import FormLayout from './FormLayout';
-import AbsoluteLayout from './AbsoluteLayout';
-import SpriteButton from './SpriteButton';
 
 export {
+  // From the GUI library, see src/gui
   LayoutFlex,
   FixedSizeLayoutFlex,
   Layout3Slice,
   Layout9Slice,
   Text,
+  Button,
+  PaperBoard,
+  Board,
+  Box,
+  Input,
+  FormLayout,
+  AbsoluteLayout,
+  SpriteButton,
+  // Things in the game
   HighResText,
   Character,
   Pointing,
@@ -37,18 +51,10 @@ export {
   CharacterGrabEvent,
   CaptainClownNose,
   Player1,
-  Button,
   Tag,
   Wall,
   HtmlPreview,
-  PaperBoard,
-  Board,
-  Box,
   Platform,
-  Input,
-  FormLayout,
-  AbsoluteLayout,
-  SpriteButton,
 };
 
 export type { ButtonVariant };

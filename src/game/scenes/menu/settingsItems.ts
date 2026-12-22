@@ -1,11 +1,12 @@
 import { Element, Query } from '@engine/core';
 import { Text } from '@game/entities';
+import { isUprightPhone } from '@game/screen';
 import { DeviceSettings, type FontStyle } from '@game/settings';
 import CharacterSelectionManager, {
   AVAILABLE_CHARACTERS,
 } from '../../CharacterSelectionManager';
 import type { MenuItem } from './MainMenu';
-import OptionPicker, { type Option } from './OptionPicker';
+import { OptionPicker, type Option } from '@gui';
 
 const FONTS: Option<FontStyle>[] = [
   { value: 'pixel', label: 'Pixel' },
@@ -28,7 +29,9 @@ export function createSettingsItems(
     type => {
       characters.setSelectedCharacterType(type);
       onCharacterChange?.();
-    }
+    },
+    // Names next to each other would make the menu too wide to be shown big
+    isUprightPhone() ? 'column' : 'row'
   );
   const fontPicker = new OptionPicker(FONTS, settings.font, font => {
     settings.font = font;

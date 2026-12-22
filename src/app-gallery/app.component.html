@@ -1,0 +1,104 @@
+<div class="gallery">
+  <nav aria-label="Pages">
+    <h1>GUI gallery</h1>
+    <h2>Controls</h2>
+    <ul>
+      @for (item of pages; track item.id) {
+        <li>
+          <a
+            [href]="'#' + item.id"
+            [attr.aria-current]="openId === item.id ? 'page' : null"
+            >{{ item.name }}</a
+          >
+        </li>
+      }
+    </ul>
+    <h2>Rebuilt screenshots</h2>
+    <ul>
+      @for (item of samples; track item.id) {
+        <li>
+          <a
+            [href]="'#' + item.id"
+            [attr.aria-current]="openId === item.id ? 'page' : null"
+            >{{ item.name }}</a
+          >
+        </li>
+      }
+    </ul>
+  </nav>
+
+  <main>
+    <div class="toolbar">
+      <fieldset>
+        <legend>Font</legend>
+        @for (option of fonts; track option) {
+          <button
+            type="button"
+            [attr.aria-pressed]="font() === option"
+            (click)="setFont(option)">
+            {{ option }}
+          </button>
+        }
+      </fieldset>
+      @if (!sample()) {
+        <fieldset>
+          <legend>Device</legend>
+          @for (option of devices; track option) {
+            <button
+              type="button"
+              [attr.aria-pressed]="device() === option"
+              (click)="setDevice(option)">
+              {{ option }}
+            </button>
+          }
+        </fieldset>
+        <fieldset>
+          <legend>Zoom</legend>
+          @for (option of zooms; track option) {
+            <button
+              type="button"
+              [attr.aria-pressed]="zoom() === option"
+              (click)="setZoom(option)">
+              {{ option }}×
+            </button>
+          }
+        </fieldset>
+      }
+    </div>
+
+    <h2>{{ (sample() ?? page()).name }}</h2>
+    <p class="about">{{ (sample() ?? page()).about }}</p>
+    <p class="message" aria-live="polite">
+      {{ message() || 'What the controls report is shown here.' }}
+    </p>
+    @if (isLoading()) {
+      <p>Loading the pictures…</p>
+    }
+
+    <div class="stages">
+      <div #stage class="stage">
+        <canvas #canvas></canvas>
+      </div>
+      @if (sample(); as current) {
+        @if (showsOriginal()) {
+          <img
+            class="original"
+            [src]="current.original"
+            [width]="sampleSize"
+            [height]="sampleSize"
+            referrerpolicy="no-referrer"
+            alt="The original screenshot" />
+        } @else {
+          <button type="button" class="load" (click)="showsOriginal.set(true)">
+            Show the originals next to it (loads them from itch.zone)
+          </button>
+        }
+      }
+    </div>
+
+    @if (!sample()) {
+      <h3>How to use it</h3>
+      <pre>{{ page().code }}</pre>
+    }
+  </main>
+</div>

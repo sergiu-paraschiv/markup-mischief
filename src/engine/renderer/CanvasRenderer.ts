@@ -13,12 +13,22 @@ import TickEvent from './TickEvent';
 import { globalCanvasPool } from './CanvasPool';
 import { globalRenderCache } from './RenderCache';
 
+/** Where a magnified part of the scene starts, and how much bigger it is */
+interface Space {
+  x: number;
+  y: number;
+  scale: number;
+}
+const SCENE: Space = { x: 0, y: 0, scale: 1 };
+
 /** An item with its place on the canvas and everything its parents add to it */
 interface PlacedItem {
   item: CanvasItem;
   depth: number;
+  /** In the pixels of its space */
   x: number;
   y: number;
+  space: Space;
   opacity: number;
   /** Set when the item is drawn from the cache, together with its content */
   cacheKey: string | undefined;
@@ -51,6 +61,7 @@ export default class CanvasRenderer {
   // Track attached DOM elements
   private attachedDOMElements = new Set<HTMLElement>();
   private maskElements = new Set<HTMLElement>();
+  private zooms = new WeakMap<HTMLElement, number>();
   private clipPaths = new WeakMap<HTMLElement, string>();
   private tintedTextures = new WeakMap<
     CanvasImageSource,
@@ -141,6 +152,7 @@ export default class CanvasRenderer {
     depth: number,
     x: number,
     y: number,
+    space: Space,
     opacity: number,
     placed: PlacedItem[]
   ): void {
@@ -160,11 +172,11 @@ export default class CanvasRenderer {
     }
 
     if (element instanceof CanvasItem) {
-      placed.push({ item: element, depth, x, y, opacity, cacheKey });
+      placed.push({ item: element, depth, x, y, space, opacity, cacheKey });
     }
 
     if (!cacheKey) {
-      this.placeChildren(element, depth, x, y, opacity, placed);
+      this.placeChildren(element, depth, x, y, space, opacity, placed);
     }
   }
 
@@ -173,21 +185,41 @@ export default class CanvasRenderer {
     depth: number,
     x: number,
     y: number,
+    space: Space,
     opacity: number,
     placed: PlacedItem[]
   ): void {
+    if (element instanceof Node2D && element.contentScale !== 1) {
+      // Everything inside is placed in pixels of its own, and drawn bigger
+      space = {
+        x: Math.floor(space.x + x * space.scale),
+        y: Math.floor(space.y + y * space.scale),
+        scale: space.scale * element.contentScale,
+      };
+      x = 0;
+      y = 0;
+    }
     for (const child of element.children) {
-      this.place(child, depth + child.depth, x, y, opacity, placed);
+      this.place(child, depth + child.depth, x, y, space, opacity, placed);
     }
   }
 
   private drawAll(context: AnyContext2D, placed: PlacedItem[]): void {
     placed.sort((a, b) => a.depth - b.depth);
     for (const item of placed) {
+      const { space } = item;
+      if (space !== SCENE) {
+        context.save();
+        context.translate(space.x, space.y);
+        context.scale(space.scale, space.scale);
+      }
       if (item.cacheKey) {
         this.drawCachedItem(context, item, item.cacheKey);
       } else {
         this.drawItem(context, item);
+      }
+      if (space !== SCENE) {
+        context.restore();
       }
     }
   }
@@ -236,9 +268,17 @@ export default class CanvasRenderer {
 
       // Its own place and opacity are applied when drawing the cached image
       const content: PlacedItem[] = [
-        { item, depth: 0, x: 0, y: 0, opacity: 1, cacheKey: undefined },
+        {
+          item,
+          depth: 0,
+          x: 0,
+          y: 0,
+          space: SCENE,
+          opacity: 1,
+          cacheKey: undefined,
+        },
       ];
-      this.placeChildren(item, 0, 0, 0, 1, content);
+      this.placeChildren(item, 0, 0, 0, SCENE, 1, content);
       this.drawAll(temp.context, content);
 
       globalRenderCache.set(cacheKey, temp.canvas, width, height);
@@ -335,6 +375,10 @@ export default class CanvasRenderer {
     const mask = globalCanvasPool.getCanvas(width, height, 'mask');
     mask.context.save();
     mask.context.translate(-x, -y);
+    // The other items are placed in the scene, not in the space of the sprite
+    const { space } = placed;
+    mask.context.scale(1 / space.scale, 1 / space.scale);
+    mask.context.translate(-space.x, -space.y);
     for (const item of maskItems) {
       this.drawInPlace(mask.context, item);
     }
@@ -358,8 +402,14 @@ export default class CanvasRenderer {
 
     const parent = Query.parentByType(Node2D, item);
     const { x, y } = parent?.position ?? new Vector();
+    const scale = item instanceof Node2D ? item.globalScale : 1;
     const placed: PlacedItem[] = [];
-    this.place(item, 0, x, y, parent?.opacity ?? 1, placed);
+    const opacity = parent?.opacity ?? 1;
+    if (scale === 1) {
+      this.place(item, 0, x, y, SCENE, opacity, placed);
+    } else {
+      this.place(item, 0, 0, 0, { x, y, scale }, opacity, placed);
+    }
     this.drawAll(context, placed);
   }
 
@@ -405,7 +455,7 @@ export default class CanvasRenderer {
 
     const placed: PlacedItem[] = [];
     if (!this.rootElement.isHidden) {
-      this.placeChildren(this.rootElement, 0, 0, 0, 1, placed);
+      this.placeChildren(this.rootElement, 0, 0, 0, SCENE, 1, placed);
     }
     this.context.save();
     this.context.translate(-this.origin.x, -this.origin.y);
@@ -444,7 +494,7 @@ export default class CanvasRenderer {
   }
 
   private updateDOMElementPosition(
-    { item, x, y }: PlacedItem,
+    { item, x, y, space }: PlacedItem,
     origin: Vector
   ): void {
     if (!item.attachedDOM) {
@@ -480,8 +530,10 @@ export default class CanvasRenderer {
     }
 
     // Convert canvas coordinates to screen coordinates
-    const screenX = x * this.zoom + origin.x;
-    const screenY = y * this.zoom + origin.y;
+    const { attachedDOMOffset: offset } = item;
+    const zoom = this.zoom * space.scale;
+    const screenX = (x + offset.x) * zoom + space.x * this.zoom + origin.x;
+    const screenY = (y + offset.y) * zoom + space.y * this.zoom + origin.y;
 
     // Apply the position to the DOM element
     setStyle(domElement, 'left', `${screenX}px`);
@@ -492,12 +544,13 @@ export default class CanvasRenderer {
       const { width, height } = item;
       domElement.dataset['maskX'] = screenX.toString();
       domElement.dataset['maskY'] = screenY.toString();
-      domElement.dataset['maskWidth'] = (width * this.zoom).toString();
-      domElement.dataset['maskHeight'] = (height * this.zoom).toString();
+      domElement.dataset['maskWidth'] = (width * zoom).toString();
+      domElement.dataset['maskHeight'] = (height * zoom).toString();
     }
 
     // Apply zoom scaling via transform
-    setStyle(domElement, 'transform', `scale(${this.zoom})`);
+    setStyle(domElement, 'transform', `scale(${zoom})`);
+    this.zooms.set(domElement, zoom);
     setStyle(domElement, 'transformOrigin', 'left top');
     setStyle(domElement, 'display', 'block');
   }
@@ -576,8 +629,9 @@ export default class CanvasRenderer {
 
     // Around the element one way and around every hole the other way.
     // Clip-path is applied before transform, so it needs unscaled coordinates.
+    const zoom = this.zooms.get(element) ?? this.zoom;
     const point = (x: number, y: number) =>
-      `${(x - left) / this.zoom}px ${(y - top) / this.zoom}px`;
+      `${(x - left) / zoom}px ${(y - top) / zoom}px`;
     const corners = holes.flatMap(hole => [
       point(hole.left, hole.top),
       point(hole.left, hole.bottom),

@@ -4,7 +4,7 @@ import { GlobalContext, Vector } from '@engine/core';
 import { Sprite } from '@engine/elements';
 import { FixedSizeLayoutFlex, HighResText, Text } from '@game/entities';
 import { DeviceSettings } from '@game/settings';
-import { getGlyph } from '@src/game/entities/pixelFont';
+import { getGlyph } from '@src/gui/text/pixelFont';
 import { loadGameAssets } from '@tests/helpers/gameAssets';
 import { expectGolden } from '@tests/helpers/golden';
 import { readPixels, readRGBA } from '@tests/helpers/pixels';

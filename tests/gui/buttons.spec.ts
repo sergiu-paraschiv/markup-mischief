@@ -1,0 +1,228 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
+import { Vector } from '@engine/core';
+import {
+  ArrowButton,
+  Button,
+  getUiScale,
+  Icon,
+  IconButton,
+  Magnifier,
+  Ribbon,
+  SlotGrid,
+  Text,
+  type SpriteButton,
+} from '@gui';
+import { getTreasure } from '@src/gallery/treasure';
+import { look, mount, nameOf, setUpGui, useDevice } from '@tests/helpers/gui';
+
+const here = () => new Vector();
+
+beforeEach(async () => {
+  await setUpGui();
+  useDevice('computer');
+});
+
+const BUTTONS: { name: string; create: () => SpriteButton }[] = [
+  { name: 'IconButton', create: () => new IconButton(here(), 'settings') },
+  { name: 'ArrowButton', create: () => new ArrowButton(here(), 'left') },
+  {
+    name: 'Button with a size',
+    create: () =>
+      new Button(here(), new Text('OK', 1, 'caps'), 'secondary', {
+        size: new Vector(30, 14),
+      }),
+  },
+  {
+    name: 'section of a Ribbon',
+    create: () =>
+      new Ribbon(here(), [{ text: 'INFO', onClick: vi.fn() }]).getButton(0)!,
+  },
+];
+
+describe.each(BUTTONS)('$name', ({ create }) => {
+  const mountButton = () => {
+    const button = create();
+    const action = vi.fn();
+    button.action = action;
+    const top = (button.parent as SpriteButton | undefined) ?? button;
+    const shown = new Magnifier(top, getUiScale());
+    return { button, action, stage: mount(shown) };
+  };
+
+  it('is pressed by the mouse and the keyboard', async () => {
+    const { button, action } = mountButton();
+    await userEvent.click(button.getButtonElement());
+    expect(action).toHaveBeenCalledTimes(1);
+    await userEvent.keyboard('{Enter}');
+    expect(action).toHaveBeenCalledTimes(2);
+  });
+
+  it('looks different in each state', () => {
+    const { button, stage } = mountButton();
+    const element = button.getButtonElement();
+    const looks = [look(stage)];
+    const send = (event: Event) => {
+      element.dispatchEvent(event);
+      looks.push(look(stage));
+    };
+    send(new MouseEvent('mouseenter'));
+    send(new Event('pointerdown'));
+    send(new Event('pointerup'));
+    expect(looks[3]).toBe(looks[1]);
+    send(new MouseEvent('mouseleave'));
+    expect(looks[4]).toBe(looks[0]);
+    send(new FocusEvent('focus'));
+    element.dispatchEvent(new FocusEvent('blur'));
+    button.setDisabled(true);
+    looks.push(look(stage));
+    // normal, hover, pressed, focus and disabled
+    expect(new Set(looks).size).toBe(5);
+  });
+
+  it('has a name, and does nothing while it is disabled', () => {
+    const { button, action } = mountButton();
+    expect(nameOf(button.getButtonElement())).not.toBe('');
+    button.setDisabled(true);
+    button.getButtonElement().click();
+    button.activate();
+    expect(action).not.toHaveBeenCalled();
+  });
+
+  it('is easy to hit with a finger', () => {
+    useDevice('phone');
+    const { button } = mountButton();
+    const { width, height } = button.getButtonElement().getBoundingClientRect();
+    expect(width).toBeGreaterThanOrEqual(44);
+    expect(height).toBeGreaterThanOrEqual(44);
+  });
+});
+
+describe('names of buttons', () => {
+  const name = (button: SpriteButton) => nameOf(button.getButtonElement());
+
+  it('come from the icon, the text or the label', () => {
+    expect(name(new IconButton(here(), 'close'))).toBe('Close');
+    expect(name(new IconButton(here(), 'left', { label: 'Back' }))).toBe(
+      'Back'
+    );
+    expect(name(new Button(here(), new Text('Start')))).toBe('Start');
+    expect(name(new Button(here(), new Icon('play')))).toBe('Play');
+    expect(name(new ArrowButton(here(), 'left'))).toBe('Previous');
+    expect(name(new ArrowButton(here(), 'right'))).toBe('Next');
+    expect(name(new ArrowButton(here(), 'right', { label: 'Page 2' }))).toBe(
+      'Page 2'
+    );
+  });
+});
+
+describe('Ribbon', () => {
+  it('says its title aloud, but a button says it only once', () => {
+    const stage = mount(
+      new Ribbon(here(), [{ text: 'TITLE' }, { text: 'GO', onClick: vi.fn() }])
+    );
+    const texts = [...stage.root.querySelectorAll('div')].map(nameOf);
+    expect(texts).toEqual(['TITLE']);
+    expect(nameOf(stage.root.querySelector('button')!)).toBe('GO');
+  });
+
+  it('only has buttons where something happens', () => {
+    const onClick = vi.fn();
+    const ribbon = new Ribbon(here(), [
+      { text: 'TITLE' },
+      { text: 'GO', onClick },
+      { text: 'LOCKED', onClick, isDisabled: true },
+    ]);
+    mount(ribbon, 300);
+    expect(ribbon.getButton(0)).toBeUndefined();
+    ribbon.getButton(1)!.getButtonElement().click();
+    ribbon.getButton(2)!.getButtonElement().click();
+    expect(onClick).toHaveBeenCalledOnce();
+  });
+
+  it('is as wide as its sections, or wider if they do not fit', () => {
+    const plain = { start: 'cut', end: 'cut' } as const;
+    const width = (section: number) =>
+      new Ribbon(here(), [{ text: 'A', width: section }], plain).width;
+    expect(width(100)).toBe(100);
+    expect(width(5)).toBe(40);
+  });
+});
+
+describe('SlotGrid', () => {
+  const create = (onSelect = vi.fn()) => {
+    const items = getTreasure();
+    const grid = new SlotGrid(here(), { columns: 3, rows: 2, items, onSelect });
+    const stage = mount(grid);
+    const buttons = [...stage.root.querySelectorAll('button')];
+    return { grid, stage, buttons, onSelect, items };
+  };
+
+  it('says what is in each slot', () => {
+    const { buttons } = create();
+    expect(buttons.map(nameOf)).toEqual([
+      'Mana potion, 3',
+      'Life potion, 2',
+      'Rum',
+      'Map',
+      'Empty',
+      'Empty',
+    ]);
+  });
+
+  it('selects what is clicked', async () => {
+    const { grid, stage, buttons, onSelect, items } = create();
+    const before = look(stage);
+    await userEvent.click(buttons[2]);
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(2, items[2]);
+    expect(grid.selected).toBe(2);
+    expect(buttons.map(b => b.getAttribute('aria-pressed'))).toEqual([
+      'false',
+      'false',
+      'true',
+      'false',
+      'false',
+      'false',
+    ]);
+    expect(look(stage)).not.toBe(before);
+  });
+
+  it('is one stop for the Tab key, and the arrow keys go on from there', async () => {
+    const { grid, buttons } = create();
+    expect(buttons.map(b => b.tabIndex)).toEqual([0, -1, -1, -1, -1, -1]);
+    buttons[0].focus();
+    const go = async (key: string) => {
+      await userEvent.keyboard(`{${key}}`);
+      expect(document.activeElement).toBe(buttons[grid.selected]);
+      return grid.selected;
+    };
+    expect(await go('ArrowRight')).toBe(1);
+    expect(await go('ArrowDown')).toBe(4);
+    expect(await go('ArrowLeft')).toBe(3);
+    expect(await go('ArrowUp')).toBe(0);
+    // Not past the edges
+    expect(await go('ArrowUp')).toBe(0);
+    expect(await go('ArrowLeft')).toBe(0);
+    await go('ArrowRight');
+    await go('ArrowRight');
+    expect(await go('ArrowRight')).toBe(2);
+    expect(await go('a')).toBe(2);
+  });
+
+  it('can get other things later', () => {
+    const { grid, stage, buttons, items } = create();
+    const before = look(stage);
+    grid.setItem(4, items[0]);
+    grid.setItem(0, undefined);
+    expect(nameOf(buttons[4])).toBe('Mana potion, 3');
+    expect(nameOf(buttons[0])).toBe('Empty');
+    expect(look(stage)).not.toBe(before);
+  });
+
+  it('puts the keyboard on the selected slot', async () => {
+    const { grid, buttons } = create();
+    grid.selected = 3;
+    grid.focus();
+    await vi.waitFor(() => expect(document.activeElement).toBe(buttons[3]));
+  });
+});

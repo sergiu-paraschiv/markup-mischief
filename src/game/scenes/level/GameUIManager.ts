@@ -1,6 +1,7 @@
 import { GlobalContext, Scene, Vector } from '@engine/core';
 import { Node2D } from '@engine/elements';
 import { Button, HtmlPreview, FixedSizeLayoutFlex, Text } from '@game/entities';
+import { getUiScale, isPhone, Magnifier } from '@gui';
 import PlayerSwitchButton from './PlayerSwitchButton';
 
 import { LevelData } from './LevelData';
@@ -85,9 +86,10 @@ export class GameUIManager {
       this.showPauseMenu();
     };
 
+    const scale = getUiScale();
     this.uiLayout = new FixedSizeLayoutFlex(
-      new Vector(0, this.viewport.height - 60),
-      new Vector(this.viewport.width, 60)
+      new Vector(0, 0),
+      new Vector(this.viewport.width / scale, 60)
     );
     this.uiLayout.flexDirection = 'column';
     this.uiLayout.justifyContent = 'flex-end';
@@ -99,7 +101,9 @@ export class GameUIManager {
     this.uiLayout.addChild(this.menuButton);
     this.uiLayout.addChild(this.levelNameText);
 
-    this.scene.addChild(this.uiLayout);
+    const magnifier = new Magnifier(this.uiLayout, scale);
+    magnifier.position = new Vector(0, this.viewport.height - magnifier.height);
+    this.scene.addChild(magnifier);
   }
 
   /**
@@ -157,9 +161,9 @@ export class GameUIManager {
     this.solutionToggleButtonText.setText('Solution');
     // Hangs on the frame like a sign. The big one for phones would cover tags
     // there, so it goes beside the board, where only sky is.
-    const { height } = this.solutionToggleButton;
-    this.solutionToggleButton.translation = GlobalContext.get('deviceInfo')
-      ?.isMobile
+    const sign = new Magnifier(this.solutionToggleButton, getUiScale());
+    const { height } = sign;
+    sign.translation = isPhone()
       ? new Vector(-solutionBoard.width - 8, -solutionBoard.height)
       : new Vector(-4, -4 - height);
     this.solutionToggleButton.action = () => {
@@ -185,7 +189,7 @@ export class GameUIManager {
     this.targetLayout.gap = 4;
 
     this.targetLayout.addChild(solutionBoard);
-    this.targetLayout.addChild(this.solutionToggleButton);
+    this.targetLayout.addChild(sign);
 
     this.scene.addChild(this.targetLayout);
   }
@@ -274,6 +278,14 @@ export class GameUIManager {
     );
   }
 
+  /** As big as it should be on this device, if it fits into the level */
+  private magnify(menu: MainMenu): Magnifier {
+    const { width, height } = this.viewport;
+    const fitting = Math.min(width / menu.width, height / menu.height);
+    const scale = Math.max(1, Math.min(getUiScale(), Math.floor(fitting)));
+    return new Magnifier(menu, scale);
+  }
+
   private openSettings(): void {
     this.replacePauseMenu(
       new MainMenu(
@@ -293,7 +305,7 @@ export class GameUIManager {
     this.pauseMenu = new FixedSizeLayoutFlex(new Vector(0, 0), this.viewport);
     this.pauseMenu.justifyContent = 'center';
     this.pauseMenu.alignItems = 'center';
-    this.pauseMenu.addChild(menu);
+    this.pauseMenu.addChild(this.magnify(menu));
     this.scene.addChild(this.pauseMenu, MENU_DEPTH);
 
     // Trigger autofocus after the menu is added to the scene
@@ -364,7 +376,7 @@ export class GameUIManager {
     const menuLayout = new FixedSizeLayoutFlex(new Vector(0, 0), this.viewport);
     menuLayout.justifyContent = 'center';
     menuLayout.alignItems = 'center';
-    menuLayout.addChild(menu);
+    menuLayout.addChild(this.magnify(menu));
 
     this.winMenu = menuLayout;
     this.scene.addChild(this.winMenu, MENU_DEPTH);

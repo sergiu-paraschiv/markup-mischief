@@ -36,11 +36,11 @@ const inside = (a: Rect, b: Rect) =>
   a.y >= b.y - 0.01 &&
   a.x + a.width <= b.x + b.width + 0.01 &&
   a.y + a.height <= b.y + b.height + 0.01;
-const rectOf = ({ position, width, height }: Node2D): Rect => ({
+const rectOf = ({ position, width, height, globalScale }: Node2D): Rect => ({
   x: position.x,
   y: position.y,
-  width,
-  height,
+  width: width * globalScale,
+  height: height * globalScale,
 });
 
 /** Every window from a small phone to a 4K screen, both ways round */
@@ -203,6 +203,28 @@ describe('What a scene needs on screen', () => {
       expect(Query.childrenByType(Tag, scene).length).toBeGreaterThan(20);
     }
   );
+});
+
+describe('The menu in a level on a phone', () => {
+  it('is twice as big, and fits', async () => {
+    await loadGameAssets();
+    GlobalContext.set('deviceInfo', { isMobile: true } as DeviceInfo);
+    const game = new Game();
+    const scene = game.load(new GameLevelScene('html', 3));
+    const before = Query.childrenByType(SpriteButton, scene);
+    game.step();
+    before
+      .find(button => button.getButtonElement().ariaLabel === 'Menu')!
+      .activate();
+    const buttons = Query.childrenByType(SpriteButton, scene).filter(
+      button => !before.includes(button)
+    );
+    expect(buttons.length).toBeGreaterThan(1);
+    for (const button of buttons) {
+      expect(button.globalScale).toBe(2);
+      expect(inside(rectOf(button), LEVEL)).toBe(true);
+    }
+  });
 });
 
 describe('Showing a part of the scene', () => {

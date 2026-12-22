@@ -1,6 +1,7 @@
 import type { Scene } from '@engine/core';
 import { LevelProgressionManager, type GameMode } from '@game/progression';
 import { AuthStateManager } from '@game/services';
+import { isUprightPhone } from '@game/screen';
 import LEVELS from '../level/levels.json';
 import MainMenuScene from '../MainMenuScene';
 import type { MenuItem } from './MainMenu';
@@ -12,12 +13,13 @@ const MODES: { mode: GameMode; name: string; levels: number }[] = [
 ];
 
 const MAX_EMAIL_LENGTH = 40;
+/** So that the menu can be shown big on upright phones */
+const MAX_EMAIL_LENGTH_ON_PHONES = 22;
 
 /** Email addresses can be longer than a menu is wide */
 function shorten(text: string): string {
-  return text.length > MAX_EMAIL_LENGTH
-    ? `${text.slice(0, MAX_EMAIL_LENGTH - 3)}...`
-    : text;
+  const max = isUprightPhone() ? MAX_EMAIL_LENGTH_ON_PHONES : MAX_EMAIL_LENGTH;
+  return text.length > max ? `${text.slice(0, max - 3)}...` : text;
 }
 
 /** Asks before something is lost. The safe answer is the one for Enter. */
