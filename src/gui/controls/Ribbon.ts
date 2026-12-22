@@ -9,7 +9,6 @@ import {
   type RibbonStyle,
 } from '../art/ribbons';
 import { crop } from '../art/sheets';
-import { getControlScale } from '../scale';
 import Icon, { type IconName } from '../text/Icon';
 import Text from '../text/Text';
 import ArtButton from './ArtButton';
@@ -89,22 +88,18 @@ export default class Ribbon extends Node2D {
       typeof content === 'string' ? [{ text: content }] : content;
     const texts = sections.map(({ text }) => new Text(text, 1, 'caps'));
 
-    const scale = getControlScale();
-    const { texture, places } = createRibbonPicture(
-      {
-        style,
-        start,
-        end,
-        tails,
-        height,
-        sections: sections.map(({ width, step, isInFront }, i) => ({
-          width: width ?? texts[i].width + 2 * PADDING,
-          step: step ?? 'down',
-          isInFront: isInFront ?? false,
-        })),
-      },
-      scale
-    );
+    const { texture, places } = createRibbonPicture({
+      style,
+      start,
+      end,
+      tails,
+      height,
+      sections: sections.map(({ width, step, isInFront }, i) => ({
+        width: width ?? texts[i].width + 2 * PADDING,
+        step: step ?? 'down',
+        isInFront: isInFront ?? false,
+      })),
+    });
     this.picture = new Sprite(texture);
     this.addChild(this.picture);
 
@@ -119,12 +114,11 @@ export default class Ribbon extends Node2D {
         if (!line) {
           return;
         }
-        line.scale = new Vector(scale, scale);
         line.isReadAloud = !button && row === 0;
         line.position = origin.add(
           new Vector(
-            Math.ceil((place.width - line.width) / 2 / scale) * scale,
-            (top + row * ICON_DISTANCE) * scale
+            Math.ceil((place.width - line.width) / 2),
+            top + row * ICON_DISTANCE
           )
         );
         if (button) {

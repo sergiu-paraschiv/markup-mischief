@@ -21,11 +21,16 @@ http://localhost:4300. Each page also shows how to use its control.
   transparent `<button>` or `<input>` over the picture. Mouse, fingers, keyboard
   and screen readers all use that, and the control only shows its state. Give
   it a name with `aria-label`.
-- **Sizes are in pixels of the art.** Controls, signs and ribbons are twice as
-  big on phones: multiply by `getControlScale()`. `Panel`, `Window` and
-  `OutlineGroup` are not enlarged, because their size depends on the screen.
+- **Sizes are in pixels of the art, on every device.** Never make a part of a
+  control bigger: its corners and lines would not fit any more. The game zooms
+  whole menus until they fill the screen. Where that does not happen, like in a
+  level, put the control into `new Magnifier(control, getUiScale())`. It
+  enlarges everything: art, words, gaps, and what can be pressed.
+- **Menus should be narrow on upright phones**, because then they are shown
+  bigger. `isUprightPhone()` in `src/game/screen` tells.
 - **Fingers need 44 pixels.** `coverWithElement(…, true)` makes the element
-  bigger than the picture on phones.
+  at least 26 pixels of the art big on phones, which are shown 1.7 times as big
+  or more in most menus.
 - **The font can change.** Center words with `text.middle`, which is right for
   the pixel font and the crisp one.
 - **Callbacks are only for what the player does.** Setting a value from code

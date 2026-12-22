@@ -1,6 +1,5 @@
 import { Vector } from '@engine/core';
-import { crop, cut, enlarge, getTile } from '../art/sheets';
-import { getControlScale } from '../scale';
+import { crop, cut, getTile } from '../art/sheets';
 import ArtButton from './ArtButton';
 
 export interface ArrowButtonOptions {
@@ -20,11 +19,7 @@ export default class ArrowButton extends ArtButton {
     const picture = isLeft
       ? crop(getTile('buttons', 39), 5, 2, 8, 12)
       : cut(722, 13, 8, 12);
-    super(
-      position,
-      enlarge(picture, getControlScale()),
-      label ?? (isLeft ? 'Previous' : 'Next')
-    );
+    super(position, picture, label ?? (isLeft ? 'Previous' : 'Next'));
     this.action = onClick;
   }
 

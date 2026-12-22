@@ -4,8 +4,10 @@ import { Vector } from '@engine/core';
 import {
   ArrowButton,
   Button,
+  getUiScale,
   Icon,
   IconButton,
+  Magnifier,
   Ribbon,
   SlotGrid,
   Text,
@@ -44,7 +46,8 @@ describe.each(BUTTONS)('$name', ({ create }) => {
     const action = vi.fn();
     button.action = action;
     const top = (button.parent as SpriteButton | undefined) ?? button;
-    return { button, action, stage: mount(top) };
+    const shown = new Magnifier(top, getUiScale());
+    return { button, action, stage: mount(shown) };
   };
 
   it('is pressed by the mouse and the keyboard', async () => {

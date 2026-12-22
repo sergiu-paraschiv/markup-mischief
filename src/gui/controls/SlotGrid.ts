@@ -1,9 +1,8 @@
 import { Vector } from '@engine/core';
 import { Node2D, Sprite } from '@engine/elements';
 import type { Texture } from '@engine/loaders';
-import { createTexture, enlarge } from '../art/sheets';
+import { createTexture } from '../art/sheets';
 import { createSlots, SLOT_SIZE, SLOT_START } from '../art/slots';
-import { getControlScale } from '../scale';
 import Badge from '../text/Badge';
 import Icon from '../text/Icon';
 import SpriteButton from './SpriteButton';
@@ -29,8 +28,8 @@ export interface SlotGridOptions {
 const INSIDE = 20;
 const INSIDE_OFFSET = 2;
 
-const createSquare = (draw: 'fill' | 'border' | 'nothing', scale: number) => {
-  const size = INSIDE * scale;
+const createSquare = (draw: 'fill' | 'border' | 'nothing') => {
+  const size = INSIDE;
   return createTexture(size, size, context => {
     if (draw === 'nothing') {
       return;
@@ -39,7 +38,7 @@ const createSquare = (draw: 'fill' | 'border' | 'nothing', scale: number) => {
       draw === 'fill' ? 'rgba(255, 255, 255, 0.2)' : '#ffffff';
     context.fillRect(0, 0, size, size);
     if (draw === 'border') {
-      context.clearRect(scale, scale, size - 2 * scale, size - 2 * scale);
+      context.clearRect(1, 1, size - 2, size - 2);
     }
   });
 };
@@ -49,17 +48,15 @@ class Slot extends SpriteButton {
   private readonly things = new Node2D();
 
   constructor(position: Vector) {
-    const scale = getControlScale();
     super(
       position,
-      new Sprite(createSquare('border', scale)),
-      new Sprite(createSquare('nothing', scale)),
-      new Sprite(createSquare('fill', scale))
+      new Sprite(createSquare('border')),
+      new Sprite(createSquare('nothing')),
+      new Sprite(createSquare('fill'))
     );
     this.restOutline = 'transparent';
     this.setFocused(false);
-    this.arrow.scale = new Vector(scale, scale);
-    this.arrow.position = new Vector(1, 8).mul(scale);
+    this.arrow.position = new Vector(1, 8);
     this.addChild(this.things);
     this.addChild(this.arrow);
     this.isSelected = false;
@@ -80,8 +77,7 @@ class Slot extends SpriteButton {
     if (!item) {
       return;
     }
-    const scale = getControlScale();
-    const picture = new Sprite(enlarge(item.picture, scale));
+    const picture = new Sprite(item.picture);
     picture.position = new Vector(
       Math.floor((this.width - picture.width) / 2),
       Math.floor((this.height - picture.height) / 2)
@@ -89,7 +85,7 @@ class Slot extends SpriteButton {
     this.things.addChild(picture);
     if (item.count !== undefined) {
       const badge = new Badge(new Vector(), `${item.count}`);
-      badge.position = new Vector(this.width + scale - badge.width, -3 * scale);
+      badge.position = new Vector(this.width + 1 - badge.width, -3);
       this.things.addChild(badge);
     }
   }
@@ -108,8 +104,7 @@ export default class SlotGrid extends Node2D {
   ) {
     super(position);
     const { columns, rows, items = [], selected = 0 } = options;
-    const scale = getControlScale();
-    this.box = new Sprite(enlarge(createSlots(columns, rows), scale));
+    this.box = new Sprite(createSlots(columns, rows));
     this.addChild(this.box);
 
     for (let index = 0; index < columns * rows; index += 1) {
@@ -119,7 +114,7 @@ export default class SlotGrid extends Node2D {
         new Vector(
           SLOT_START.x + column * SLOT_SIZE + INSIDE_OFFSET,
           SLOT_START.y + row * SLOT_SIZE + INSIDE_OFFSET
-        ).mul(scale)
+        )
       );
       slot.action = () => this.choose(index);
       slot

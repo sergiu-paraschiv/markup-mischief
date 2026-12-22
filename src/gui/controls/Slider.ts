@@ -5,7 +5,6 @@ import { createOutline } from '../art/silhouette';
 import { getSliderArt } from '../art/slider';
 import Group from '../layout/Group';
 import Layout3Slice from '../layout/Layout3Slice';
-import { getControlScale } from '../scale';
 import { PRESSED_SHADE } from './Button';
 import InputControl, { type InputControlOptions } from './InputControl';
 import { OUTLINE_FOCUSED } from './SpriteButton';
@@ -52,7 +51,6 @@ export default class Slider extends InputControl {
   constructor(position: Vector, options: SliderOptions) {
     super(position, 'range', options);
     const { min = 0, max = 100, step = 1, value = min, length = 80 } = options;
-    const scale = getControlScale();
     this.isVertical = options.isVertical ?? false;
 
     const { input } = this;
@@ -65,7 +63,7 @@ export default class Slider extends InputControl {
       options.onChange?.(this.value);
     });
 
-    const art = getSliderArt(this.isVertical, scale);
+    const art = getSliderArt(this.isVertical);
     this.handle = new Sprite(art.handle);
     this.outline = createOutline(
       this.handle,
@@ -73,16 +71,14 @@ export default class Slider extends InputControl {
       this.handle.height
     );
 
-    const along = Math.round(length * scale);
+    const along = Math.round(length);
     const size = this.isVertical
       ? new Vector(this.handle.width, along)
       : new Vector(along, this.handle.height);
     const track = this.isVertical
       ? this.createUprightTrack(along)
       : new Layout3Slice(along, art.start, art.middle, art.end);
-    track.position = this.isVertical
-      ? new Vector(2 * scale, 0)
-      : new Vector(0, 3 * scale);
+    track.position = this.isVertical ? new Vector(2, 0) : new Vector(0, 3);
 
     this.picture = new Group(new Vector(), size, [
       track,
@@ -95,7 +91,7 @@ export default class Slider extends InputControl {
   }
 
   private createUprightTrack(length: number): Group {
-    const { start, middle, end } = getSliderArt(true, getControlScale());
+    const { start, middle, end } = getSliderArt(true);
     const track = new Group(new Vector(), new Vector(start.width, length));
     const last = length - end.height;
     for (let y = start.height; y < last; y += middle.height) {
@@ -170,7 +166,7 @@ export default class Slider extends InputControl {
       : this.isFocused
         ? OUTLINE_FOCUSED
         : OUTLINE_HOVER;
-    const { handle: normal } = getSliderArt(isVertical, getControlScale());
+    const { handle: normal } = getSliderArt(isVertical);
     handle.texture = this.isPressed ? shade(normal, PRESSED_SHADE) : normal;
     picture.opacity = this.isDisabled ? 0.5 : 1;
   }

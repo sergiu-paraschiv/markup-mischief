@@ -1,7 +1,10 @@
 import { Node2D } from '@engine/elements';
 import { Vector } from '@engine/core';
+import { IconButton } from '@gui';
+import { isUprightPhone, wrapWords } from '@game/screen';
 import {
   FixedSizeLayoutFlex,
+  LayoutFlex,
   Button,
   Text,
   Board,
@@ -25,6 +28,25 @@ export type MenuItem =
       type: 'custom';
       element: Node2D;
     };
+
+/** How wide texts can be on an upright phone, in pixels of the art */
+const PHONE_TEXT_WIDTH = 130;
+
+/** A text, in as many lines as it needs on this screen */
+function createLines(text: string, create: (line: string) => Text): Node2D {
+  const lines = isUprightPhone()
+    ? wrapWords(text, PHONE_TEXT_WIDTH, line => create(line).width)
+    : [text];
+  if (lines.length === 1) {
+    return create(text);
+  }
+  const column = new LayoutFlex();
+  column.flexDirection = 'column';
+  column.alignItems = 'center';
+  column.gap = 2;
+  lines.forEach(line => column.addChild(create(line)));
+  return column;
+}
 
 export default class MainMenu extends Node2D {
   private board: Node2D;
@@ -52,10 +74,12 @@ export default class MainMenu extends Node2D {
     // Create back button if needed
     let backButton: Button | undefined;
     if (backAction) {
-      const backText = new Text();
-      backText.setTextFromCodes([53]);
-      backButton = new Button(new Vector(0, 0), backText, 'secondary');
-      backButton.action = backAction;
+      // Over the corner, like in the art pack
+      backButton = new IconButton(new Vector(-3, 0), 'left', {
+        variant: 'secondary',
+        label: 'Back',
+        onClick: backAction,
+      });
     }
 
     // Create menu buttons/text items and measure them
@@ -82,7 +106,7 @@ export default class MainMenu extends Node2D {
           this.autofocusButton = button;
         }
       } else if (menuItem.type === 'text') {
-        element = new Text(menuItem.text);
+        element = createLines(menuItem.text, line => new Text(line));
       } else {
         element = menuItem.element;
       }
@@ -97,7 +121,7 @@ export default class MainMenu extends Node2D {
     totalHeight += gap * (menuElements.length - 1);
 
     // Create title with margin
-    const titleText = new Text(title, 1, 'hero');
+    const titleText = createLines(title, line => new Text(line, 1, 'hero'));
     const titleBox = new Box(new Vector(0, 0), { top: 20 }, {});
     titleBox.setContent(titleText);
 

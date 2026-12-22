@@ -4,7 +4,6 @@ import type { FrameStyle } from '../art/frames';
 import IconButton from '../controls/IconButton';
 import Ribbon from '../controls/Ribbon';
 import Group from '../layout/Group';
-import { getControlScale } from '../scale';
 import Panel from './Panel';
 
 export interface WindowOptions {
@@ -43,7 +42,6 @@ export default class Window extends Node2D {
   constructor(position: Vector, size: Vector, options: WindowOptions = {}) {
     super(position);
     const { style = 'green', title, paper, onClose, onBack } = options;
-    const scale = getControlScale();
     this.board = new Panel(new Vector(), size, style);
     this.addChild(this.board);
 
@@ -62,7 +60,7 @@ export default class Window extends Node2D {
       const banner = new Ribbon(new Vector(), title);
       banner.position = new Vector(
         Math.floor((this.width - banner.width) / 2),
-        -TITLE_OVERHANG * scale
+        -TITLE_OVERHANG
       );
       this.addChild(banner);
       const free = banner.ownPosition.y + banner.height + 1;
@@ -81,10 +79,9 @@ export default class Window extends Node2D {
     this.addChild(this.content);
 
     const variant = style === 'green' ? 'primary' : 'secondary';
-    const corner = CORNER.mul(scale);
     if (onBack) {
       this.backButton = new IconButton(
-        new Vector(-corner.x, -corner.y),
+        new Vector(-CORNER.x, -CORNER.y),
         'left',
         {
           variant,
@@ -100,8 +97,8 @@ export default class Window extends Node2D {
         onClick: onClose,
       });
       this.closeButton.position = new Vector(
-        this.width - this.closeButton.width + corner.x,
-        -corner.y
+        this.width - this.closeButton.width + CORNER.x,
+        -CORNER.y
       );
       this.addChild(this.closeButton);
     }

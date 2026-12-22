@@ -1,6 +1,6 @@
 import { Vector } from '@engine/core';
 import { Node2D } from '@engine/elements';
-import { getControlScale, Text } from '@gui';
+import { Text } from '@gui';
 import type { Example } from './Page';
 
 const MARGIN = 10;
@@ -10,8 +10,7 @@ const CAPTION_GAP = 5;
 /** Puts examples next to each other, and into new lines when it is full */
 export function arrange(examples: Example[], width: number) {
   const page = new Node2D();
-  const scale = getControlScale();
-  const captionHeight = new Text('X').height * scale;
+  const captionHeight = new Text('X').height;
   let x = MARGIN;
   let y = MARGIN;
   let lineHeight = 0;
@@ -19,9 +18,8 @@ export function arrange(examples: Example[], width: number) {
   for (const { caption, node, isFirst } of examples) {
     const text = new Text(caption);
     text.isReadAloud = true;
-    text.scale = new Vector(scale, scale);
     text.fillColor = 'rgba(51, 50, 61, 0.7)';
-    const top = captionHeight + CAPTION_GAP * scale;
+    const top = captionHeight + CAPTION_GAP;
     const itemWidth = Math.max(node.width, caption ? text.width : 0);
     const isFull = x + itemWidth > width - MARGIN;
     if (x > MARGIN && (isFull || isFirst)) {

@@ -1,5 +1,5 @@
 import { Texture } from '@engine/loaders';
-import { createTexture, enlarge } from './sheets';
+import { createTexture } from './sheets';
 
 /** Art that the pack doesn't have, drawn here in its colours */
 const COLORS: Record<string, string> = {
@@ -28,7 +28,7 @@ const DOT = ['.##.', '####', '####', '.##.'];
 
 const pictures = new Map<string, Texture>();
 
-function draw(name: string, rows: string[], scale: number): Texture {
+function draw(name: string, rows: string[]): Texture {
   let picture = pictures.get(name);
   if (!picture) {
     picture = createTexture(rows[0].length, rows.length, context =>
@@ -43,8 +43,8 @@ function draw(name: string, rows: string[], scale: number): Texture {
     );
     pictures.set(name, picture);
   }
-  return enlarge(picture, scale);
+  return picture;
 }
 
-export const drawRadio = (scale: number) => draw('radio', RADIO, scale);
-export const drawDot = (scale: number) => draw('dot', DOT, scale);
+export const drawRadio = () => draw('radio', RADIO);
+export const drawDot = () => draw('dot', DOT);

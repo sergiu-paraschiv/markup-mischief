@@ -10,6 +10,7 @@ import { GlobalContext, Scene, Vector } from '@engine/core';
 import { AssetsLoader } from '@engine/loaders';
 import { CanvasRenderer } from '@engine/renderer';
 import { DeviceDetection } from '@engine/utils';
+import { getUiScale, Magnifier } from '@gui';
 import { DeviceSettings, type FontStyle } from '@game/settings';
 import {
   arrange,
@@ -25,7 +26,7 @@ import ASSETS from '../assets.json';
 type Device = 'computer' | 'phone';
 
 const FPS = 60;
-/** How wide the pages are on each device, before they are made bigger */
+/** How wide the screen of each device is */
 const WIDTHS: Record<Device, number> = { computer: 400, phone: 390 };
 const SAMPLE_ZOOM = 3;
 
@@ -124,8 +125,9 @@ export class AppComponent implements AfterViewInit {
       return;
     }
     const width = WIDTHS[this.device()];
-    const { page, height } = arrange(this.page().build(log), width);
-    this.renderer.setViewport(new Vector(width, height));
-    this.renderer.setRootElement(new Scene([page]));
+    const scale = getUiScale();
+    const { page, height } = arrange(this.page().build(log), width / scale);
+    this.renderer.setViewport(new Vector(width, height * scale));
+    this.renderer.setRootElement(new Scene([new Magnifier(page, scale)]));
   }
 }

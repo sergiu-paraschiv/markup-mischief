@@ -1,6 +1,5 @@
-import { Vector, Event, GlobalContext } from '@engine/core';
+import { Vector, Event } from '@engine/core';
 import { Node2D } from '@engine/elements';
-import type { DeviceInfo } from '@engine/utils';
 import PaperBoard from '../panels/PaperBoard';
 
 /**
@@ -55,13 +54,6 @@ export default class Input extends Node2D {
   constructor(initialPosition: Vector, options: InputOptions = {}) {
     super(initialPosition);
 
-    // Scale up buttons on mobile devices for better touch targets
-    const deviceInfo = GlobalContext.get<DeviceInfo>('deviceInfo');
-    let scale = new Vector(1, 1);
-    if (deviceInfo?.isMobile) {
-      scale = new Vector(1.2, 1.4);
-    }
-
     const {
       width = 150,
       placeholder = '',
@@ -73,7 +65,7 @@ export default class Input extends Node2D {
     } = options;
 
     this._width = width;
-    this._height = 48 * scale.y; // Standard input height
+    this._height = 48; // Standard input height
 
     const outlineThicknessX = 1;
     const outlineThicknessY = 1;
@@ -107,14 +99,7 @@ export default class Input extends Node2D {
     this.attachedDOM = this.inputElement;
 
     // Set up input element
-    this.setupInputElement(
-      placeholder,
-      type,
-      maxLength,
-      name,
-      autocomplete,
-      scale
-    );
+    this.setupInputElement(placeholder, type, maxLength, name, autocomplete);
   }
 
   private setupInputElement(
@@ -122,8 +107,7 @@ export default class Input extends Node2D {
     type: string,
     maxLength: number | undefined,
     name: string | undefined,
-    autocomplete: AutoFill | undefined,
-    scale: Vector | undefined = new Vector(1, 1)
+    autocomplete: AutoFill | undefined
   ): void {
     const input = this.inputElement;
 
@@ -151,11 +135,11 @@ export default class Input extends Node2D {
     input.style.outline = 'none';
     input.style.background = 'transparent';
     input.style.fontFamily = 'monospace';
-    input.style.fontSize = `${8 * scale.y}px`;
+    input.style.fontSize = '8px';
     input.style.lineHeight = `${this._height}px`;
     input.style.color = '#2d2d2d';
-    input.style.paddingLeft = `${24 * scale.x}px`; // Push text away from left cap
-    input.style.paddingRight = `${24 * scale.y}px`; // Push text away from right cap
+    input.style.paddingLeft = '24px'; // Push text away from left cap
+    input.style.paddingRight = '24px'; // Push text away from right cap
     input.style.paddingTop = '0';
     input.style.paddingBottom = '0';
     input.style.margin = '0';

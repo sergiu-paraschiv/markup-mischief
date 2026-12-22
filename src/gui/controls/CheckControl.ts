@@ -1,6 +1,5 @@
 import { Vector } from '@engine/core';
 import { Node2D } from '@engine/elements';
-import { getControlScale } from '../scale';
 import Text from '../text/Text';
 import { TEXT_DISABLED } from './Button';
 import InputControl, { type InputControlOptions } from './InputControl';
@@ -42,16 +41,14 @@ export default abstract class CheckControl extends InputControl {
 
   /** Adds the label and the input to a picture of this size */
   protected finish(picture: Vector, middle: number): void {
-    const scale = getControlScale();
     let { width, height } = picture;
     if (this.text) {
-      this.text.scale = new Vector(scale, scale);
       this.text.position = new Vector(
-        picture.width + GAP * scale,
+        picture.width + GAP,
         Math.max(0, Math.floor(middle - this.text.middle))
       );
       this.addChild(this.text);
-      width += GAP * scale + this.text.width;
+      width += GAP + this.text.width;
       height = Math.max(height, this.text.ownPosition.y + this.text.height);
     }
     this.controlSize = new Vector(width, height);

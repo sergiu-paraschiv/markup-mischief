@@ -1,5 +1,5 @@
 import { Texture } from '@engine/loaders';
-import { createTexture, cut, enlarge } from './sheets';
+import { createTexture, cut } from './sheets';
 
 /** `banner` is as low as one line of text. `scroll` is a tall piece of paper. */
 export type RibbonStyle = 'banner' | 'scroll';
@@ -127,10 +127,10 @@ const getFill = (style: RibbonStyle): Piece =>
       };
 
 /** Puts a ribbon together, and says where its sections are */
-export function createRibbonPicture(
-  shape: RibbonShape,
-  scale: number
-): { texture: Texture; places: Place[] } {
+export function createRibbonPicture(shape: RibbonShape): {
+  texture: Texture;
+  places: Place[];
+} {
   const { style, sections, tails } = shape;
   const height = style === 'banner' ? BANNER_HEIGHT : shape.height;
   const start = getEnd(shape, shape.start, 'left');
@@ -209,13 +209,5 @@ export function createRibbonPicture(
     drawEnd(end, totalWidth - end.width);
   });
 
-  return {
-    texture: enlarge(texture, scale),
-    places: places.map(place => ({
-      x: place.x * scale,
-      y: place.y * scale,
-      width: place.width * scale,
-      height: place.height * scale,
-    })),
-  };
+  return { texture, places };
 }

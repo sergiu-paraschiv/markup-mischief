@@ -5,7 +5,6 @@ import { createOutline } from '../art/silhouette';
 import { getSliderArt } from '../art/slider';
 import Group from '../layout/Group';
 import Layout3Slice from '../layout/Layout3Slice';
-import { getControlScale } from '../scale';
 import CheckControl, { type CheckOptions } from './CheckControl';
 
 const WIDTH = 22;
@@ -21,18 +20,17 @@ export default class Switch extends CheckControl {
     super(position, 'checkbox', options);
     this.input.setAttribute('role', 'switch');
 
-    const scale = getControlScale();
-    const { start, middle, end, handle } = getSliderArt(false, scale);
-    const width = WIDTH * scale;
+    const { start, middle, end, handle } = getSliderArt(false);
+    const width = WIDTH;
 
     const track = new Layout3Slice(width, start, middle, end);
-    track.position = new Vector(0, Math.floor((handle.height - 6 * scale) / 2));
+    track.position = new Vector(0, Math.floor((handle.height - 6) / 2));
     this.onColor = new Sprite(
-      createTexture(width - 4 * scale, 2 * scale, context => {
+      createTexture(width - 4, 2, context => {
         context.fillStyle = ON_COLOR;
-        context.fillRect(0, 0, width, 2 * scale);
+        context.fillRect(0, 0, width, 2);
       }),
-      track.ownPosition.add(new Vector(2, 2).mul(scale))
+      track.ownPosition.add(new Vector(2, 2))
     );
     this.handle = new Sprite(handle);
 

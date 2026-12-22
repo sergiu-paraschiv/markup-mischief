@@ -1,5 +1,5 @@
 import { Vector } from '@engine/core';
-import { Badge, Icon, ICON_NAMES, Text } from '@gui';
+import { Badge, Icon, ICON_NAMES, isPhone, Text } from '@gui';
 import type { Page } from '../Page';
 
 const coloured = (text: Text, color: string) => {
@@ -20,11 +20,21 @@ new Badge(position, '3')  // easy to see on everything`,
   build: () => [
     {
       caption: 'Regular',
-      node: new Text('The quick brown fox, 0123456789 <em>'),
+      node: new Text(
+        isPhone()
+          ? 'Quick fox, 0123456789 <em>'
+          : 'The quick brown fox, 0123456789 <em>'
+      ),
     },
     {
       caption: 'Caps',
-      node: new Text('THE QUICK BROWN FOX, 0123456789?!', 1, 'caps'),
+      node: new Text(
+        isPhone()
+          ? 'QUICK FOX, 0123456789?!'
+          : 'THE QUICK BROWN FOX, 0123456789?!',
+        1,
+        'caps'
+      ),
       isFirst: true,
     },
     { caption: 'Hero', node: new Text('Hero 123', 0, 'hero'), isFirst: true },

@@ -11,6 +11,7 @@ export {
 export { default as Box } from './layout/Box';
 export { default as AbsoluteLayout } from './layout/AbsoluteLayout';
 export { default as Group } from './layout/Group';
+export { default as Magnifier } from './layout/Magnifier';
 export { default as Layout3Slice } from './layout/Layout3Slice';
 export { default as Layout9Slice } from './layout/Layout9Slice';
 
@@ -70,6 +71,6 @@ export {
 } from './controls/ProgressBar';
 export { BAR_COLORS, BAR_ICONS, type BarColor, type BarIcon } from './art/bars';
 
-export { getControlScale } from './scale';
+export { getUiScale, isPhone } from './scale';
 
 export { crop } from './art/sheets';

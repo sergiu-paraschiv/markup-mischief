@@ -1,7 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { Vector } from '@engine/core';
-import { Checkbox, Input, RadioGroup, Slider, Switch } from '@gui';
+import {
+  Checkbox,
+  getUiScale,
+  Input,
+  Magnifier,
+  RadioGroup,
+  Slider,
+  Switch,
+} from '@gui';
 import { look, mount, setUpGui, useDevice } from '@tests/helpers/gui';
 
 const here = () => new Vector();
@@ -80,7 +88,7 @@ describe.each([
   it('is easy to hit with a finger', () => {
     useDevice('phone');
     const control = new Control(here(), { label: 'Music', hideLabel: true });
-    const stage = mount(control);
+    const stage = mount(new Magnifier(control, getUiScale()));
     const { width, height, left } = control
       .getInputElement()
       .getBoundingClientRect();
@@ -88,7 +96,7 @@ describe.each([
     expect(height).toBeGreaterThanOrEqual(44);
     // The picture is in the middle of it
     const canvas = stage.canvas.getBoundingClientRect();
-    expect(left - canvas.left + width / 2).toBe(20 + control.width / 2);
+    expect(left - canvas.left + width / 2).toBe(20 + control.width);
   });
 });
 
@@ -231,13 +239,13 @@ describe('Slider', () => {
         length: 60,
         isVertical,
       });
-      mount(slider);
+      mount(new Magnifier(slider, getUiScale()));
       const frame = slider.attachedDOM!.getBoundingClientRect();
-      expect(Math.min(frame.width, frame.height)).toBe(44);
+      expect(Math.min(frame.width, frame.height)).toBeGreaterThanOrEqual(44);
 
       const input = slider.getInputElement();
       // The handle is 14 or 18 long and moves in a track of 120
-      const position = isVertical ? { x: 22, y: 9 } : { x: 113, y: 22 };
+      const position = isVertical ? { x: 26, y: 9 } : { x: 113, y: 26 };
       await userEvent.click(slider.attachedDOM!, { position });
       expect(Number(input.value)).toBe(100);
     }

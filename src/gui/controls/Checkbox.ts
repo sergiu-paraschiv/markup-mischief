@@ -1,5 +1,4 @@
 import { Vector } from '@engine/core';
-import { getControlScale } from '../scale';
 import Icon, { type IconName } from '../text/Icon';
 import {
   centerOnFace,
@@ -27,8 +26,7 @@ export default class Checkbox extends CheckControl {
 
   constructor(position: Vector, options: CheckboxOptions) {
     super(position, 'checkbox', options);
-    const scale = getControlScale();
-    const size = new Vector(SIZE, SIZE).mul(scale);
+    const size = new Vector(SIZE, SIZE);
 
     this.face = createFace(options.variant ?? 'secondary', size);
     this.outline = this.face.outline;
@@ -38,7 +36,6 @@ export default class Checkbox extends CheckControl {
     this.offIcon = options.offIcon && new Icon(options.offIcon);
     for (const icon of [this.onIcon, this.offIcon]) {
       if (icon) {
-        icon.scale = new Vector(scale, scale);
         this.places.set(icon, centerOnFace(icon, size));
         this.addChild(icon);
       }

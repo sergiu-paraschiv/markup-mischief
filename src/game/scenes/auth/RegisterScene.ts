@@ -1,7 +1,7 @@
 import { GlobalContext, Scene, Vector } from '@engine/core';
 import { FixedSizeLayoutFlex, FormLayout } from '@game/entities';
 import { AuthStateManager } from '@game/services';
-import { focusOnCenter, Rect } from '@game/screen';
+import { focusOnCenter, isUprightPhone, Rect } from '@game/screen';
 import { SceneLoadedEvent } from '@engine';
 
 export interface RegisterSceneCallbacks {
@@ -19,6 +19,8 @@ export default class RegisterScene extends Scene {
 
     const viewport = GlobalContext.get<Vector>('viewport');
 
+    const inputWidth = isUprightPhone() ? 130 : 200;
+
     // Create form layout
     this.formLayout = new FormLayout(new Vector(0, 0), {
       title: 'Register',
@@ -28,7 +30,7 @@ export default class RegisterScene extends Scene {
           key: 'email',
           placeholder: 'Email',
           type: 'email',
-          width: 200,
+          width: inputWidth,
           name: 'email',
           autocomplete: 'username',
           autofocus: true,
@@ -37,7 +39,7 @@ export default class RegisterScene extends Scene {
           key: 'password',
           placeholder: 'Password',
           type: 'password',
-          width: 200,
+          width: inputWidth,
           name: 'password',
           autocomplete: 'new-password',
         },
@@ -45,7 +47,7 @@ export default class RegisterScene extends Scene {
           key: 'confirmPassword',
           placeholder: 'Confirm Password',
           type: 'password',
-          width: 200,
+          width: inputWidth,
           name: 'confirmPassword',
           autocomplete: 'new-password',
         },

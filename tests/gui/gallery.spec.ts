@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Scene } from '@engine/core';
+import { getUiScale, Magnifier } from '@gui';
 import { arrange, PAGES, SAMPLE_SIZE, SAMPLES } from '@src/gallery';
 import { expectGolden } from '@tests/helpers/golden';
 import { setUpGui, useDevice } from '@tests/helpers/gui';
-import { isOldBrowser } from '@tests/helpers/oldBrowser';
 import { Stage } from '@tests/helpers/stage';
 
 const nothing = () => undefined;
@@ -23,15 +23,13 @@ describe('the gallery', () => {
   ] as const)('on a $device', ({ device, width }) => {
     it.each(PAGES)('shows "$name"', async ({ id, build }) => {
       useDevice(device);
-      const { page, height } = arrange(build(nothing), width);
-      const stage = new Stage(width, height, { scene: new Scene([page]) });
+      const scale = getUiScale();
+      const { page, height } = arrange(build(nothing), width / scale);
+      const stage = new Stage(width, height * scale, {
+        scene: new Scene([new Magnifier(page, scale)]),
+      });
       stage.render(2);
-      // Inputs are 67.2 pixels high on phones, as in the game. That fraction
-      // is blended a little differently without OffscreenCanvas.
-      const isBlended = id === 'text-inputs' && device === 'phone';
-      if (!(isOldBrowser && isBlended)) {
-        await expectGolden(stage.canvas, `gui/${id}-${device}`);
-      }
+      await expectGolden(stage.canvas, `gui/${id}-${device}`);
     });
   });
 

@@ -5,6 +5,7 @@ import {
   Group,
   Input,
   OptionPicker,
+  isPhone,
   RadioGroup,
   Slider,
   Switch,
@@ -212,15 +213,16 @@ form.showError('Wrong password')`,
   build: log => {
     const disabled = new Input(here(), { placeholder: 'Disabled', width: 140 });
     disabled.setDisabled(true);
+    const formWidth = isPhone() ? 130 : 180;
     const form = new FormLayout(here(), {
       title: 'Login',
       inputs: [
-        { key: 'name', placeholder: 'Name', width: 180 },
+        { key: 'name', placeholder: 'Name', width: formWidth },
         {
           key: 'password',
           placeholder: 'Password',
           type: 'password',
-          width: 180,
+          width: formWidth,
         },
       ],
       mainAction: {

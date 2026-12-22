@@ -1,6 +1,5 @@
 import { Vector } from '@engine/core';
 import type { FrameStyle } from '../art/frames';
-import { getControlScale } from '../scale';
 import Text, { type TextStyle } from '../text/Text';
 import Panel from './Panel';
 
@@ -22,14 +21,12 @@ export default class Sign extends Panel {
     const { width, height = 14, style = 'paper', textStyle = 'caps' } = options;
     const words = new Text(text, 1, textStyle);
     // The art of paper stays as it is on phones, only the space is bigger
-    const scale = getControlScale();
     super(
       position,
-      new Vector(width ?? words.width + 2 * PADDING, height).mul(scale),
+      new Vector(width ?? words.width + 2 * PADDING, height),
       style
     );
     this.words = words;
-    words.scale = new Vector(scale, scale);
     words.isReadAloud = true;
     this.center();
     this.addChild(words);

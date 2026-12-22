@@ -1,8 +1,7 @@
 import { Vector } from '@engine/core';
 import { Node2D, Sprite } from '@engine/elements';
-import { createTexture, enlarge } from '../art/sheets';
+import { createTexture } from '../art/sheets';
 import { createSilhouette } from '../art/silhouette';
-import { getControlScale } from '../scale';
 import { DeviceSettings } from '@game/settings';
 import Text from './Text';
 
@@ -19,11 +18,9 @@ export default class Badge extends Node2D {
   }
 
   public setText(text: string): void {
-    const scale = getControlScale();
     const { words } = this;
     [this.plate, words].forEach(part => part && this.removeChild(part));
 
-    words.scale = new Vector(1, 1);
     words.setText(text);
     const { width, height } = words;
     // The other font has no pixels to put an outline around
@@ -35,9 +32,8 @@ export default class Badge extends Node2D {
             context.fillRect(0, 1, width + 2, height);
           })
         : createSilhouette([words], width, height);
-    this.plate = new Sprite(enlarge(shape, scale));
-    words.scale = new Vector(scale, scale);
-    words.position = new Vector(scale, scale);
+    this.plate = new Sprite(shape);
+    words.position = new Vector(1, 1);
     this.addChild(this.plate);
     this.addChild(words);
   }

@@ -4,7 +4,6 @@ import { drawDot, drawRadio } from '../art/drawn';
 import { shade } from '../art/sheets';
 import { createOutline } from '../art/silhouette';
 import LayoutFlex from '../layout/LayoutFlex';
-import { getControlScale } from '../scale';
 import { PRESSED_SHADE, TEXT_DISABLED } from './Button';
 import CheckControl, { type CheckOptions } from './CheckControl';
 import type { Option } from './OptionPicker';
@@ -18,21 +17,17 @@ class RadioButton extends CheckControl {
     super(new Vector(), 'radio', options);
     this.input.name = name;
 
-    const scale = getControlScale();
-    this.circle = new Sprite(drawRadio(scale));
+    this.circle = new Sprite(drawRadio());
     const { width, height } = this.circle;
     this.outline = createOutline(this.circle, width, height);
-    this.dot = new Sprite(
-      drawDot(scale),
-      new Vector((width - 4 * scale) / 2, 4 * scale)
-    );
+    this.dot = new Sprite(drawDot(), new Vector((width - 4) / 2, 4));
     [this.outline, this.circle, this.dot].forEach(part => this.addChild(part));
-    this.finish(new Vector(width, height), 6 * scale);
+    this.finish(new Vector(width, height), 6);
   }
 
   protected override updateLook(): void {
     super.updateLook();
-    const circle = drawRadio(getControlScale());
+    const circle = drawRadio();
     this.circle.texture = this.isPressed
       ? shade(circle, PRESSED_SHADE)
       : circle;
@@ -65,9 +60,8 @@ export default class RadioGroup<T> extends LayoutFlex {
   constructor(position: Vector, config: RadioGroupOptions<T>) {
     super(position);
     const { options, selected, onSelect, direction, isDisabled } = config;
-    const scale = getControlScale();
     this.flexDirection = direction ?? 'column';
-    this.gap = (direction === 'row' ? 12 : 5) * scale;
+    this.gap = direction === 'row' ? 12 : 5;
 
     groups += 1;
     const name = `radio-group-${groups}`;

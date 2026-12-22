@@ -1,9 +1,13 @@
 import { Vector } from '@engine/core';
 import { Node2D } from '@engine/elements';
-import { getControlScale } from '../scale';
+import { isPhone } from '../scale';
 
-/** The smallest area that is easy to hit with a finger, in pixels */
-const TOUCH_SIZE = 44;
+/**
+ * The smallest area to hit with a finger, in pixels of the art. Menus on phones
+ * show them about 1.7 times as big or more, which makes the usual 44 pixels.
+ * More would reach into the next button of a menu.
+ */
+const TOUCH_SIZE = 26;
 
 /**
  * Puts a real but invisible HTML element over the picture of a control. The
@@ -15,7 +19,7 @@ export function coverWithElement(
   size: Vector,
   growOnPhones = false
 ): void {
-  const isGrown = growOnPhones && getControlScale() > 1;
+  const isGrown = growOnPhones && isPhone();
   const grow = (length: number) =>
     isGrown ? Math.max(0, Math.ceil((TOUCH_SIZE - length) / 2)) : 0;
   const x = grow(size.width);

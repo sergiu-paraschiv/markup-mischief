@@ -8,6 +8,7 @@ import Board from '../panels/Board';
 import Text from '../text/Text';
 import { AssetsMap } from '@engine/loaders';
 import Button from './Button';
+import IconButton from './IconButton';
 import Input from './Input';
 
 export interface FormLayoutConfig {
@@ -73,10 +74,12 @@ export default class FormLayout extends Node2D {
     // Create back button if provided
     let backButton: Button | undefined;
     if (config.backAction) {
-      const backText = new Text();
-      backText.setTextFromCodes([53]); // Back arrow character
-      backButton = new Button(new Vector(0, 0), backText, 'secondary');
-      backButton.action = config.backAction;
+      // Over the corner, like in the art pack
+      backButton = new IconButton(new Vector(-3, 0), 'left', {
+        variant: 'secondary',
+        label: 'Back',
+        onClick: config.backAction,
+      });
     }
 
     // Create form layout with dynamic sizing

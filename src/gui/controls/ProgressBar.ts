@@ -6,8 +6,7 @@ import {
   type BarColor,
   type BarIcon,
 } from '../art/bars';
-import { createTexture, enlarge } from '../art/sheets';
-import { getControlScale } from '../scale';
+import { createTexture } from '../art/sheets';
 
 export interface ProgressBarOptions {
   /** What screen readers say */
@@ -36,15 +35,14 @@ export default class ProgressBar extends Node2D {
     const { icon, isRound = false, color = 'red' } = options;
     this.max = max;
 
-    const scale = getControlScale();
     const { frame, fill } = createBar(length, icon, isRound);
-    this.frame = new Sprite(enlarge(frame, scale));
+    this.frame = new Sprite(frame);
     this.fill = new Sprite(
-      createTexture(fill.width * scale, fill.height * scale, context => {
+      createTexture(fill.width, fill.height, context => {
         context.fillStyle = BAR_COLORS[color];
-        context.fillRect(0, 0, fill.width * scale, fill.height * scale);
+        context.fillRect(0, 0, fill.width, fill.height);
       }),
-      new Vector(fill.x, fill.y).mul(scale)
+      new Vector(fill.x, fill.y)
     );
     this.addChild(this.frame);
     this.addChild(this.fill);
@@ -70,9 +68,8 @@ export default class ProgressBar extends Node2D {
     this.attachedDOM?.setAttribute('aria-valuenow', `${this.currentValue}`);
 
     const { fill, currentValue, max } = this;
-    const scale = getControlScale();
     // Only full when it is full, and only empty when it is empty
-    const steps = fill.width / scale;
+    const steps = fill.width;
     const step = Math.min(
       currentValue < max ? steps - 1 : steps,
       Math.max(
@@ -84,7 +81,7 @@ export default class ProgressBar extends Node2D {
     fill.clipRegion = {
       x: 0,
       y: 0,
-      width: step * scale,
+      width: step,
       height: fill.height,
     };
   }

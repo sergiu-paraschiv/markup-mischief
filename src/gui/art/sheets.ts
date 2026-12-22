@@ -72,18 +72,6 @@ export function crop(
   );
 }
 
-/** The same picture with bigger pixels */
-export function enlarge(texture: Texture, scale: number): Texture {
-  if (scale === 1 || texture.width === 0) {
-    return texture;
-  }
-  const width = texture.width * scale;
-  const height = texture.height * scale;
-  return derive(texture, `enlarge:${scale}`, width, height, context =>
-    context.drawImage(texture.data, 0, 0, width, height)
-  );
-}
-
 /** The same picture with a transparent colour over it */
 export function shade(texture: Texture, color: string): Texture {
   const { width, height } = texture;

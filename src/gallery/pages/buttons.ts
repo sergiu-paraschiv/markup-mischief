@@ -52,7 +52,7 @@ export const smallButtonsPage: Page = {
   id: 'small-buttons',
   name: 'Icon and sized buttons',
   about:
-    'Buttons of exactly the size you ask for, from 14 by 14 pixels of the art, without a shadow. They also show when they are pressed. On phones they are twice as big, and can be hit in an area of at least 44 by 44.',
+    'Buttons of exactly the size you ask for, from 14 by 14 pixels of the art, without a shadow. They also show when they are pressed. Fingers can hit an area that is bigger than the picture.',
   code: `new IconButton(position, 'settings', { onClick: () => open() })
 new Button(position, new Text('PLAY', 1, 'caps'), 'primary', {
   size: new Vector(28, 28),

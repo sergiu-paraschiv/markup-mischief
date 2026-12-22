@@ -4,7 +4,6 @@ import { createFrame, createTiledFrame } from '../art/frames';
 import { getTile } from '../art/sheets';
 import { createOutline } from '../art/silhouette';
 import Layout3Slice from '../layout/Layout3Slice';
-import { getControlScale } from '../scale';
 import Icon from '../text/Icon';
 import Text from '../text/Text';
 import { coverWithElement } from './overlay';
@@ -15,8 +14,8 @@ export type ButtonVariant = 'primary' | 'secondary' | 'text';
 export interface ButtonOptions {
   /**
    * Makes the button exactly this big, with its content in the middle and
-   * without a shadow, like in the art pack. The smallest is 14 by 14. It is
-   * twice as big on phones. Without a size the button fits its text.
+   * without a shadow, like in the art pack. The smallest is 14 by 14. Without
+   * a size the button fits its text.
    */
   size?: Vector;
   /** What screen readers say. By default the text, or the name of the icon. */
@@ -56,18 +55,23 @@ export function createFace(
   };
 }
 
+/** Whole tiles overlap in smaller buttons, which tears their corners */
+const SMALLEST_TILED = 19;
+
 function createShadowedFace(
   variant: Exclude<ButtonVariant, 'text'>,
   size: Vector
 ): Face {
   const { up: upStyle, down: downStyle } = FRAMES[variant];
-  const outline = createTiledFrame(upStyle, size.add(new Vector(2, 2)));
+  const isSmall = Math.min(size.width, size.height) < SMALLEST_TILED;
+  const create = isSmall ? createFrame : createTiledFrame;
+  const outline = create(upStyle, size.add(new Vector(2, 2)));
   outline.position = new Vector(-1, -1);
   outline.fillColor = OUTLINE_DEFAULT;
   return {
     outline,
-    up: createTiledFrame(upStyle, size),
-    down: createTiledFrame(downStyle, size),
+    up: create(upStyle, size),
+    down: create(downStyle, size),
   };
 }
 
@@ -91,17 +95,13 @@ export default class Button extends SpriteButton {
     variant: ButtonVariant = 'primary',
     { size, label }: ButtonOptions = {}
   ) {
-    const scale = getControlScale();
     const isSized = size !== undefined && variant !== 'text';
     textComponent.padding = isSized ? new Vector() : new Vector(7, 5);
-    if (scale !== 1) {
-      textComponent.scale = new Vector(scale, scale);
-    }
 
     let face: Face | undefined;
     if (variant !== 'text') {
       face = isSized
-        ? createFace(variant, size.mul(scale))
+        ? createFace(variant, size)
         : createShadowedFace(variant, textComponent.size);
     }
     super(initialPosition, face?.outline, face?.up, face?.down);
@@ -138,7 +138,7 @@ export default class Button extends SpriteButton {
       (textComponent instanceof Icon
         ? textComponent.label
         : textComponent.text);
-    coverWithElement(this, this.buttonElement, this.size, isSized);
+    coverWithElement(this, this.buttonElement, this.size, true);
   }
 
   protected override updateVisualState(): void {
