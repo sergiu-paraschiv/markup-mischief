@@ -3,7 +3,7 @@ import { AssetsMap } from '@engine/loaders';
 import type { DeviceInfo } from '@engine/utils';
 import { DynamicBody } from '@engine/physics';
 import HighResText from './HighResText';
-import Layout3Slice from './Layout3Slice';
+import { Layout3Slice } from '@gui';
 
 export default class Tag extends DynamicBody {
   private slice: Layout3Slice;

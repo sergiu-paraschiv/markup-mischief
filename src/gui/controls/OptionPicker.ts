@@ -1,6 +1,8 @@
 import { Vector } from '@engine/core';
 import { Node2D } from '@engine/elements';
-import { Button, FixedSizeLayoutFlex, Text } from '@game/entities';
+import { FixedSizeLayoutFlex } from '../layout/LayoutFlex';
+import Text from '../text/Text';
+import Button from './Button';
 
 export interface Option<T> {
   value: T;

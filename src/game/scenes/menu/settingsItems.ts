@@ -5,7 +5,7 @@ import CharacterSelectionManager, {
   AVAILABLE_CHARACTERS,
 } from '../../CharacterSelectionManager';
 import type { MenuItem } from './MainMenu';
-import OptionPicker, { type Option } from './OptionPicker';
+import { OptionPicker, type Option } from '@gui';
 
 const FONTS: Option<FontStyle>[] = [
   { value: 'pixel', label: 'Pixel' },

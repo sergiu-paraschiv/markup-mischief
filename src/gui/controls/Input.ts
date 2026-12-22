@@ -1,7 +1,7 @@
 import { Vector, Event, GlobalContext } from '@engine/core';
 import { Node2D } from '@engine/elements';
 import type { DeviceInfo } from '@engine/utils';
-import PaperBoard from './PaperBoard';
+import PaperBoard from '../panels/PaperBoard';
 
 /**
  * Input value change event

@@ -68,7 +68,7 @@ const MISSING_METHODS: [name: string, owner: object, methods: string[]][] = [
 
 /** The game and its libraries, not the tests, Vitest or the browser */
 const GAME_CODE =
-  /\/src\/(app|debugger|editor|engine|game)|\/deps\/(?!.*vitest)/;
+  /\/src\/(app|debugger|editor|engine|game|gui)|\/deps\/(?!.*vitest)/;
 
 if (isOldBrowser) {
   // Safari 14 smears one column over the whole area instead

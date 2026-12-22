@@ -1,15 +1,12 @@
 import { Node2D } from '@engine/elements';
 import { Vector, GlobalContext } from '@engine/core';
-import {
-  LayoutFlex,
-  FixedSizeLayoutFlex,
-  Button,
-  Text,
-  Board,
-  Box,
-  Layout3Slice,
-} from '@game/entities';
+import LayoutFlex, { FixedSizeLayoutFlex } from '../layout/LayoutFlex';
+import Box from '../layout/Box';
+import Layout3Slice from '../layout/Layout3Slice';
+import Board from '../panels/Board';
+import Text from '../text/Text';
 import { AssetsMap } from '@engine/loaders';
+import Button from './Button';
 import Input from './Input';
 
 /**

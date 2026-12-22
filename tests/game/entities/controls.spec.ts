@@ -12,8 +12,8 @@ import {
   InputBlurEvent,
   InputChangeEvent,
   InputFocusEvent,
-} from '@src/game/entities/Input';
-import { FormLayoutConfig } from '@src/game/entities/FormLayout';
+} from '@src/gui/controls/Input';
+import { FormLayoutConfig } from '@src/gui/controls/FormLayout';
 import { loadGameAssets } from '@tests/helpers/gameAssets';
 import { expectGolden } from '@tests/helpers/golden';
 import { solid } from '@tests/helpers/pixels';

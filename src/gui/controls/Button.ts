@@ -1,9 +1,9 @@
 import { Vector, GlobalContext } from '@engine/core';
 import { AssetsMap } from '@engine/loaders';
 import type { DeviceInfo } from '@engine/utils';
-import Text from './Text';
-import Layout3Slice from './Layout3Slice';
-import Layout9Slice from './Layout9Slice';
+import Text from '../text/Text';
+import Layout3Slice from '../layout/Layout3Slice';
+import Layout9Slice from '../layout/Layout9Slice';
 import SpriteButton from './SpriteButton';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'text';

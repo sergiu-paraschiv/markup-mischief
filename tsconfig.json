@@ -23,6 +23,7 @@
       "@engine/*": ["engine/*/index.ts"],
       "@game": ["game/index.ts"],
       "@game/*": ["game/*/index.ts"],
+      "@gui": ["gui/index.ts"],
       "@renderer": ["renderer/index.ts"],
       "@debugger": ["debugger/index.ts"],
       "@editor": ["editor/index.ts"],

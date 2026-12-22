@@ -1,6 +1,6 @@
 import { GlobalContext, Vector } from '@engine/core';
 import { Node2D } from '@engine/elements';
-import { Layout9Slice } from '@game/entities';
+import Layout9Slice from '../layout/Layout9Slice';
 import { AssetsMap } from '@engine/loaders';
 
 import PaperBoard, { PaperBoardVariant } from './PaperBoard';
