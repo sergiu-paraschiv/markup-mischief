@@ -585,7 +585,7 @@ describe('GameLevelScene', () => {
 
   it('draws a whole HTML level, exactly', async () => {
     await expectGolden(
-      play('html', 11, true, true).game.canvas,
+      play('html', 41, true, true).game.canvas,
       'game/level-html'
     );
   });
@@ -606,7 +606,7 @@ describe('GameLevelScene', () => {
   });
 
   it('draws the pause menu over it', async () => {
-    const paused = play('html', 11, true, true);
+    const paused = play('html', 41, true, true);
     paused.game.tap('Escape');
     await expectGolden(paused.game.canvas, 'game/menu-pause');
   });

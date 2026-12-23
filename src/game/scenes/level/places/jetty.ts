@@ -1,8 +1,6 @@
 import { Vector, type Scene } from '@engine/core';
-import { AnimatedSprite, Node2D, Sprite } from '@engine/elements';
-import { StaticBody } from '@engine/physics';
+import { Node2D, Sprite } from '@engine/elements';
 import { Platform } from '@game/entities';
-import { createTexture } from '@gui';
 import {
   animation,
   getAsset,
@@ -10,19 +8,26 @@ import {
   MERCHANT,
   palm,
   piece,
-  tile,
   TILE,
 } from '../../menu/island/pieces';
-import Sky from '../../menu/island/Sky';
-import { getFittingTile, type TileTest } from '../../menu/island/terrain';
+import type { TileTest } from '../../menu/island/terrain';
 import type { PlatformConfig } from '../LevelData';
 import type { Arrangement, LevelPlace } from './LevelPlace';
+import {
+  area,
+  createEdges,
+  createGround,
+  createHolder,
+  createSky,
+  layer,
+  post,
+  scaled,
+  spot,
+} from './parts';
 
 /** Everything here is in tiles, unless it says otherwise */
 const JETTY = { left: 4, right: 15, y: 16 };
 const SEA_BED = 17;
-/** How far the scenery goes on, for screens of all shapes */
-const SCENERY = { left: -20, right: 44, top: -24, bottom: 21 };
 
 /** Like stairs. The first one is the lowest. */
 const PLATFORMS: PlatformConfig = {
@@ -43,61 +48,9 @@ const PLATFORMS: PlatformConfig = {
 };
 
 const PAGE = new Vector(160, 100);
-/** With its frame, in pixels */
-const BOARD_WIDTH = PAGE.width + 8;
 
 const isAir: TileTest = (x, y) =>
   x < 3 ? y < 14 : x < JETTY.right ? y < SEA_BED : y < JETTY.y;
-const isRock: TileTest = (x, y) => !isAir(x, y);
-
-/** One picture of everything that stands still, as big as it has to be */
-function merge(sprites: Sprite[]): Sprite {
-  const places = sprites.map(sprite => sprite.ownPosition);
-  const left = Math.min(...places.map(({ x }) => x));
-  const top = Math.min(...places.map(({ y }) => y));
-  const right = Math.max(...sprites.map((s, i) => places[i].x + s.width));
-  const bottom = Math.max(...sprites.map((s, i) => places[i].y + s.height));
-  const picture = createTexture(right - left, bottom - top, context =>
-    sprites.forEach(({ texture }, i) =>
-      context.drawImage(texture.data, places[i].x - left, places[i].y - top)
-    )
-  );
-  return new Sprite(picture, new Vector(left, top));
-}
-
-/** What moves is drawn over what stands still */
-function layer(parts: Node2D[]): Node2D[] {
-  const isMoving = (part: Node2D) => part instanceof AnimatedSprite;
-  const still = parts.filter(
-    (part): part is Sprite => part instanceof Sprite && !isMoving(part)
-  );
-  return [merge(still), ...parts.filter(isMoving)];
-}
-
-function post(x: number, from: number, to: number): Sprite[] {
-  const parts: Sprite[] = [];
-  for (let y = from; y < to; y += 1) {
-    parts.push(tile(ISLAND, 'Objects', 10, Math.round(x * TILE), y * TILE));
-  }
-  return parts;
-}
-
-function createGround(): Node2D[] {
-  const ground: Node2D[] = [];
-  for (let y = 13; y < SCENERY.bottom; y += 1) {
-    for (let x = SCENERY.left; x < SCENERY.right; x += 1) {
-      if (isAir(x, y)) continue;
-      const [left, top] = [x * TILE, y * TILE];
-      const id = getFittingTile(x, y, isRock);
-      ground.push(tile(ISLAND, 'Terrain', id, left, top));
-      if (isAir(x, y - 1) && Math.abs(x * 7) % 5 < 3) {
-        const grass = 1 + Math.abs(x % 2);
-        ground.push(tile(ISLAND, 'Grass', grass, left, top - TILE));
-      }
-    }
-  }
-  return ground;
-}
 
 function createWater(): Node2D[] {
   const water: Node2D[] = [];
@@ -109,33 +62,15 @@ function createWater(): Node2D[] {
   return water;
 }
 
-/** Two posts, from behind the board to somewhere in the ground */
-function createHolder(): Node2D {
-  const posts = merge([
-    ...post(0.5, 1, 11),
-    ...post(BOARD_WIDTH / TILE - 1.1, 1, 11),
-  ]);
-  return new Node2D(undefined, [posts]);
-}
-
 function createScenery(holder: Node2D): Node2D {
   const ground = JETTY.y * TILE;
-  const sky = new Sky(
-    {
-      x: SCENERY.left * TILE,
-      y: SCENERY.top * TILE,
-      width: (SCENERY.right - SCENERY.left) * TILE,
-      height: (SEA_BED + 1 - SCENERY.top) * TILE,
-    },
-    true
-  );
   const [closed] = getAsset(`${ISLAND} Chest`).animations['Open'].frames;
   const chest = new Sprite(
     closed.texture,
     new Vector(22 * TILE - 32, ground - 51)
   );
   return new Node2D(undefined, [
-    sky,
+    createSky(SEA_BED + 1),
     ...layer([
       ...palm('back', 22.4, ground, 5, 0.25),
       ...[4.6, 8.4, 12.2].flatMap(x => post(x, JETTY.y, SEA_BED + 1)),
@@ -143,7 +78,7 @@ function createScenery(holder: Node2D): Node2D {
     holder,
     ...createWater(),
     ...layer([
-      ...createGround(),
+      ...createGround(isAir),
       chest,
       piece('crate', 14.1 * TILE, ground),
       piece('strongBarrel', 17.1 * TILE, ground),
@@ -152,27 +87,6 @@ function createScenery(holder: Node2D): Node2D {
     ]),
   ]);
 }
-
-/** Nobody leaves the jetty, and nothing falls into the water */
-function createEdges(): StaticBody[] {
-  const height = JETTY.y - SCENERY.top;
-  return [JETTY.left - 1, JETTY.right].map(x => {
-    const edge = new StaticBody(new Vector(x * TILE, SCENERY.top * TILE));
-    edge.setColliderDimensions(new Vector(TILE, height * TILE));
-    return edge;
-  });
-}
-
-const scaled = (x: number, y: number) =>
-  new Vector(Math.round(x * TILE), Math.round(y * TILE));
-const area = (x: number, y: number, width: number, height: number) => {
-  const [start, size] = [scaled(x, y), scaled(width, height)];
-  return { x: start.x, y: start.y, width: size.width, height: size.height };
-};
-const spot = (x: number, y: number, anchor: [number, number]) => {
-  const at = scaled(x, y);
-  return { x: at.x, y: at.y, anchor };
-};
 
 const WIDE_FOCUS = area(3.2, 7.9, 17.6, 10.1);
 const WIDE: Omit<Arrangement, 'controlScale' | 'menuScale'> = {
@@ -188,15 +102,16 @@ const UPRIGHT_FOCUS = area(3.7, 6.2, 11.7, 13);
 
 /** The first levels are short, so this place is small and everything is big */
 export function createJetty(): LevelPlace {
-  const holder = createHolder();
+  const holder = createHolder(PAGE, 10);
   return {
     html: PLATFORMS,
     page: PAGE,
     holder,
     build: (scene: Scene) => {
       scene.addChild(createScenery(holder));
-      createEdges().forEach(edge => scene.addChild(edge));
       const { left, right, y } = JETTY;
+      // Nobody leaves the jetty, and nothing falls into the water
+      createEdges(left, right, y).forEach(edge => scene.addChild(edge));
       scene.addChild(
         new Platform(scaled(left, y), new Vector((right - left) * TILE, 1))
       );

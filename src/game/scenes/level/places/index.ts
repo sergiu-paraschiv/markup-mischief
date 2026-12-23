@@ -1,13 +1,21 @@
 import type { GameMode } from '@game/progression';
 import type { PlayStyle } from '@game/settings';
+import { createBeach } from './beach';
 import { createCove } from './cove';
 import { createJetty } from './jetty';
 import type { LevelPlace } from './LevelPlace';
 
+export { createBeach } from './beach';
 export { createCove } from './cove';
 export { createJetty } from './jetty';
 export { anchored } from './LevelPlace';
 export type { Arrangement, LevelPlace, Spot } from './LevelPlace';
+
+/** A new one every ten levels */
+const STORY_PLACES: Record<GameMode, (() => LevelPlace)[]> = {
+  html: [createJetty, createBeach],
+  css: [],
+};
 
 /**
  * Where a level takes place. In story mode there should be a new place every
@@ -19,6 +27,7 @@ export function createPlace(
   level: number,
   style: PlayStyle
 ): LevelPlace {
-  const isJetty = style === 'story' && mode === 'html' && level <= 10;
-  return isJetty ? createJetty() : createCove(mode);
+  const places = style === 'story' ? STORY_PLACES[mode] : [];
+  const create = places[Math.floor((level - 1) / 10)];
+  return create ? create() : createCove(mode);
 }

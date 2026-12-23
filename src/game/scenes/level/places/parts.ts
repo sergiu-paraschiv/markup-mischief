@@ -1,0 +1,117 @@
+import { Vector } from '@engine/core';
+import { AnimatedSprite, Node2D, Sprite } from '@engine/elements';
+import { StaticBody } from '@engine/physics';
+import type { Rect } from '@game/screen';
+import { createTexture } from '@gui';
+import { ISLAND, tile, TILE } from '../../menu/island/pieces';
+import Sky from '../../menu/island/Sky';
+import { getFittingTile, type TileTest } from '../../menu/island/terrain';
+import type { Spot } from './LevelPlace';
+
+/** How far the scenery goes on, for screens of all shapes, in tiles */
+const SCENERY = { left: -20, right: 44, top: -24, bottom: 21 };
+
+/** From tiles to pixels */
+export const scaled = (x: number, y: number) =>
+  new Vector(Math.round(x * TILE), Math.round(y * TILE));
+
+export function area(
+  x: number,
+  y: number,
+  width: number,
+  height: number
+): Rect {
+  const [start, size] = [scaled(x, y), scaled(width, height)];
+  return { x: start.x, y: start.y, width: size.width, height: size.height };
+}
+
+export function spot(x: number, y: number, anchor: Spot['anchor']): Spot {
+  const at = scaled(x, y);
+  return { x: at.x, y: at.y, anchor };
+}
+
+/** One picture of everything that stands still, as big as it has to be */
+function merge(sprites: Sprite[]): Sprite {
+  const places = sprites.map(sprite => sprite.ownPosition);
+  const left = Math.min(...places.map(({ x }) => x));
+  const top = Math.min(...places.map(({ y }) => y));
+  const right = Math.max(...sprites.map((s, i) => places[i].x + s.width));
+  const bottom = Math.max(...sprites.map((s, i) => places[i].y + s.height));
+  const picture = createTexture(right - left, bottom - top, context =>
+    sprites.forEach(({ texture }, i) =>
+      context.drawImage(texture.data, places[i].x - left, places[i].y - top)
+    )
+  );
+  return new Sprite(picture, new Vector(left, top));
+}
+
+/** What moves is drawn over what stands still */
+export function layer(parts: Node2D[]): Node2D[] {
+  const isMoving = (part: Node2D) => part instanceof AnimatedSprite;
+  const still = parts.filter(
+    (part): part is Sprite => part instanceof Sprite && !isMoving(part)
+  );
+  return [merge(still), ...parts.filter(isMoving)];
+}
+
+export function post(x: number, from: number, to: number): Sprite[] {
+  const parts: Sprite[] = [];
+  for (let y = from; y < to; y += 1) {
+    parts.push(tile(ISLAND, 'Objects', 10, Math.round(x * TILE), y * TILE));
+  }
+  return parts;
+}
+
+/** The solid ground, with grass on it. Everything is counted in tiles. */
+export function createGround(isAir: TileTest): Node2D[] {
+  const isRock: TileTest = (x, y) => !isAir(x, y);
+  const ground: Node2D[] = [];
+  for (let y = SCENERY.top; y < SCENERY.bottom; y += 1) {
+    for (let x = SCENERY.left; x < SCENERY.right; x += 1) {
+      if (isAir(x, y)) continue;
+      const [left, top] = [x * TILE, y * TILE];
+      const id = getFittingTile(x, y, isRock);
+      ground.push(tile(ISLAND, 'Terrain', id, left, top));
+      if (isAir(x, y - 1) && Math.abs(x * 7) % 5 < 3) {
+        const grass = 1 + Math.abs(x % 2);
+        ground.push(tile(ISLAND, 'Grass', grass, left, top - TILE));
+      }
+    }
+  }
+  return ground;
+}
+
+/** @param bottom Where it ends, in tiles. Something must cover its end. */
+export function createSky(bottom: number): Sky {
+  const { left, right, top } = SCENERY;
+  return new Sky(area(left, top, right - left, bottom - top), true);
+}
+
+/**
+ * Two posts for the solution board, from behind it to somewhere in the ground
+ *
+ * @param page The size of the page on the board, in pixels
+ * @param length In tiles
+ */
+export function createHolder(page: Vector, length: number): Node2D {
+  const frame = 8;
+  const posts = merge([
+    ...post(0.5, 1, 1 + length),
+    ...post((page.width + frame) / TILE - 1.1, 1, 1 + length),
+  ]);
+  return new Node2D(undefined, [posts]);
+}
+
+/** Invisible, so that nobody and nothing leaves the place. In tiles. */
+export function createEdges(
+  left: number,
+  right: number,
+  bottom: number
+): StaticBody[] {
+  const height = bottom - SCENERY.top;
+  return [left - 1, right].map(x => {
+    const edge = new StaticBody(scaled(x, SCENERY.top));
+    edge.setColliderDimensions(scaled(1, height));
+    return edge;
+  });
+}

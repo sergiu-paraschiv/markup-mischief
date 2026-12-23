@@ -2,7 +2,7 @@
 
 Ten places for the levels, a new one every ten levels, **only in story mode**. Minimal mode keeps today's place for all levels. All of them use the art the game already has.
 
-**Built so far:** the jetty (HTML 1–10), in `src/game/scenes/level/places/`. The other nine are pictures from a prototype.
+**Built so far:** the jetty (HTML 1–10) and the beach (HTML 11–20), in `src/game/scenes/level/places/`. The other eight are pictures from a prototype.
 
 ![All ten places, HTML on the left and CSS on the right](level-layouts/overview.png)
 
@@ -40,8 +40,8 @@ The places tell a journey: from the jetty over the island for HTML, then across 
 
 - **Space:** the tags of all 100 levels fit, both mixed up and in the right order. They would still fit if they were 1.7 times as big.
 - **Jumps:** every row can be reached from the one below, tried with the real physics of the game (70 jumps).
-- **The jetty, in the game:** a whole level played by a test, turning a phone, and a WebKit from January 2021.
-- **Not checked for the other nine:** playing a whole level, and older browsers.
+- **The jetty and the beach, in the game:** a whole level played by a test, turning a phone, and a WebKit from January 2021.
+- **Not checked for the other eight:** playing a whole level, and older browsers.
 
 ## Phones
 
@@ -55,13 +55,13 @@ On its side, a phone gains up to 36% in the first places. The last two CSS place
 
 Two things to solve when building them:
 
-- (Solved for the jetty.) The tabs and the Menu button could move to the free space next to the level.
+- (Solved for the jetty and the beach.) The tabs and the Menu button could move to the free space next to the level.
 - The game is meant to show bigger tags on phones, but that has no effect today: `Tag.ts` sets a scale that `HighResText` ignores. All places have room for it.
 
 ## Building them
 
-- A level reads its place from data: `LevelPlace` has the platforms, the size of the solution page, the scenery, and where everything is on a computer, on a phone on its side and on an upright phone. `createPlace()` chooses the place, `cove.ts` is today's place, `jetty.ts` the first new one.
-- For the next place, take its platforms and scenery from `prototypes/level-layouts/`, and add it to `createPlace()` and to `tests/game/level/places.spec.ts`.
+- A level reads its place from data: `LevelPlace` has the platforms, the size of the solution page, the scenery, and where everything is on a computer, on a phone on its side and on an upright phone. `createPlace()` chooses the place, `cove.ts` is today's place, `jetty.ts` and `beach.ts` are the new ones. What they share is in `parts.ts`.
+- For the next place, take its platforms and scenery from `prototypes/level-layouts/`, and add it to `STORY_PLACES` in `index.ts` and to `PLACES` in `tests/game/level/places.spec.ts`.
 - The other levels keep today's place until theirs is ready.
 
 To walk around in the places, see the [prototype](../prototypes/level-layouts/README.md).

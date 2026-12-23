@@ -9,7 +9,12 @@ import { DeviceSettings } from '@game/settings';
 import { Sign, StepTrail } from '@gui';
 import { LevelBuilder } from '@src/game/scenes/level/LevelBuilder';
 import { getTagWidth, type LevelData } from '@src/game/scenes/level/LevelData';
-import { createJetty, createPlace } from '@src/game/scenes/level/places';
+import {
+  createBeach,
+  createCove,
+  createJetty,
+  createPlace,
+} from '@src/game/scenes/level/places';
 import SolutionBoard from '@src/game/scenes/level/SolutionBoard';
 import { WinConditionChecker } from '@src/game/scenes/level/WinConditionChecker';
 import { Autopilot } from '@tests/helpers/autopilot';
@@ -22,8 +27,21 @@ vi.mock('rasterizehtml', () => ({
   drawHTML: vi.fn(async () => ({ image: new Image(), errors: [] })),
 }));
 
-const JETTY_LEVELS = (LEVELS.htmlLevels as LevelData[]).slice(0, 10);
 const KINDS: ScreenKind[] = ['computer', 'sideways', 'upright'];
+const HTML_LEVELS = LEVELS.htmlLevels as LevelData[];
+/** The new places, with the levels in them and what one can walk on */
+const PLACES = [
+  { name: 'jetty', create: createJetty, first: 1, left: 4, right: 15 },
+  { name: 'beach', create: createBeach, first: 11, left: 11, right: 22 },
+].map(place => ({
+  ...place,
+  levels: HTML_LEVELS.slice(place.first - 1, place.first + 9),
+}));
+/** The next to last level, so that the trail is nearly full */
+const shown = ({ first }: { first: number }) => first + 8;
+const EVERYWHERE = PLACES.flatMap(place =>
+  KINDS.map(kind => ({ ...place, kind }))
+);
 const noop = () => undefined;
 
 function useScreen(kind: ScreenKind) {
@@ -76,15 +94,22 @@ const inside = (a: Rect, b: Rect) =>
   a.y + a.height <= b.y + b.height + 0.01;
 
 describe('The place of a level', () => {
-  const isJetty = (...options: Parameters<typeof createPlace>) =>
-    createPlace(...options).html.platforms.length === 3;
-
-  it('is the jetty for the first ten HTML levels, but only in story mode', () => {
-    expect(isJetty('html', 1, 'story')).toBe(true);
-    expect(isJetty('html', 10, 'story')).toBe(true);
-    expect(isJetty('html', 11, 'story')).toBe(false);
-    expect(isJetty('css', 1, 'story')).toBe(false);
-    expect(isJetty('html', 1, 'minimal')).toBe(false);
+  it('is a new one every ten HTML levels, but only in story mode', () => {
+    const platformsOf = (...options: Parameters<typeof createPlace>) =>
+      createPlace(...options).html.platforms;
+    const [jetty, beach, cove, css] = [
+      createJetty(),
+      createBeach(),
+      createCove('html'),
+      createCove('css'),
+    ].map(({ html }) => html.platforms);
+    for (let level = 1; level <= 50; level += 1) {
+      const place = level <= 10 ? jetty : level <= 20 ? beach : cove;
+      expect(platformsOf('html', level, 'story')).toEqual(place);
+      expect(platformsOf('html', level, 'minimal')).toEqual(cove);
+      expect(platformsOf('css', level, 'story')).toEqual(css);
+      expect(platformsOf('css', level, 'minimal')).toEqual(css);
+    }
   });
 
   it('follows the setting', () => {
@@ -96,10 +121,10 @@ describe('The place of a level', () => {
   });
 });
 
-describe('The jetty', () => {
+describe.each(PLACES)('The $name', ({ create, first, levels, left, right }) => {
   it('has room for every solution', () => {
-    const rows = [...createJetty().html.platforms].reverse();
-    for (const { id, html } of JETTY_LEVELS) {
+    const rows = [...create().html.platforms].reverse();
+    for (const { id, html } of levels) {
       let [row, used] = [0, 0];
       for (const width of html.tags.map(getTagWidth)) {
         if (used + width > rows[row].width * 32) {
@@ -113,11 +138,11 @@ describe('The jetty', () => {
   });
 
   it('starts every level with all tags on the platforms, unsolved', () => {
-    for (const level of JETTY_LEVELS) {
+    for (const level of levels) {
       for (let seed = 1; seed <= 20; seed += 1) {
         seedRandom(level.id * 100 + seed);
         const scene = new Scene();
-        const place = createJetty();
+        const place = create();
         new LevelBuilder(scene, level, 'html', place).build();
         const checker = new WinConditionChecker(scene, level, 'html');
         expect(checker.isCorrect(), `level ${level.id}`).toBe(false);
@@ -134,19 +159,31 @@ describe('The jetty', () => {
     }
   });
 
-  it('lets nobody and nothing into the water or onto the beach', () => {
-    const { game, pilot } = play();
-    const [left, right] = [4 * 32, 15 * 32];
+  it('can be won with the keyboard', () => {
+    const { scene, pilot } = play(first);
+    const { tags } = levels[0].html;
+    const { platforms } = create().html;
+    const top = platforms[platforms.length - 1];
+    // One tag on each row, from the top one down to the lowest
+    const rows = tags.map((_, i) => platforms.length - 1 - i);
+    pilot.solve(tags, 'html', rows, (top.x + top.width / 2) * 32);
+    expect(pilot.won).toBe(true);
+    expect(scene['winChecker']!.isCorrect()).toBe(true);
+  });
+
+  it('lets nobody and nothing out', () => {
+    const { game, pilot } = play(first);
+    const highest = create().html.platforms.length - 1;
     for (const key of ['ArrowLeft', 'ArrowRight']) {
-      for (const row of [-1, 2]) {
+      for (const row of [-1, highest]) {
         pilot.climbTo(row);
         game.press(key);
         game.step(240);
         game.release(key);
         game.step(60);
         const { position, dimensions } = pilot.player.collider;
-        expect(position.x).toBeGreaterThanOrEqual(left);
-        expect(position.x + dimensions.x).toBeLessThanOrEqual(right);
+        expect(position.x).toBeGreaterThanOrEqual(left * 32);
+        expect(position.x + dimensions.x).toBeLessThanOrEqual(right * 32);
         expect(position.y + dimensions.y).toBeLessThanOrEqual(16 * 32);
       }
     }
@@ -158,10 +195,12 @@ describe('The jetty', () => {
   });
 });
 
-describe('On every kind of screen', () => {
-  it.each(KINDS)('nothing covers anything else (%s)', kind => {
-    useScreen(kind);
-    const { scene } = play(10);
+describe.each(EVERYWHERE)('The $name ($kind)', place => {
+  const { name, kind, create, first } = place;
+  beforeEach(() => useScreen(kind));
+
+  it('has nothing that covers anything else', () => {
+    const { scene } = play(first + 9);
     const { focus } = scene;
     const find = <T extends Node2D>(type: new (...args: never[]) => T) =>
       Query.childrenByType(type as never, scene) as T[];
@@ -182,16 +221,23 @@ describe('On every kind of screen', () => {
         .forEach((other, j) =>
           expect(overlap(rect, other), `${i} and ${i + 1 + j}`).toBe(false)
         );
-      // From above the highest tags down to the jetty
-      const tags = { x: 128, y: 12 * 32, width: 352, height: 4 * 32 };
+      // From above the highest tags down to the ground
+      const { platforms } = create().html;
+      const top = (platforms[platforms.length - 1].y - 1) * 32;
+      const { left, right } = place;
+      const tags = {
+        x: left * 32,
+        y: top,
+        width: (right - left) * 32,
+        height: 16 * 32 - top,
+      };
       expect(overlap(rect, tags), `${i}`).toBe(false);
     });
   });
 
-  it.each(KINDS)('the menus fit (%s)', kind => {
-    useScreen(kind);
+  it('has menus that fit', () => {
     for (const open of ['pause', 'settings', 'win']) {
-      const { scene } = play(10);
+      const { scene } = play(first + 9);
       const ui = scene['uiManager']!;
       const before = Query.childrenByType(SpriteButton, scene);
       if (open === 'win') {
@@ -211,9 +257,14 @@ describe('On every kind of screen', () => {
       }
     }
   });
+
+  it('is drawn as designed', async () => {
+    const { canvas } = play(shown(place), true).game;
+    await expectGolden(canvas, `game/level-${name}-${kind}`);
+  });
 });
 
-describe('Turning a phone', () => {
+describe.each(PLACES)('Turning a phone ($name)', place => {
   const summary = (scene: GameLevelScene) => {
     const nodes = [SpriteButton, Sign, SolutionBoard, StepTrail].flatMap(
       type => Query.childrenByType(type as never, scene) as Node2D[]
@@ -223,7 +274,7 @@ describe('Turning a phone', () => {
 
   it('moves the board and the controls, but no tag', () => {
     useScreen('upright');
-    const { scene, game, look, pilot } = play();
+    const { scene, game, look, pilot } = play(shown(place));
     const upright = summary(scene);
     const tags = () =>
       Query.childrenByType(Tag, scene).map(({ position }) => position);
@@ -233,7 +284,7 @@ describe('Turning a phone', () => {
     look();
     game.step();
     expect(scene.focus.width).toBeGreaterThan(scene.focus.height);
-    expect(summary(scene)).toEqual(summary(play().scene));
+    expect(summary(scene)).toEqual(summary(play(shown(place)).scene));
     expect(tags()).toEqual(before);
     expect(pilot.player.position).toEqual(player);
     useScreen('upright');
@@ -243,7 +294,7 @@ describe('Turning a phone', () => {
 
   it('keeps an open menu open, and the trail as long as it was', () => {
     useScreen('sideways');
-    const { scene } = play();
+    const { scene } = play(shown(place));
     scene['uiManager']!.showWinMenu();
     useScreen('upright');
     scene.adaptToScreen();
@@ -256,13 +307,8 @@ describe('Turning a phone', () => {
   });
 });
 
-describe('The jetty is drawn as designed', () => {
-  it.each(KINDS)('%s', async kind => {
-    useScreen(kind);
-    await expectGolden(play(9, true).game.canvas, `game/level-jetty-${kind}`);
-  });
-
-  it('with a menu over it', async () => {
+describe('A menu over the jetty', () => {
+  it('is drawn as designed', async () => {
     const { game, scene } = play(9, true);
     game.tap('Escape');
     await expectGolden(game.canvas, 'game/level-jetty-pause');

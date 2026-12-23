@@ -197,7 +197,7 @@ function tryRandomTagPositions(
 ): PositionData[] {
   const positions: PositionData[] = [];
   const usedPositions = new Set<string>();
-  const { gridConfig } = config;
+  const { gridConfig, platforms } = config;
 
   const xRange = gridConfig.xMax - gridConfig.xMin + 1;
   const yRange = gridConfig.yMax - gridConfig.yMin + 1;
@@ -225,6 +225,10 @@ function tryRandomTagPositions(
       attempts++;
       const y = Math.floor(Math.random() * yRange) + gridConfig.yMin;
       const x = Math.floor(Math.random() * xRange) + gridConfig.xMin;
+
+      // Some platforms can be narrower than the grid
+      const right = (x + cellsNeeded) * gridConfig.sectionWidth;
+      if (right > platforms[y].width * GRID_SIZE) continue;
 
       // Check if this position and the required adjacent cells are available
       let canPlace = true;

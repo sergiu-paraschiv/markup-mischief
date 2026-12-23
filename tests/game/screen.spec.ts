@@ -235,7 +235,7 @@ describe('The menus in a level', () => {
       await loadGameAssets();
       GlobalContext.set('deviceInfo', { isMobile } as DeviceInfo);
       const game = new Game();
-      const scene = game.load(new GameLevelScene('html', 13));
+      const scene = game.load(new GameLevelScene('html', 43));
       const before = Query.childrenByType(SpriteButton, scene);
       const find = (label: string) =>
         Query.childrenByType(SpriteButton, scene).find(

@@ -11,6 +11,7 @@ vi.mock('rasterizehtml', () => ({
 
 const LEVELS = [
   ['html', 1],
+  ['html', 11],
   ['html', 50],
   ['css', 1],
   ['css', 50],
