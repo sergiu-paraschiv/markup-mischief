@@ -235,7 +235,7 @@ describe('The menus in a level', () => {
       await loadGameAssets();
       GlobalContext.set('deviceInfo', { isMobile } as DeviceInfo);
       const game = new Game();
-      const scene = game.load(new GameLevelScene('html', 43));
+      const scene = game.load(new GameLevelScene('css', 43));
       const before = Query.childrenByType(SpriteButton, scene);
       const find = (label: string) =>
         Query.childrenByType(SpriteButton, scene).find(
@@ -268,7 +268,7 @@ describe('The signs in a level on an upright phone', () => {
       ['showPauseMenu', 3],
     ] as const) {
       const scene = new Game().load(
-        new GameLevelScene('html', 43, { onNext: noop, onMap: noop })
+        new GameLevelScene('css', 43, { onNext: noop, onMap: noop })
       );
       const before = Query.childrenByType(SpriteButton, scene);
       scene['uiManager']![open]();
@@ -291,7 +291,7 @@ describe('The trail in a level', () => {
     async device => {
       await loadGameAssets();
       GlobalContext.set('deviceInfo', { isMobile: device === 'phone' });
-      const scene = new Game().load(new GameLevelScene('html', 50));
+      const scene = new Game().load(new GameLevelScene('css', 50));
       const [trail] = Query.childrenByType(StepTrail, scene);
       expect(trail.globalScale).toBe(scale);
       const place = rectOf(trail);

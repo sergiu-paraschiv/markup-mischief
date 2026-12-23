@@ -567,9 +567,9 @@ describe('After a win', () => {
   });
 
   it.each([
-    ['menu-win', 'html', 43, 42],
+    ['menu-win', 'css', 43, 42],
     ['menu-win-treasure', 'css', 50, 49],
-    ['menu-win-again', 'html', 43, 50],
+    ['menu-win-again', 'css', 43, 50],
   ] as const)('%s is drawn as designed', async (name, mode, level, before) => {
     const { game } = win(mode, level, level < 50, true, before);
     await expectGolden(game.canvas, `game/${name}`);
@@ -583,9 +583,10 @@ describe('GameLevelScene', () => {
     );
   });
 
-  it('draws a whole HTML level, exactly', async () => {
+  it('draws the longest HTML level in minimal mode, exactly', async () => {
+    DeviceSettings.getInstance().playStyle = 'minimal';
     await expectGolden(
-      play('html', 41, true, true).game.canvas,
+      play('html', 50, true, true).game.canvas,
       'game/level-html'
     );
   });
@@ -606,7 +607,7 @@ describe('GameLevelScene', () => {
   });
 
   it('draws the pause menu over it', async () => {
-    const paused = play('html', 41, true, true);
+    const paused = play('css', 41, true, true);
     paused.game.tap('Escape');
     await expectGolden(paused.game.canvas, 'game/menu-pause');
   });

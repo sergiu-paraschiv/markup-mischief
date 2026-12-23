@@ -1,6 +1,7 @@
 import { Vector } from '@engine/core';
 import { AnimatedSprite, Node2D, Sprite } from '@engine/elements';
 import { StaticBody } from '@engine/physics';
+import type { AnyContext2D } from '@engine/utils';
 import { getScreenKind, type Rect, type ScreenKind } from '@game/screen';
 import { createTexture } from '@gui';
 import { ISLAND, tile, TILE } from '../../menu/island/pieces';
@@ -98,6 +99,27 @@ export function createSky(bottom: number): Sky {
   const { left, right, top } = SCENERY;
   return new Sky(area(left, top, right - left, bottom - top), true);
 }
+
+/** One see-through colour over everything behind it, for the time of day */
+class Light extends Node2D {
+  constructor(private readonly color: string) {
+    super(scaled(SCENERY.left, SCENERY.top));
+  }
+
+  override get width() {
+    return (SCENERY.right - SCENERY.left) * TILE;
+  }
+
+  override get height() {
+    return (SCENERY.bottom - SCENERY.top) * TILE;
+  }
+
+  override draw(context: AnyContext2D) {
+    context.fillStyle = this.color;
+    context.fillRect(this.position.x, this.position.y, this.width, this.height);
+  }
+}
+export const createLight = (color: string): Node2D => new Light(color);
 
 /**
  * Two posts for the solution board, from behind it to somewhere in the ground

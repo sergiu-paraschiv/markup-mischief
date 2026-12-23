@@ -16,6 +16,7 @@ import {
   createJetty,
   createLookout,
   createPlace,
+  createTemple,
   type LevelPlace,
 } from '@src/game/scenes/level/places';
 import SolutionBoard from '@src/game/scenes/level/SolutionBoard';
@@ -38,6 +39,7 @@ const PLACES = [
   { name: 'beach', create: createBeach, first: 11, left: 11, right: 22 },
   { name: 'cave', create: createCave, first: 21, left: 3, right: 14 },
   { name: 'lookout', create: createLookout, first: 31, left: 3, right: 14.25 },
+  { name: 'temple', create: createTemple, first: 41, left: 3, right: 13 },
 ].map(place => ({
   ...place,
   levels: HTML_LEVELS.slice(place.first - 1, place.first + 9),
@@ -109,17 +111,18 @@ describe('The place of a level', () => {
   it('is a new one every ten HTML levels, but only in story mode', () => {
     const platformsOf = (...options: Parameters<typeof createPlace>) =>
       createPlace(...options).html.platforms;
-    const [jetty, beach, cave, lookout, cove, css] = [
+    const [jetty, beach, cave, lookout, temple, cove, css] = [
       createJetty(),
       createBeach(),
       createCave(),
       createLookout(),
+      createTemple(),
       createCove('html'),
       createCove('css'),
     ].map(({ html }) => html.platforms);
     for (let level = 1; level <= 50; level += 1) {
-      const places = [jetty, beach, cave, lookout];
-      const place = places[Math.floor((level - 1) / 10)] ?? cove;
+      const places = [jetty, beach, cave, lookout, temple];
+      const place = places[Math.floor((level - 1) / 10)];
       expect(platformsOf('html', level, 'story')).toEqual(place);
       expect(platformsOf('html', level, 'minimal')).toEqual(cove);
       expect(platformsOf('css', level, 'story')).toEqual(css);
@@ -325,6 +328,7 @@ describe.each(PLACES)('Turning a phone ($name)', place => {
 describe.each([
   { name: 'cave', create: createCave },
   { name: 'lookout', create: createLookout },
+  { name: 'temple', create: createTemple },
 ])('The scenery of the $name', ({ create }) => {
   it('is another one on an upright phone, and is made only once', () => {
     useScreen('sideways');

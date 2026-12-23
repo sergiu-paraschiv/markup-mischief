@@ -6,7 +6,7 @@ export const TILE = 32;
 export const ISLAND = 'Palm Tree Island';
 export const SHIP = 'Pirate Ship Decorations';
 export const MERCHANT = 'Merchant Ship';
-const TRAPS = 'Shooter Traps';
+export const TRAPS = 'Shooter Traps';
 
 export const getAsset = (name: string) =>
   GlobalContext.get<AssetsMap>('assets')[name];
