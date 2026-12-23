@@ -1,12 +1,12 @@
 import { Vector } from '@engine/core';
 import { AnimatedSprite, Node2D, Sprite } from '@engine/elements';
 import { StaticBody } from '@engine/physics';
-import type { Rect } from '@game/screen';
+import { getScreenKind, type Rect, type ScreenKind } from '@game/screen';
 import { createTexture } from '@gui';
 import { ISLAND, tile, TILE } from '../../menu/island/pieces';
 import Sky from '../../menu/island/Sky';
 import { getFittingTile, type TileTest } from '../../menu/island/terrain';
-import type { Spot } from './LevelPlace';
+import type { LevelPlace, Spot } from './LevelPlace';
 
 /** How far the scenery goes on, for screens of all shapes, in tiles */
 export const SCENERY = { left: -20, right: 44, top: -24, bottom: 21 };
@@ -112,6 +112,29 @@ export function createHolder(page: Vector, length: number): Node2D {
     ...post((page.width + frame) / TILE - 1.1, 1, 1 + length),
   ]);
   return new Node2D(undefined, [posts]);
+}
+
+/**
+ * Scenery that is not the same on upright phones. Each is a big picture, and
+ * most screens never need the other one, so it is made when it is needed.
+ */
+export function createVariants(
+  createWide: () => Node2D,
+  createUpright: () => Node2D
+): { scenery: Node2D } & Required<Pick<LevelPlace, 'adapt'>> {
+  const scenery = new Node2D();
+  let wide: Node2D | undefined;
+  let upright: Node2D | undefined;
+  const adapt = (kind: ScreenKind) => {
+    [...scenery.children].forEach(child => child.remove());
+    scenery.addChild(
+      kind === 'upright'
+        ? (upright ??= createUpright())
+        : (wide ??= createWide())
+    );
+  };
+  adapt(getScreenKind());
+  return { scenery, adapt };
 }
 
 /** Invisible, so that nobody and nothing leaves the place. In tiles. */

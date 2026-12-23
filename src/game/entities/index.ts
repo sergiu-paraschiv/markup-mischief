@@ -26,7 +26,7 @@ import HighResText from './HighResText';
 import Tag from './Tag';
 import Wall from './Wall';
 import HtmlPreview from './HtmlPreview';
-import Platform, { type PlatformLook } from './Platform';
+import Platform, { createPlatformPicture, type PlatformLook } from './Platform';
 
 export {
   // From the GUI library, see src/gui
@@ -55,6 +55,7 @@ export {
   Wall,
   HtmlPreview,
   Platform,
+  createPlatformPicture,
   type PlatformLook,
 };
 

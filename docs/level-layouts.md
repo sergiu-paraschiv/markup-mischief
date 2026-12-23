@@ -2,7 +2,7 @@
 
 Ten places for the levels, a new one every ten levels, **only in story mode**. Minimal mode keeps today's place for all levels. All of them use the art the game already has.
 
-**Built so far:** the jetty (HTML 1–10), the beach (HTML 11–20) and the cave (HTML 21–30), in `src/game/scenes/level/places/`. The other seven are pictures from a prototype.
+**Built so far:** the jetty (HTML 1–10), the beach (HTML 11–20), the cave (HTML 21–30) and the lookout (HTML 31–40), in `src/game/scenes/level/places/`. The other six are pictures from a prototype.
 
 ![All ten places, HTML on the left and CSS on the right](level-layouts/overview.png)
 
@@ -40,8 +40,8 @@ The places tell a journey: from the jetty over the island for HTML, then across 
 
 - **Space:** the tags of all 100 levels fit, both mixed up and in the right order. They would still fit if they were 1.7 times as big.
 - **Jumps:** every row can be reached from the one below, tried with the real physics of the game (70 jumps).
-- **The jetty, the beach and the cave, in the game:** a whole level played by a test, turning a phone, and a WebKit from January 2021.
-- **Not checked for the other seven:** playing a whole level, and older browsers.
+- **The places built so far, in the game:** a whole level played by a test, turning a phone, and a WebKit from January 2021.
+- **Not checked for the other six:** playing a whole level, and older browsers.
 
 ## Phones
 
@@ -60,9 +60,9 @@ Two things to solve when building them:
 
 ## Building them
 
-- A level reads its place from data: `LevelPlace` has the platforms, the size of the solution page, the scenery, and where everything is on a computer, on a phone on its side and on an upright phone. `createPlace()` chooses the place, `cove.ts` is today's place, `jetty.ts`, `beach.ts` and `cave.ts` are the new ones. What they share is in `parts.ts`.
+- A level reads its place from data: `LevelPlace` has the platforms, the size of the solution page, the scenery, and where everything is on a computer, on a phone on its side and on an upright phone. `createPlace()` chooses the place, `cove.ts` is today's place, the others are the new ones. What they share is in `parts.ts`.
 - Two platforms in the same row are two entries in `platforms`. Tags are still read from left to right, across the gap.
-- A place whose scenery is not the same on an upright phone changes it in `adapt()`. In the cave, the board hangs in a shaft above the platforms there.
+- A place whose scenery is not the same on an upright phone changes it in `adapt()`, see `createVariants()`. In the cave, the board hangs in a shaft above the platforms there. On the lookout, the gorge is further right, so that the trail and the tabs are on solid rock.
 - For the next place, take its platforms and scenery from `prototypes/level-layouts/`, and add it to `STORY_PLACES` in `index.ts` and to `PLACES` in `tests/game/level/places.spec.ts`.
 - The other levels keep today's place until theirs is ready.
 

@@ -6,6 +6,7 @@ export const TILE = 32;
 export const ISLAND = 'Palm Tree Island';
 export const SHIP = 'Pirate Ship Decorations';
 export const MERCHANT = 'Merchant Ship';
+const TRAPS = 'Shooter Traps';
 
 export const getAsset = (name: string) =>
   GlobalContext.get<AssetsMap>('assets')[name];
@@ -47,6 +48,9 @@ const PIECES = {
   greenBottle: [SHIP, 'Other', 4],
   crate: [MERCHANT, 'Idle', 0],
   strongBarrel: [MERCHANT, 'Idle 2', 0],
+  cannon: [TRAPS, 'Idle', 0],
+  shell: [TRAPS, 'Idle 2', 0],
+  openShell: [TRAPS, 'Bite', 0],
 } as const;
 
 /** All pieces are in the middle of a picture, and stand this far down in it */

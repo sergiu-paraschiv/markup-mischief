@@ -1,7 +1,6 @@
 import { Vector, type Scene } from '@engine/core';
 import { AnimatedSprite, Node2D, Sprite } from '@engine/elements';
 import type { Texture } from '@engine/loaders';
-import { getScreenKind, type ScreenKind } from '@game/screen';
 import { createTexture, crop } from '@gui';
 import {
   animation,
@@ -16,7 +15,15 @@ import { getFittingTile, type TileTest } from '../../menu/island/terrain';
 import type { PlatformConfig } from '../LevelData';
 import { makeEdgeWall } from '../walls';
 import type { Arrangement, LevelPlace } from './LevelPlace';
-import { area, createEdges, layer, scaled, SCENERY, spot } from './parts';
+import {
+  area,
+  createEdges,
+  createVariants,
+  layer,
+  scaled,
+  SCENERY,
+  spot,
+} from './parts';
 
 /** Everything here is in tiles, unless it says otherwise */
 const CAVE = { left: 3, right: 14, y: 16 };
@@ -162,7 +169,7 @@ function createWideScenery(): Node2D {
         ...chain(4.5, 8, HIGHEST),
         ...[7.5, 10, 13].flatMap(x => chain(x, 7, HIGHEST)),
         ...boardChains(...WIDE_BOARD, 6),
-        piece('crate', 16.2 * TILE, ground),
+        piece('openShell', 16.2 * TILE, ground),
         piece('roundBarrel', 17.6 * TILE, ground),
         ...[3.4, 14.6, 21.5].flatMap(candle),
         diamond('Blue', 3.5, 9.6),
@@ -209,24 +216,16 @@ const UPRIGHT_FOCUS = area(2.6, 2, 11.8, 17.4);
 
 /** Rows with gaps: a tag that falls through one lands on the next row */
 export function createCave(): LevelPlace {
-  const scenery = new Node2D();
-  const pictures: Partial<Record<'wide' | 'upright', Node2D>> = {};
-  const adapt = (kind: ScreenKind) => {
-    [...scenery.children].forEach(child => child.remove());
-    // Each is a big picture, and most screens never need the other one
-    scenery.addChild(
-      kind === 'upright'
-        ? (pictures.upright ??= createUprightScenery())
-        : (pictures.wide ??= createWideScenery())
-    );
-  };
+  const { scenery, adapt } = createVariants(
+    createWideScenery,
+    createUprightScenery
+  );
   return {
     html: PLATFORMS,
     platformLook: 'beam',
     page: PAGE,
     adapt,
     build: (scene: Scene) => {
-      adapt(getScreenKind());
       scene.addChild(scenery);
       const { left, right, y } = CAVE;
       createEdges(left, right, y).forEach(edge => scene.addChild(edge));

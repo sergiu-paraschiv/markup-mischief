@@ -129,6 +129,25 @@ describe('HtmlPreview', () => {
     expect(tooBig).toEqual([]);
   });
 
+  it('has lines that are still there when it is shrunk', () => {
+    stub();
+    const page = document.createElement('iframe');
+    document.body.appendChild(page);
+    new HtmlPreview(v(0, 0), v(300, 200), '<hr/> <button> text </button>');
+    const doc = page.contentDocument!;
+    doc.open();
+    doc.write(lastHtml());
+    doc.close();
+    for (const element of doc.querySelectorAll('hr, button')) {
+      const style = page.contentWindow!.getComputedStyle(element);
+      // One pixel of the scene: it is drawn four times as big
+      expect(style.borderTopWidth).toBe('4px');
+      expect(style.borderRightWidth).toBe('4px');
+      expect(style.borderTopStyle).not.toBe('none');
+    }
+    expect(doc.querySelectorAll('hr, button')).toHaveLength(2);
+  });
+
   it('enlarges pixel sizes in the CSS', () => {
     stub();
     new HtmlPreview(

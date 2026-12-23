@@ -6,7 +6,11 @@ import { crop, Layout3Slice } from '@gui';
 /** Beams are thicker, and have metal at both ends */
 export type PlatformLook = 'planks' | 'beam';
 
-function createPicture(width: number, look: PlatformLook): Layout3Slice {
+/** Only the picture. Its middle is where one stands. */
+export function createPlatformPicture(
+  width: number,
+  look: PlatformLook
+): Layout3Slice {
   const assets = GlobalContext.get<AssetsMap>('assets');
   const tilemap = assets['Pirate Ship'].tilemaps['Platforms'];
   if (look === 'planks') {
@@ -41,7 +45,7 @@ export default class Platform extends StaticBody {
   ) {
     super(position);
 
-    this.gfx = createPicture(this.width, look);
+    this.gfx = createPlatformPicture(this.width, look);
     this.addChild(this.gfx);
 
     // Never changes, and physics needs it all the time

@@ -14,6 +14,7 @@ import {
   createCave,
   createCove,
   createJetty,
+  createLookout,
   createPlace,
   type LevelPlace,
 } from '@src/game/scenes/level/places';
@@ -36,6 +37,7 @@ const PLACES = [
   { name: 'jetty', create: createJetty, first: 1, left: 4, right: 15 },
   { name: 'beach', create: createBeach, first: 11, left: 11, right: 22 },
   { name: 'cave', create: createCave, first: 21, left: 3, right: 14 },
+  { name: 'lookout', create: createLookout, first: 31, left: 3, right: 14.25 },
 ].map(place => ({
   ...place,
   levels: HTML_LEVELS.slice(place.first - 1, place.first + 9),
@@ -49,6 +51,8 @@ const noop = () => undefined;
 /** All platforms, from the top left one to the lower right one */
 const inOrder = (place: LevelPlace) =>
   [...place.html.platforms].sort((a, b) => a.y - b.y || a.x - b.x);
+/** The ground is one row below the lowest platform */
+const groundOf = (place: LevelPlace) => (place.html.platforms[0].y + 1) * 32;
 const countRows = (place: LevelPlace) =>
   new Set(place.html.platforms.map(({ y }) => y)).size;
 
@@ -105,15 +109,17 @@ describe('The place of a level', () => {
   it('is a new one every ten HTML levels, but only in story mode', () => {
     const platformsOf = (...options: Parameters<typeof createPlace>) =>
       createPlace(...options).html.platforms;
-    const [jetty, beach, cave, cove, css] = [
+    const [jetty, beach, cave, lookout, cove, css] = [
       createJetty(),
       createBeach(),
       createCave(),
+      createLookout(),
       createCove('html'),
       createCove('css'),
     ].map(({ html }) => html.platforms);
     for (let level = 1; level <= 50; level += 1) {
-      const place = [jetty, beach, cave][Math.floor((level - 1) / 10)] ?? cove;
+      const places = [jetty, beach, cave, lookout];
+      const place = places[Math.floor((level - 1) / 10)] ?? cove;
       expect(platformsOf('html', level, 'story')).toEqual(place);
       expect(platformsOf('html', level, 'minimal')).toEqual(cove);
       expect(platformsOf('css', level, 'story')).toEqual(css);
@@ -183,6 +189,7 @@ describe.each(PLACES)('The $name', ({ create, first, levels, left, right }) => {
   it('lets nobody and nothing out', () => {
     const { game, pilot } = play(first);
     const highest = countRows(create()) - 1;
+    const ground = groundOf(create());
     for (const key of ['ArrowLeft', 'ArrowRight']) {
       for (const row of [-1, highest]) {
         pilot.climbTo(row);
@@ -193,14 +200,14 @@ describe.each(PLACES)('The $name', ({ create, first, levels, left, right }) => {
         const { position, dimensions } = pilot.player.collider;
         expect(position.x).toBeGreaterThanOrEqual(left * 32);
         expect(position.x + dimensions.x).toBeLessThanOrEqual(right * 32);
-        expect(position.y + dimensions.y).toBeLessThanOrEqual(16 * 32);
+        expect(position.y + dimensions.y).toBeLessThanOrEqual(ground);
       }
     }
     pilot.climbTo(-1);
     game.press('ArrowDown');
     game.step(60);
     const { position, dimensions } = pilot.player.collider;
-    expect(position.y + dimensions.y).toBe(16 * 32);
+    expect(position.y + dimensions.y).toBe(groundOf(create()));
   });
 });
 
@@ -237,7 +244,7 @@ describe.each(EVERYWHERE)('The $name ($kind)', place => {
         x: left * 32,
         y: top,
         width: (right - left) * 32,
-        height: 16 * 32 - top,
+        height: groundOf(create()) - top,
       };
       expect(overlap(rect, tags), `${i}`).toBe(false);
     });
@@ -315,22 +322,25 @@ describe.each(PLACES)('Turning a phone ($name)', place => {
   });
 });
 
-describe('The scenery of the cave', () => {
+describe.each([
+  { name: 'cave', create: createCave },
+  { name: 'lookout', create: createLookout },
+])('The scenery of the $name', ({ create }) => {
   it('is another one on an upright phone, and is made only once', () => {
     useScreen('sideways');
     const scene = new Scene();
-    const cave = createCave();
-    cave.build(scene);
+    const place = create();
+    place.build(scene);
     const scenery = scene.children[0];
     const [wide, ...others] = scenery.children;
     expect(others).toEqual([]);
-    cave.adapt!('upright');
+    place.adapt!('upright');
     const [upright] = scenery.children;
     expect(scenery.children).toHaveLength(1);
     expect(upright).not.toBe(wide);
-    cave.adapt!('computer');
+    place.adapt!('computer');
     expect(scenery.children[0]).toBe(wide);
-    cave.adapt!('upright');
+    place.adapt!('upright');
     expect(scenery.children[0]).toBe(upright);
   });
 });

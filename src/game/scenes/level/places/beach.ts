@@ -64,7 +64,7 @@ function createScenery(holder: Node2D): Node2D {
       ...createGround(isAir),
       ...palm('front', 2.4, ground, 3, 0.4),
       chest,
-      piece('strongBarrel', 10.4 * TILE, ground),
+      piece('shell', 10.4 * TILE, ground),
       ...palm('front', 24.6, 10 * TILE, 2, 0.35),
     ]),
   ]);

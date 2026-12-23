@@ -129,6 +129,11 @@ export default class HtmlPreview extends Node2D {
               line-height: 1.4;
             }
 
+            /* Thinner lines can vanish when the page is shown smaller */
+            hr, button {
+              border-width: ${scale}px;
+            }
+
             ${hasMark ? MARK_CSS(height) : ''}
 
             /* User-provided CSS. Last, because it may lack closing braces. */

@@ -5,17 +5,19 @@ import { createCave } from './cave';
 import { createCove } from './cove';
 import { createJetty } from './jetty';
 import type { LevelPlace } from './LevelPlace';
+import { createLookout } from './lookout';
 
 export { createBeach } from './beach';
 export { createCave } from './cave';
 export { createCove } from './cove';
 export { createJetty } from './jetty';
+export { createLookout } from './lookout';
 export { anchored } from './LevelPlace';
 export type { Arrangement, LevelPlace, Spot } from './LevelPlace';
 
 /** A new one every ten levels */
 const STORY_PLACES: Record<GameMode, (() => LevelPlace)[]> = {
-  html: [createJetty, createBeach, createCave],
+  html: [createJetty, createBeach, createCave, createLookout],
   css: [],
 };
 
