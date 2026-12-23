@@ -11,9 +11,11 @@ import { LevelBuilder } from '@src/game/scenes/level/LevelBuilder';
 import { getTagWidth, type LevelData } from '@src/game/scenes/level/LevelData';
 import {
   createBeach,
+  createCave,
   createCove,
   createJetty,
   createPlace,
+  type LevelPlace,
 } from '@src/game/scenes/level/places';
 import SolutionBoard from '@src/game/scenes/level/SolutionBoard';
 import { WinConditionChecker } from '@src/game/scenes/level/WinConditionChecker';
@@ -33,6 +35,7 @@ const HTML_LEVELS = LEVELS.htmlLevels as LevelData[];
 const PLACES = [
   { name: 'jetty', create: createJetty, first: 1, left: 4, right: 15 },
   { name: 'beach', create: createBeach, first: 11, left: 11, right: 22 },
+  { name: 'cave', create: createCave, first: 21, left: 3, right: 14 },
 ].map(place => ({
   ...place,
   levels: HTML_LEVELS.slice(place.first - 1, place.first + 9),
@@ -43,6 +46,11 @@ const EVERYWHERE = PLACES.flatMap(place =>
   KINDS.map(kind => ({ ...place, kind }))
 );
 const noop = () => undefined;
+/** All platforms, from the top left one to the lower right one */
+const inOrder = (place: LevelPlace) =>
+  [...place.html.platforms].sort((a, b) => a.y - b.y || a.x - b.x);
+const countRows = (place: LevelPlace) =>
+  new Set(place.html.platforms.map(({ y }) => y)).size;
 
 function useScreen(kind: ScreenKind) {
   GlobalContext.set('deviceInfo', { isMobile: kind !== 'computer' });
@@ -97,14 +105,15 @@ describe('The place of a level', () => {
   it('is a new one every ten HTML levels, but only in story mode', () => {
     const platformsOf = (...options: Parameters<typeof createPlace>) =>
       createPlace(...options).html.platforms;
-    const [jetty, beach, cove, css] = [
+    const [jetty, beach, cave, cove, css] = [
       createJetty(),
       createBeach(),
+      createCave(),
       createCove('html'),
       createCove('css'),
     ].map(({ html }) => html.platforms);
     for (let level = 1; level <= 50; level += 1) {
-      const place = level <= 10 ? jetty : level <= 20 ? beach : cove;
+      const place = [jetty, beach, cave][Math.floor((level - 1) / 10)] ?? cove;
       expect(platformsOf('html', level, 'story')).toEqual(place);
       expect(platformsOf('html', level, 'minimal')).toEqual(cove);
       expect(platformsOf('css', level, 'story')).toEqual(css);
@@ -123,15 +132,15 @@ describe('The place of a level', () => {
 
 describe.each(PLACES)('The $name', ({ create, first, levels, left, right }) => {
   it('has room for every solution', () => {
-    const rows = [...create().html.platforms].reverse();
+    const platforms = inOrder(create());
     for (const { id, html } of levels) {
-      let [row, used] = [0, 0];
+      let [at, used] = [0, 0];
       for (const width of html.tags.map(getTagWidth)) {
-        if (used + width > rows[row].width * 32) {
-          row += 1;
+        if (used + width > platforms[at].width * 32) {
+          at += 1;
           used = 0;
         }
-        expect(row, `level ${id}`).toBeLessThan(rows.length);
+        expect(at, `level ${id}`).toBeLessThan(platforms.length);
         used += width;
       }
     }
@@ -148,12 +157,12 @@ describe.each(PLACES)('The $name', ({ create, first, levels, left, right }) => {
         expect(checker.isCorrect(), `level ${level.id}`).toBe(false);
         for (const { position, width } of Query.childrenByType(Tag, scene)) {
           const under = place.html.platforms.find(
-            ({ y }) => y * 32 - 20 === position.y
-          )!;
-          expect(position.x).toBeGreaterThanOrEqual(under.x * 32);
-          expect(position.x + width).toBeLessThanOrEqual(
-            (under.x + under.width) * 32 + 1
+            platform =>
+              platform.y * 32 - 20 === position.y &&
+              platform.x * 32 <= position.x &&
+              (platform.x + platform.width) * 32 + 1 >= position.x + width
           );
+          expect(under, `level ${level.id}`).toBeDefined();
         }
       }
     }
@@ -162,10 +171,10 @@ describe.each(PLACES)('The $name', ({ create, first, levels, left, right }) => {
   it('can be won with the keyboard', () => {
     const { scene, pilot } = play(first);
     const { tags } = levels[0].html;
-    const { platforms } = create().html;
-    const top = platforms[platforms.length - 1];
+    const [top] = inOrder(create());
     // One tag on each row, from the top one down to the lowest
-    const rows = tags.map((_, i) => platforms.length - 1 - i);
+    const highest = countRows(create()) - 1;
+    const rows = tags.map((_, i) => highest - i);
     pilot.solve(tags, 'html', rows, (top.x + top.width / 2) * 32);
     expect(pilot.won).toBe(true);
     expect(scene['winChecker']!.isCorrect()).toBe(true);
@@ -173,7 +182,7 @@ describe.each(PLACES)('The $name', ({ create, first, levels, left, right }) => {
 
   it('lets nobody and nothing out', () => {
     const { game, pilot } = play(first);
-    const highest = create().html.platforms.length - 1;
+    const highest = countRows(create()) - 1;
     for (const key of ['ArrowLeft', 'ArrowRight']) {
       for (const row of [-1, highest]) {
         pilot.climbTo(row);
@@ -222,8 +231,7 @@ describe.each(EVERYWHERE)('The $name ($kind)', place => {
           expect(overlap(rect, other), `${i} and ${i + 1 + j}`).toBe(false)
         );
       // From above the highest tags down to the ground
-      const { platforms } = create().html;
-      const top = (platforms[platforms.length - 1].y - 1) * 32;
+      const top = (inOrder(create())[0].y - 1) * 32;
       const { left, right } = place;
       const tags = {
         x: left * 32,
@@ -304,6 +312,26 @@ describe.each(PLACES)('Turning a phone ($name)', place => {
       ({ globalScale, width }) => globalScale * width === 7 * 32 - 0.5
     );
     expect(trail).toMatchObject({ done: 9, here: undefined });
+  });
+});
+
+describe('The scenery of the cave', () => {
+  it('is another one on an upright phone, and is made only once', () => {
+    useScreen('sideways');
+    const scene = new Scene();
+    const cave = createCave();
+    cave.build(scene);
+    const scenery = scene.children[0];
+    const [wide, ...others] = scenery.children;
+    expect(others).toEqual([]);
+    cave.adapt!('upright');
+    const [upright] = scenery.children;
+    expect(scenery.children).toHaveLength(1);
+    expect(upright).not.toBe(wide);
+    cave.adapt!('computer');
+    expect(scenery.children[0]).toBe(wide);
+    cave.adapt!('upright');
+    expect(scenery.children[0]).toBe(upright);
   });
 });
 

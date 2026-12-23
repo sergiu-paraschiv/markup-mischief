@@ -1,5 +1,11 @@
 import { Scene, Vector } from '@engine/core';
-import { Character, CaptainClownNose, Tag, Platform } from '@game/entities';
+import {
+  Character,
+  CaptainClownNose,
+  Tag,
+  Platform,
+  type PlatformLook,
+} from '@game/entities';
 import {
   LevelData,
   gridToPixel,
@@ -55,7 +61,8 @@ export class LevelBuilder {
       this.scene.addChild(
         makePlatformWall(
           new Vector(32 * platform.x, 32 * platform.y),
-          new Vector(32 * platform.width, 1)
+          new Vector(32 * platform.width, 1),
+          this.place.platformLook
         )
       );
     });
@@ -66,7 +73,8 @@ export class LevelBuilder {
         this.scene.addChild(
           makePlatformWall(
             new Vector(32 * platform.x, 32 * platform.y),
-            new Vector(32 * platform.width, 1)
+            new Vector(32 * platform.width, 1),
+            this.place.platformLook
           )
         );
       });
@@ -243,8 +251,12 @@ export class LevelBuilder {
  * Factory function to create one-way platform walls
  * Characters can drop through and jump through from below
  */
-export function makePlatformWall(position: Vector, size: Vector) {
-  const platform = new Platform(position, size);
+export function makePlatformWall(
+  position: Vector,
+  size: Vector,
+  look?: PlatformLook
+) {
+  const platform = new Platform(position, size, look);
 
   platform.filterCollisionFn = ({ collider, velocity }) => {
     // Check if the specific character is dropping, not a shared flag

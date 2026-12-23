@@ -567,9 +567,9 @@ describe('After a win', () => {
   });
 
   it.each([
-    ['menu-win', 'html', 23, 22],
+    ['menu-win', 'html', 43, 42],
     ['menu-win-treasure', 'css', 50, 49],
-    ['menu-win-again', 'html', 23, 30],
+    ['menu-win-again', 'html', 43, 50],
   ] as const)('%s is drawn as designed', async (name, mode, level, before) => {
     const { game } = win(mode, level, level < 50, true, before);
     await expectGolden(game.canvas, `game/${name}`);

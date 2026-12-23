@@ -1,5 +1,6 @@
 import type { Scene, Vector } from '@engine/core';
 import type { Node2D } from '@engine/elements';
+import type { PlatformLook } from '@game/entities';
 import type { Rect, ScreenKind } from '@game/screen';
 import type { PlatformConfig } from '../LevelData';
 
@@ -37,10 +38,14 @@ export interface LevelPlace {
   html: PlatformConfig;
   /** Only for levels with CSS */
   css?: PlatformConfig;
+  /** By default planks */
+  platformLook?: PlatformLook;
   /** The page on the solution board. All solutions must fit. */
   page: Vector;
   /** Adds the scenery and what stops the characters, but no platforms */
   build(scene: Scene): void;
+  /** Changes the scenery, if it is not the same on all kinds of screens */
+  adapt?(kind: ScreenKind): void;
   /** What holds the board. It moves with it, and is behind the ground. */
   holder?: Node2D;
   arrangements: Record<ScreenKind, Arrangement>;

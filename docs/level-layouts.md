@@ -2,7 +2,7 @@
 
 Ten places for the levels, a new one every ten levels, **only in story mode**. Minimal mode keeps today's place for all levels. All of them use the art the game already has.
 
-**Built so far:** the jetty (HTML 1–10) and the beach (HTML 11–20), in `src/game/scenes/level/places/`. The other eight are pictures from a prototype.
+**Built so far:** the jetty (HTML 1–10), the beach (HTML 11–20) and the cave (HTML 21–30), in `src/game/scenes/level/places/`. The other seven are pictures from a prototype.
 
 ![All ten places, HTML on the left and CSS on the right](level-layouts/overview.png)
 
@@ -16,7 +16,7 @@ The places tell a journey: from the jetty over the island for HTML, then across 
 | ---------- | ----------------------------------------------- | ---------------------------------- | --------------------- | ----------------- |
 | HTML 1–10  | [The jetty](level-layouts/html-1.png)           | 3 rows, like stairs                | Small, right          | 59%               |
 | HTML 11–20 | [The beach](level-layouts/html-2.png)           | 4 rows, a pyramid                  | Left                  | 49%               |
-| HTML 21–30 | [The cave](level-layouts/html-3.png)            | 5 rows on chains, some with a gap  | Tall, right           | 41%               |
+| HTML 21–30 | [The cave](level-layouts/html-3.png)            | 5 rows on chains, some with a gap  | Tall, right           | 39%               |
 | HTML 31–40 | [The lookout](level-layouts/html-4.png)         | 5 rows, zigzag, high above the sea | Wide, right           | 32%               |
 | HTML 41–50 | [The temple](level-layouts/html-5.png)          | 6 long rows between two pillars    | Large, right, at dusk | 26%               |
 | CSS 1–10   | [Two sandbanks](level-layouts/css-1.png)        | 3 rows on each side                | Wide, in the middle   | 43%               |
@@ -40,8 +40,8 @@ The places tell a journey: from the jetty over the island for HTML, then across 
 
 - **Space:** the tags of all 100 levels fit, both mixed up and in the right order. They would still fit if they were 1.7 times as big.
 - **Jumps:** every row can be reached from the one below, tried with the real physics of the game (70 jumps).
-- **The jetty and the beach, in the game:** a whole level played by a test, turning a phone, and a WebKit from January 2021.
-- **Not checked for the other eight:** playing a whole level, and older browsers.
+- **The jetty, the beach and the cave, in the game:** a whole level played by a test, turning a phone, and a WebKit from January 2021.
+- **Not checked for the other seven:** playing a whole level, and older browsers.
 
 ## Phones
 
@@ -55,12 +55,14 @@ On its side, a phone gains up to 36% in the first places. The last two CSS place
 
 Two things to solve when building them:
 
-- (Solved for the jetty and the beach.) The tabs and the Menu button could move to the free space next to the level.
+- (Solved for the places built so far.) The tabs and the Menu button could move to the free space next to the level.
 - The game is meant to show bigger tags on phones, but that has no effect today: `Tag.ts` sets a scale that `HighResText` ignores. All places have room for it.
 
 ## Building them
 
-- A level reads its place from data: `LevelPlace` has the platforms, the size of the solution page, the scenery, and where everything is on a computer, on a phone on its side and on an upright phone. `createPlace()` chooses the place, `cove.ts` is today's place, `jetty.ts` and `beach.ts` are the new ones. What they share is in `parts.ts`.
+- A level reads its place from data: `LevelPlace` has the platforms, the size of the solution page, the scenery, and where everything is on a computer, on a phone on its side and on an upright phone. `createPlace()` chooses the place, `cove.ts` is today's place, `jetty.ts`, `beach.ts` and `cave.ts` are the new ones. What they share is in `parts.ts`.
+- Two platforms in the same row are two entries in `platforms`. Tags are still read from left to right, across the gap.
+- A place whose scenery is not the same on an upright phone changes it in `adapt()`. In the cave, the board hangs in a shaft above the platforms there.
 - For the next place, take its platforms and scenery from `prototypes/level-layouts/`, and add it to `STORY_PLACES` in `index.ts` and to `PLACES` in `tests/game/level/places.spec.ts`.
 - The other levels keep today's place until theirs is ready.
 

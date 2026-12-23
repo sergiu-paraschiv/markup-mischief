@@ -16,6 +16,10 @@ export class Autopilot {
   get grabbed(): Tag | undefined {
     return this.scene['tagInteraction']!.getGrabbedTag();
   }
+  /** What would be picked up now */
+  private get highlighted(): Tag | undefined {
+    return this.scene['tagInteraction']!['highlightedTag'];
+  }
   get won(): boolean {
     return this.scene['hasWon'];
   }
@@ -44,20 +48,53 @@ export class Autopilot {
     }
   }
 
-  /** Where there is a platform on every row */
-  private get stairs(): [left: number, right: number] {
+  private get platforms() {
     const { html, css } = this.scene['place'];
     const isSecond = this.player === this.scene['player2'];
-    const { platforms } = isSecond && css ? css : html;
-    return [
-      Math.max(...platforms.map(({ x }) => x * 32)),
-      Math.min(...platforms.map(({ x, width }) => (x + width) * 32)),
-    ];
+    return (isSecond && css ? css : html).platforms.map(({ x, y, width }) => ({
+      row: this.rowAt(y * 32),
+      left: x * 32,
+      right: (x + width) * 32,
+    }));
   }
 
-  climbTo(row: number) {
-    const [left, right] = this.stairs;
-    if (this.row !== row && (this.centre < left || this.centre > right)) {
+  /** Where there is a platform on every row. Rows with gaps have several. */
+  private get stairs() {
+    const { platforms } = this;
+    const rows = [...new Set(platforms.map(({ row }) => row))].map(row =>
+      platforms.filter(platform => platform.row === row)
+    );
+    return rows.reduce((stairs, row) =>
+      stairs.flatMap(a =>
+        row
+          .map(b => ({
+            ...a,
+            left: Math.max(a.left, b.left),
+            right: Math.min(a.right, b.right),
+          }))
+          .filter(({ left, right }) => left < right)
+      )
+    );
+  }
+
+  /** Whether one can walk there without falling through a gap */
+  private isOnTheWay(x: number) {
+    const { row, centre } = this;
+    const platforms = this.platforms.filter(platform => platform.row === row);
+    const under = (at: number) =>
+      platforms.findIndex(({ left, right }) => at >= left && at <= right);
+    return platforms.length < 2 || under(centre) === under(x);
+  }
+
+  /** @param x Where to go next on that row */
+  climbTo(row: number, x = this.centre) {
+    if (this.row === row && this.isOnTheWay(x)) return;
+    const distance = ({ left, right }: { left: number; right: number }) =>
+      Math.max(left - x, x - right, 0);
+    const [{ left, right }] = [...this.stairs].sort(
+      (a, b) => distance(a) - distance(b)
+    );
+    if (this.centre < left || this.centre > right) {
       this.walkTo(Math.min(Math.max(this.centre, left + 10), right - 10));
     }
     for (let i = 0; i < 40 && this.row !== row; i += 1) {
@@ -75,15 +112,20 @@ export class Autopilot {
       if (this.grabbed) {
         this.game.tap(' ');
       }
-      this.climbTo(this.rowAt(tag.position.y + tag.height));
-      this.walkTo(tag.position.x + tag.width / 2);
+      const middle = tag.position.x + tag.width / 2;
+      this.climbTo(this.rowAt(tag.position.y + tag.height), middle);
+      // From the middle of it, one can also reach a tag right above it
+      const aside = [0, 1, -1][i % 3] * (tag.width / 2);
+      this.walkTo(middle + aside);
       this.game.step(20);
-      this.game.tap(' ');
+      if (this.highlighted === tag) {
+        this.game.tap(' ');
+      }
     }
     if (this.grabbed !== tag) {
       throw new Error(`Could not pick up "${tag.text}"`);
     }
-    this.climbTo(row);
+    this.climbTo(row, x);
     this.walkTo(x);
     this.game.tap(' ');
     this.game.step(40);

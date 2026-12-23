@@ -9,7 +9,7 @@ import { getFittingTile, type TileTest } from '../../menu/island/terrain';
 import type { Spot } from './LevelPlace';
 
 /** How far the scenery goes on, for screens of all shapes, in tiles */
-const SCENERY = { left: -20, right: 44, top: -24, bottom: 21 };
+export const SCENERY = { left: -20, right: 44, top: -24, bottom: 21 };
 
 /** From tiles to pixels */
 export const scaled = (x: number, y: number) =>
@@ -30,28 +30,40 @@ export function spot(x: number, y: number, anchor: Spot['anchor']): Spot {
   return { x: at.x, y: at.y, anchor };
 }
 
-/** One picture of everything that stands still, as big as it has to be */
-function merge(sprites: Sprite[]): Sprite {
+/**
+ * One picture of everything that stands still, as big as it has to be
+ *
+ * @param color Behind everything
+ */
+function merge(sprites: Sprite[], color?: string): Sprite {
   const places = sprites.map(sprite => sprite.ownPosition);
   const left = Math.min(...places.map(({ x }) => x));
   const top = Math.min(...places.map(({ y }) => y));
   const right = Math.max(...sprites.map((s, i) => places[i].x + s.width));
   const bottom = Math.max(...sprites.map((s, i) => places[i].y + s.height));
-  const picture = createTexture(right - left, bottom - top, context =>
+  const picture = createTexture(right - left, bottom - top, context => {
+    if (color) {
+      context.fillStyle = color;
+      context.fillRect(0, 0, right - left, bottom - top);
+    }
     sprites.forEach(({ texture }, i) =>
       context.drawImage(texture.data, places[i].x - left, places[i].y - top)
-    )
-  );
+    );
+  });
   return new Sprite(picture, new Vector(left, top));
 }
 
-/** What moves is drawn over what stands still */
-export function layer(parts: Node2D[]): Node2D[] {
+/**
+ * What moves is drawn over what stands still
+ *
+ * @param color Behind everything
+ */
+export function layer(parts: Node2D[], color?: string): Node2D[] {
   const isMoving = (part: Node2D) => part instanceof AnimatedSprite;
   const still = parts.filter(
     (part): part is Sprite => part instanceof Sprite && !isMoving(part)
   );
-  return [merge(still), ...parts.filter(isMoving)];
+  return [merge(still, color), ...parts.filter(isMoving)];
 }
 
 export function post(x: number, from: number, to: number): Sprite[] {

@@ -1,11 +1,13 @@
 import type { GameMode } from '@game/progression';
 import type { PlayStyle } from '@game/settings';
 import { createBeach } from './beach';
+import { createCave } from './cave';
 import { createCove } from './cove';
 import { createJetty } from './jetty';
 import type { LevelPlace } from './LevelPlace';
 
 export { createBeach } from './beach';
+export { createCave } from './cave';
 export { createCove } from './cove';
 export { createJetty } from './jetty';
 export { anchored } from './LevelPlace';
@@ -13,7 +15,7 @@ export type { Arrangement, LevelPlace, Spot } from './LevelPlace';
 
 /** A new one every ten levels */
 const STORY_PLACES: Record<GameMode, (() => LevelPlace)[]> = {
-  html: [createJetty, createBeach],
+  html: [createJetty, createBeach, createCave],
   css: [],
 };
 

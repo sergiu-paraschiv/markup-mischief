@@ -22,12 +22,13 @@ export interface PlatformDefinition {
  * Configuration for platform layout in a game mode.
  */
 export interface PlatformConfig {
+  /** From the lowest to the highest. There can be several in a row. */
   platforms: PlatformDefinition[];
   gridConfig: {
     xMin: number; // Minimum X grid coordinate
     xMax: number; // Maximum X grid coordinate (inclusive)
-    yMin: number; // Minimum Y grid coordinate
-    yMax: number; // Maximum Y grid coordinate (inclusive)
+    yMin: number; // Index of the first platform with tags
+    yMax: number; // Index of the last platform with tags
     sectionWidth: number; // Width of each grid section in pixels
     verticalSpacing: number; // Vertical spacing between platforms in pixels
   };

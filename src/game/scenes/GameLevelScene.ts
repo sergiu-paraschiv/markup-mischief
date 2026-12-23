@@ -80,6 +80,7 @@ export default class GameLevelScene extends Scene {
     const kind = getScreenKind();
     if (kind !== this.kind) {
       this.kind = kind;
+      this.place.adapt?.(kind);
       this.uiManager?.arrange(kind);
     }
   }

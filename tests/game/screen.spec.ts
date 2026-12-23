@@ -268,7 +268,7 @@ describe('The signs in a level on an upright phone', () => {
       ['showPauseMenu', 3],
     ] as const) {
       const scene = new Game().load(
-        new GameLevelScene('html', 23, { onNext: noop, onMap: noop })
+        new GameLevelScene('html', 43, { onNext: noop, onMap: noop })
       );
       const before = Query.childrenByType(SpriteButton, scene);
       scene['uiManager']![open]();
