@@ -1,6 +1,8 @@
 import { GlobalContext, Vector } from '@engine/core';
 import { AnimatedSprite, Sprite, type Node2D } from '@engine/elements';
 import type { AssetsMap } from '@engine/loaders';
+import { crop } from '@gui';
+import { getPlaceInSheet } from './terrain';
 
 export const TILE = 32;
 export const ISLAND = 'Palm Tree Island';
@@ -20,6 +22,30 @@ export function tile(
 ): Sprite {
   return new Sprite(
     getAsset(asset).tilemaps[tileset].get(id),
+    new Vector(x, y)
+  );
+}
+
+/** Where the tiles of the ship start in their picture, in rows */
+const SHIP_ROWS = { planks: 1, wall: 7 };
+
+/**
+ * A tile of the ship, which the file has as one picture
+ *
+ * @param id Of the same tile in the terrain of the island
+ */
+export function shipTile(
+  kind: keyof typeof SHIP_ROWS,
+  id: number,
+  x: number,
+  y: number
+): Sprite {
+  const picture = getAsset('Pirate Ship').pictures?.['Background'];
+  const { row, column } = getPlaceInSheet(id);
+  const left = (column + 1) * TILE;
+  const top = (SHIP_ROWS[kind] + row) * TILE;
+  return new Sprite(
+    picture && crop(picture, left, top, TILE, TILE),
     new Vector(x, y)
   );
 }

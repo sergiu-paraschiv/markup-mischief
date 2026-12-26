@@ -1,15 +1,6 @@
 import { Vector, type Scene } from '@engine/core';
-import { Node2D, Sprite } from '@engine/elements';
-import { createTexture } from '@gui';
-import {
-  animation,
-  getAsset,
-  ISLAND,
-  palm,
-  PIECE,
-  TILE,
-  TRAPS,
-} from '../../menu/island/pieces';
+import { Node2D } from '@engine/elements';
+import { animation, palm, PIECE, TILE, TRAPS } from '../../menu/island/pieces';
 import type { TileTest } from '../../menu/island/terrain';
 import type { PlatformConfig } from '../LevelData';
 import { makeEdgeWall } from '../walls';
@@ -19,6 +10,7 @@ import {
   createEdges,
   createGround,
   createLight,
+  createMast,
   createSky,
   createVariants,
   layer,
@@ -62,22 +54,6 @@ const isAir: TileTest = (x, y) => {
   return y < (x < 1 ? 14 : x === 1 ? 12 : TEMPLE.y);
 };
 
-/** A thick post, made of the thin one */
-function createTotemPole(x: number, from: number): Sprite {
-  const { data } = getAsset(ISLAND).tilemaps['Objects'].get(10)!;
-  const columns = [5, 6, 6, 6, 6, 7, 7, 8];
-  const top = Math.round(from * TILE);
-  const height = TEMPLE.y * TILE - top;
-  const picture = createTexture(columns.length, height, context =>
-    columns.forEach((column, i) => {
-      for (let y = 0; y < height; y += TILE) {
-        context.drawImage(data, column, 0, 1, TILE, i, y, 1, TILE);
-      }
-    })
-  );
-  return new Sprite(picture, new Vector(x * TILE - columns.length / 2, top));
-}
-
 const head = (id: 1 | 2 | 3, x: number, y: number) =>
   animation(
     TRAPS,
@@ -97,7 +73,7 @@ function createScenery(board: Vector, hasTotemPole: boolean): Node2D {
     ...layer([
       ...palm('back', 0.4, 14 * TILE, 3, 0.3),
       ...palm('back', 24.6, TEMPLE.y * TILE, 4, 0.25),
-      ...(hasTotemPole ? [createTotemPole(8, 8.7), head(1, 8, 8.8)] : []),
+      ...(hasTotemPole ? [createMast(8, 8.7, TEMPLE.y), head(1, 8, 8.8)] : []),
       ...post(left + 0.5, top, TEMPLE.y),
       ...post(left + BOARD_WIDTH - 1.1, top, TEMPLE.y),
       ...createGround(isAir),

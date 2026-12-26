@@ -4,7 +4,13 @@ import { StaticBody } from '@engine/physics';
 import type { AnyContext2D } from '@engine/utils';
 import { getScreenKind, type Rect, type ScreenKind } from '@game/screen';
 import { createTexture } from '@gui';
-import { ISLAND, tile, TILE } from '../../menu/island/pieces';
+import {
+  getAsset,
+  ISLAND,
+  shipTile,
+  tile,
+  TILE,
+} from '../../menu/island/pieces';
 import Sky from '../../menu/island/Sky';
 import { getFittingTile, type TileTest } from '../../menu/island/terrain';
 import type { LevelPlace, Spot } from './LevelPlace';
@@ -75,8 +81,31 @@ export function post(x: number, from: number, to: number): Sprite[] {
   return parts;
 }
 
-/** The solid ground, with grass on it. Everything is counted in tiles. */
-export function createGround(isAir: TileTest): Node2D[] {
+/** A thick post, made of the thin one. `x` is its middle. */
+export function createMast(x: number, from: number, to: number): Sprite {
+  const { data } = getAsset(ISLAND).tilemaps['Objects'].get(10)!;
+  const columns = [5, 6, 6, 6, 6, 7, 7, 8];
+  const top = Math.round(from * TILE);
+  const height = Math.round(to * TILE) - top;
+  const picture = createTexture(columns.length, height, context =>
+    columns.forEach((column, i) => {
+      for (let y = 0; y < height; y += TILE) {
+        context.drawImage(data, column, 0, 1, TILE, i, y, 1, TILE);
+      }
+    })
+  );
+  return new Sprite(picture, new Vector(x * TILE - columns.length / 2, top));
+}
+
+/**
+ * The solid ground, with grass on it. Everything is counted in tiles.
+ *
+ * @param isShip Where it is made of planks, and has no grass
+ */
+export function createGround(
+  isAir: TileTest,
+  isShip: TileTest = () => false
+): Node2D[] {
   const isRock: TileTest = (x, y) => !isAir(x, y);
   const ground: Node2D[] = [];
   for (let y = SCENERY.top; y < SCENERY.bottom; y += 1) {
@@ -84,6 +113,10 @@ export function createGround(isAir: TileTest): Node2D[] {
       if (isAir(x, y)) continue;
       const [left, top] = [x * TILE, y * TILE];
       const id = getFittingTile(x, y, isRock);
+      if (isShip(x, y)) {
+        ground.push(shipTile('planks', id, left, top));
+        continue;
+      }
       ground.push(tile(ISLAND, 'Terrain', id, left, top));
       if (isAir(x, y - 1) && Math.abs(x * 7) % 5 < 3) {
         const grass = 1 + Math.abs(x % 2);

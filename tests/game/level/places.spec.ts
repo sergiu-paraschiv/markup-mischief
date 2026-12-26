@@ -13,6 +13,7 @@ import {
   createBeach,
   createCave,
   createCove,
+  createDeck,
   createJetty,
   createLookout,
   createPlace,
@@ -61,6 +62,13 @@ const PLACES = (
       first: 1,
       html: [3, 11],
       css: [14, 22],
+    },
+    {
+      name: 'deck',
+      create: createDeck,
+      first: 11,
+      html: [3, 12],
+      css: [13, 22],
     },
   ] as Omit<PlaceInfo, 'mode'>[]
 ).map(place => {
@@ -428,6 +436,19 @@ describe.each(PLACES.filter(({ mode }) => mode === 'css'))(
         expect(area.position).toEqual(at);
         area.getButtonElement().click();
       }
+    });
+
+    it('are not shaded any more after a tap', () => {
+      const { scene } = play(first, false, 'css');
+      const [area] = Query.childrenByType(PlayerSwitchButton, scene);
+      const shade = area['hoverBackground']!;
+      const button = area.getButtonElement();
+      // A tap is also a mouse that comes, but it never leaves
+      button.dispatchEvent(new MouseEvent('mouseenter'));
+      expect(shade.isVisible).toBe(true);
+      button.focus();
+      button.click();
+      expect(shade.isVisible).toBe(false);
     });
   }
 );

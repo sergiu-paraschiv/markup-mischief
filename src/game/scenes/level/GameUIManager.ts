@@ -268,10 +268,9 @@ export class GameUIManager {
       return;
     }
     // It is over the other one's side
-    this.playerSwitchButton.position =
-      activePlayer === 'player1' ? sides.css : sides.html;
-
-    this.playerSwitchButton.blur();
+    this.playerSwitchButton.moveTo(
+      activePlayer === 'player1' ? sides.css : sides.html
+    );
   }
 
   private createSolutionBoard(): void {

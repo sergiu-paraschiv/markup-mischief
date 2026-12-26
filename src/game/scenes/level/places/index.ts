@@ -3,6 +3,7 @@ import type { PlayStyle } from '@game/settings';
 import { createBeach } from './beach';
 import { createCave } from './cave';
 import { createCove } from './cove';
+import { createDeck } from './deck';
 import { createJetty } from './jetty';
 import type { LevelPlace } from './LevelPlace';
 import { createLookout } from './lookout';
@@ -12,6 +13,7 @@ import { createTemple } from './temple';
 export { createBeach } from './beach';
 export { createCave } from './cave';
 export { createCove } from './cove';
+export { createDeck } from './deck';
 export { createJetty } from './jetty';
 export { createLookout } from './lookout';
 export { createSandbanks } from './sandbanks';
@@ -22,7 +24,7 @@ export type { Arrangement, LevelPlace, Spot } from './LevelPlace';
 /** A new one every ten levels */
 const STORY_PLACES: Record<GameMode, (() => LevelPlace)[]> = {
   html: [createJetty, createBeach, createCave, createLookout, createTemple],
-  css: [createSandbanks],
+  css: [createSandbanks, createDeck],
 };
 
 /**

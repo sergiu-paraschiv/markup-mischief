@@ -56,6 +56,14 @@ export default class PlayerSwitchButton extends SpriteButton {
     );
   }
 
+  /** To the other side. After a tap nothing else says that this one is left. */
+  public moveTo(position: Vector): void {
+    this.position = position;
+    this._isHovered = false;
+    this.updateVisualState();
+    this.blur();
+  }
+
   override get width() {
     return this.hoverBackground?.width || 0;
   }

@@ -1,23 +1,21 @@
 import { Vector } from '@engine/core';
-import { AnimatedSprite, Node2D, Sprite, SpriteMash } from '@engine/elements';
-import type { Texture } from '@engine/loaders';
+import { AnimatedSprite, Node2D, SpriteMash } from '@engine/elements';
 import { Platform } from '@game/entities';
 import type { ScreenKind } from '@game/screen';
-import { crop } from '@gui';
 import {
   animation,
-  getAsset,
   ISLAND,
   MERCHANT,
   palm,
   PIECE,
   piece,
   SHIP,
+  shipTile,
   tile,
   TILE,
 } from './pieces';
 import Sky, { HORIZON } from './Sky';
-import { getFittingTile, getPlaceInSheet, type TileTest } from './terrain';
+import { getFittingTile, type TileTest } from './terrain';
 
 const COLUMNS = 55;
 const ROWS = 33;
@@ -129,20 +127,6 @@ function createJetty(): Node2D[] {
   return parts;
 }
 
-const PLANKS_ROW = 1;
-const WALL_ROW = 7;
-
-/** A tile of the ship from the inside, which the file has as one picture */
-function shipTile(id: number, firstRow: number, x: number, y: number): Sprite {
-  const picture = getAsset('Pirate Ship').pictures?.['Background'];
-  const { row, column } = getPlaceInSheet(id);
-  const left = (column + 1) * TILE;
-  const top = (firstRow + row) * TILE;
-  const texture: Texture | undefined =
-    picture && crop(picture, left, top, TILE, TILE);
-  return new Sprite(texture, new Vector(x, y));
-}
-
 /** The rock, the planks of the ship in it, and the grass on top */
 function createGround(rooms: Rooms, isSky: TileTest) {
   const wall: Node2D[] = [];
@@ -163,11 +147,11 @@ function createGround(rooms: Rooms, isSky: TileTest) {
         const isShip = y >= 18 && x >= HOLD.left - 1 && x <= HOLD.right + 1;
         ground.push(
           isShip
-            ? shipTile(id, PLANKS_ROW, ...place)
+            ? shipTile('planks', id, ...place)
             : tile(ISLAND, 'Terrain', id, ...place)
         );
       } else if (isInside(x, y)) {
-        wall.push(shipTile(getFittingTile(x, y, isInside), WALL_ROW, ...place));
+        wall.push(shipTile('wall', getFittingTile(x, y, isInside), ...place));
       }
       const hasGrass =
         y === floorAt(x) &&
