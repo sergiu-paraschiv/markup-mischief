@@ -41,7 +41,7 @@ The choice is in the settings, and a switch on the server decides how the game s
 - Still open: the empty space around the platforms, mostly in HTML mode, where they take 10 of the 22 columns. A narrower board would make everything bigger, but needs new walls and scenery.
 - Full-screen mode.
 - A better way to show the solution board. It must always be on screen, and fully visible in every level.
-- A new place every ten levels, only in story mode, see [docs/level-layouts.md](docs/level-layouts.md). All five for HTML are built: the jetty, the beach, the cave, the lookout and the temple. For CSS, the two sandbanks (levels 1–10), the deck (11–20) and the hold (21–30) are built, the other two are not.
+- A new place every ten levels, only in story mode, see [docs/level-layouts.md](docs/level-layouts.md). All five for HTML are built: the jetty, the beach, the cave, the lookout and the temple. For CSS, the two sandbanks (levels 1–10), the deck (11–20), the hold (21–30) and the gun deck (31–40) are built. Only the treasure chamber (41–50) is not.
 - Done: a more readable pixel font with small letters (`src/game/entities/pixelFont.ts`). The big font for titles still has capitals only.
 
 ## Livelier levels

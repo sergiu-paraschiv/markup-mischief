@@ -14,6 +14,7 @@ import {
   createCave,
   createCove,
   createDeck,
+  createGunDeck,
   createHold,
   createJetty,
   createLookout,
@@ -77,6 +78,13 @@ const PLACES = (
       first: 21,
       html: [3, 15],
       css: [3, 15],
+    },
+    {
+      name: 'gun-deck',
+      create: createGunDeck,
+      first: 31,
+      html: [13, 25],
+      css: [13, 25],
     },
   ] as Omit<PlaceInfo, 'mode'>[]
 ).map(place => {
@@ -232,6 +240,10 @@ describe.each(PLACES)('The $name', place => {
       expect(pilot.won).toBe(false);
       if (type === 'css') game.tap('Shift');
       const { tags } = levels[0][type]!;
+      if (tags.length > highest + 2) {
+        pilot.solveInLines(tags, type);
+        continue;
+      }
       const [top] = inOrder(create(), type);
       // One tag on each row, from the top one down to the lowest or the ground
       const rows = tags.map((_, i) => highest - i);
@@ -412,6 +424,7 @@ describe.each([
   { name: 'lookout', create: createLookout },
   { name: 'temple', create: createTemple },
   { name: 'hold', create: createHold },
+  { name: 'gun-deck', create: createGunDeck },
 ])('The scenery of the $name', ({ create }) => {
   it('is another one on an upright phone, and is made only once', () => {
     useScreen('sideways');
@@ -467,34 +480,43 @@ describe.each(PLACES.filter(({ mode }) => mode === 'css'))(
   }
 );
 
-describe('The two floors of the hold', () => {
-  /** Between the ceiling and the floor of each, in pixels */
-  const FLOORS = { html: [6 * 32, 11 * 32], css: [11 * 32 + 11, 16 * 32] };
+describe.each([
+  { name: 'hold', ceiling: 6 },
+  { name: 'gun-deck', ceiling: 4 },
+])('The two floors of the $name', ({ name, ceiling }) => {
+  const { create, first, html } = PLACES.find(place => place.name === name)!;
+  const [left, right] = html;
 
   it.each(['html', 'css'] as const)(
     'nobody with a tag gets through from the %s one',
     type => {
-      const { game, scene, pilot } = play(30, false, 'css');
+      const place = create();
+      const highest = countRows(place) - 1;
+      const [upper, lower] = [groundOf(place), groundOf(place, 'css')];
+      // Between the ceiling and the floor of each, in pixels
+      const FLOORS = { html: [ceiling * 32, upper], css: [upper + 11, lower] };
+      const { game, scene, pilot } = play(first + 9, false, 'css');
       if (type === 'css') game.tap('Shift');
       const [top, bottom] = FLOORS[type];
       const tags = Query.childrenByType(Tag, scene);
       const check = (when: string) => {
         const { position, dimensions } = pilot.player.collider;
-        expect(position.y, when).toBeGreaterThanOrEqual(top);
-        expect(position.y + dimensions.y, when).toBeLessThanOrEqual(bottom);
+        // Not exactly, because numbers are rounded
+        expect(position.y, when).toBeGreaterThan(top - 0.01);
+        expect(position.y + dimensions.y, when).toBeLessThan(bottom + 0.01);
         for (const { tagType, position, width, height } of tags) {
           const [ceiling, floor] = FLOORS[tagType];
-          expect(position.y, when).toBeGreaterThanOrEqual(ceiling);
-          expect(position.y + height, when).toBeLessThanOrEqual(floor);
-          expect(position.x + width / 2, when).toBeGreaterThan(3 * 32);
-          expect(position.x + width / 2, when).toBeLessThan(15 * 32);
+          expect(position.y, when).toBeGreaterThan(ceiling - 0.01);
+          expect(position.y + height, when).toBeLessThan(floor + 0.01);
+          expect(position.x + width / 2, when).toBeGreaterThan(left * 32);
+          expect(position.x + width / 2, when).toBeLessThan(right * 32);
         }
       };
       const mine = tags.filter(({ tagType }) => tagType === type);
       for (const [i, tag] of mine.slice(0, 4).entries()) {
         // All on one pile, once under the ceiling and once on the floor
-        const row = i < 2 ? 2 : -1;
-        pilot.carry(tag, row, 9 * 32);
+        const row = i < 2 ? highest : -1;
+        pilot.carry(tag, row, (left + 6) * 32);
         game.tap(' ');
         for (const key of ['ArrowUp', 'ArrowDown', 'ArrowUp', 'ArrowLeft']) {
           game.press(key);

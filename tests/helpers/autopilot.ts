@@ -1,6 +1,7 @@
 import { Query } from '@engine/core';
 import { Character, Tag } from '@game/entities';
 import { GameLevelScene } from '@game/scenes';
+import { getTagWidth } from '@src/game/scenes/level/LevelData';
 import { Game } from './game';
 
 /** Plays a level like a person would: only by pressing keys. */
@@ -118,8 +119,13 @@ export class Autopilot {
       const middle = tag.position.x + tag.width / 2;
       this.climbTo(this.rowAt(tag.position.y + tag.height), middle);
       // From the middle of it, one can also reach a tag right above it
-      const aside = [0, 1, -1][i % 3] * (tag.width / 2);
-      this.walkTo(middle + aside);
+      const side = [0, 1, -1][i % 3];
+      if (side !== 0) {
+        // One may stand on it, and has to step down first
+        this.walkTo(middle + side * (tag.width / 2 + 24));
+        this.game.step(20);
+      }
+      this.walkTo(middle + side * (tag.width / 2));
       this.game.step(20);
       if (this.highlighted === tag) {
         this.game.tap(' ');
@@ -136,6 +142,35 @@ export class Autopilot {
 
   /** Puts each tag on its own row, first one on top. */
   solve(tags: string[], type: 'html' | 'css', rows: number[], x: number) {
+    const slots = rows.map(row => ({ row, x }));
+    this.putAll(tags, type, slots);
+  }
+
+  /** Fills the rows from left to right, like text, if there are many tags. */
+  solveInLines(tags: string[], type: 'html' | 'css') {
+    // One is never exactly where one wants to be
+    const gap = 20;
+    const lines = [...this.platforms].sort((a, b) => b.row - a.row);
+    let line = 0;
+    let end = lines[0].left;
+    const slots = tags.map(text => {
+      const width = getTagWidth(text);
+      if (end + gap + width + gap > lines[line].right) {
+        line += 1;
+        end = lines[line].left;
+      }
+      const x = end + gap + width / 2;
+      end += gap + width;
+      return { row: lines[line].row, x };
+    });
+    this.putAll(tags, type, slots);
+  }
+
+  private putAll(
+    tags: string[],
+    type: 'html' | 'css',
+    slots: { row: number; x: number }[]
+  ) {
     const left = Query.childrenByType(Tag, this.scene).filter(
       t => t.tagType === type
     );
@@ -144,7 +179,7 @@ export class Autopilot {
       if (this.won) return;
       const index = left.findIndex(t => t.text === text);
       const [tag] = left.splice(index, 1);
-      this.carry(tag, rows[i], x);
+      this.carry(tag, slots[i].row, slots[i].x);
     });
   }
 }

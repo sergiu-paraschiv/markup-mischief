@@ -1,30 +1,26 @@
 import { Vector, type Scene } from '@engine/core';
-import { Node2D, type AnimatedSprite } from '@engine/elements';
+import { Node2D } from '@engine/elements';
 import { createPlatformPicture } from '@game/entities';
-import { animation, PIECE, SHIP, TILE } from '../../menu/island/pieces';
+import { TILE } from '../../menu/island/pieces';
 import type { TileTest } from '../../menu/island/terrain';
 import type { PlatformConfig } from '../LevelData';
-import { makeEdgeWall } from '../walls';
 import type { Arrangement, LevelPlace } from './LevelPlace';
 import {
   area,
   candle,
   chain,
-  createEdges,
   createGround,
+  createPorthole,
   createShipWall,
   createVariants,
+  createWallsOfFloors,
   layer,
   scaled,
   spot,
 } from './parts';
 
 /** Everything here is in tiles, unless it says otherwise */
-const ROOM = { left: 3, right: 15, ceiling: 6 };
-/** What each of the two stands on: HTML is upstairs, CSS downstairs */
-const FLOORS = { html: 11, css: 16 };
-/** Of the floor between them, in pixels. As thick as it looks. */
-const FLOOR_HEIGHT = 11;
+const ROOM = { left: 3, right: 15, ceiling: 6, html: 11, css: 16 };
 
 /** Three rows on each floor. The first one is the lowest. */
 const createPlatforms = (floor: number): PlatformConfig => ({
@@ -51,23 +47,12 @@ const BOARD_WIDTH = (PAGE.width + 8) / TILE;
 /** The board is next to the platforms */
 const WIDE_BOARD = [15.7, 6.5] as const;
 const isRoomWide: TileTest = (x, y) =>
-  y >= ROOM.ceiling && y < FLOORS.css && x >= ROOM.left && x < 26;
+  y >= ROOM.ceiling && y < ROOM.css && x >= ROOM.left && x < 26;
 /** The board is above the platforms */
 const UPRIGHT_BOARD = [4.2, -3] as const;
 const UPRIGHT_CEILING = -5;
 const isRoomUpright: TileTest = (x, y) =>
-  y >= UPRIGHT_CEILING && y < FLOORS.css && x >= ROOM.left && x < ROOM.right;
-
-/** A porthole, and the light that falls through it */
-function createWindow(x: number, y: number): AnimatedSprite[] {
-  const { x: left, y: top } = scaled(x, y).sub(
-    new Vector(PIECE.center, PIECE.feet)
-  );
-  return [
-    animation(SHIP, 'Window', left, top, 0.5),
-    animation(SHIP, 'Window Light', left - 29, top + 17, 0.5),
-  ];
-}
+  y >= UPRIGHT_CEILING && y < ROOM.css && x >= ROOM.left && x < ROOM.right;
 
 function createScenery(
   isRoom: TileTest,
@@ -76,15 +61,15 @@ function createScenery(
 ): Node2D {
   const width = (ROOM.right - ROOM.left) * TILE;
   const floor = createPlatformPicture(width, 'beam');
-  floor.position = scaled(ROOM.left, FLOORS.html).sub(new Vector(0, 1));
+  floor.position = scaled(ROOM.left, ROOM.html).sub(new Vector(0, 1));
   return new Node2D(undefined, [
     ...layer([
       ...createShipWall(isRoom),
       ...createGround(isRoom, () => true),
       ...chain(x + 0.9, ceiling, y + 0.2),
       ...chain(x + BOARD_WIDTH - 0.9, ceiling, y + 0.2),
-      ...createWindow(9.4, 7.5),
-      ...createWindow(9.4, 12.6),
+      ...createPorthole(9.4, 7.5),
+      ...createPorthole(9.4, 12.6),
       ...candle(3.5, 8.6),
       ...candle(3.5, 13.6),
     ]),
@@ -111,30 +96,19 @@ export function createHold(): LevelPlace {
     () => createScenery(isRoomUpright, UPRIGHT_BOARD, UPRIGHT_CEILING)
   );
   return {
-    html: createPlatforms(FLOORS.html),
-    css: createPlatforms(FLOORS.css),
+    html: createPlatforms(ROOM.html),
+    css: createPlatforms(ROOM.css),
     platformLook: 'beam',
     sides: {
       size: scaled(ROOM.right - ROOM.left, 4.6),
-      html: scaled(ROOM.left, FLOORS.html - 4.6),
-      css: scaled(ROOM.left, FLOORS.css - 4.6),
+      html: scaled(ROOM.left, ROOM.html - 4.6),
+      css: scaled(ROOM.left, ROOM.css - 4.6),
     },
     page: PAGE,
     adapt,
     build: (scene: Scene) => {
       scene.addChild(scenery);
-      const { left, right, ceiling } = ROOM;
-      createEdges(left, right, FLOORS.css).forEach(edge =>
-        scene.addChild(edge)
-      );
-      const { width } = scaled(right - left + 2, 0);
-      const addWall = (y: number, height: number) =>
-        scene.addChild(
-          makeEdgeWall(scaled(left - 1, y), new Vector(width, height))
-        );
-      addWall(ceiling - 1, TILE);
-      addWall(FLOORS.html, FLOOR_HEIGHT);
-      addWall(FLOORS.css, TILE);
+      createWallsOfFloors(ROOM).forEach(wall => scene.addChild(wall));
     },
     arrangements: {
       computer: { ...WIDE, controlScale: 1.5, menuScale: 1.5 },

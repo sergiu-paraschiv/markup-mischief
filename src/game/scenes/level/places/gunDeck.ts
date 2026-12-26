@@ -1,0 +1,178 @@
+import { Vector, type Scene } from '@engine/core';
+import { Node2D } from '@engine/elements';
+import { createPlatformPicture } from '@game/entities';
+import { animation, MERCHANT, piece, TILE } from '../../menu/island/pieces';
+import type { TileTest } from '../../menu/island/terrain';
+import type { PlatformConfig } from '../LevelData';
+import type { Arrangement, LevelPlace } from './LevelPlace';
+import {
+  area,
+  candle,
+  chain,
+  createGround,
+  createPorthole,
+  createShipWall,
+  createSky,
+  createVariants,
+  createWallsOfFloors,
+  layer,
+  scaled,
+  spot,
+} from './parts';
+
+/** Everything here is in tiles, unless it says otherwise */
+const ROOM = { left: 13, right: 25, ceiling: 4, html: 10, css: 16 };
+const SEA_BED = 19;
+
+/** @param xs Where the rows start, zigzag. The first one is the lowest. */
+const createPlatforms = (floor: number, xs: number[]): PlatformConfig => ({
+  platforms: xs.map((x, i) => ({ x, y: floor - 1 - i, width: 11 })),
+  gridConfig: {
+    xMin: 0,
+    xMax: 10,
+    yMin: 0,
+    yMax: 3,
+    sectionWidth: TILE,
+    verticalSpacing: TILE,
+  },
+  playerStartGrid: { x: 5, y: 0 },
+});
+
+const PAGE = new Vector(300, 245);
+/** How wide the board is, with its frame */
+const BOARD_WIDTH = (PAGE.width + 8) / TILE;
+
+/** The guns are below the board, next to the platforms */
+const WIDE_BOARD = [2.6, 4.5] as const;
+const isRoomWide: TileTest = (x, y) =>
+  y >= ROOM.ceiling && y < ROOM.css && x >= 2 && x < ROOM.right;
+/** The sea is behind the wall on the left, and a cannon looks at it */
+const isAirWide: TileTest = (x, y) =>
+  x < 1 ? y < SEA_BED : isRoomWide(x, y) || (x === 1 && y === 15);
+
+/** The board is above the platforms */
+const UPRIGHT_BOARD = [14.2, -4.4] as const;
+const UPRIGHT_CEILING = -6;
+const isRoomUpright: TileTest = (x, y) =>
+  y >= UPRIGHT_CEILING && y < ROOM.css && x >= ROOM.left && x < ROOM.right;
+
+const createBoardChains = (
+  [x, y]: readonly [x: number, y: number],
+  ceiling: number
+) => [
+  ...chain(x + 0.9, ceiling, y + 0.2),
+  ...chain(x + BOARD_WIDTH - 0.9, ceiling, y + 0.2),
+];
+
+/** The floor of the HTML. It looks like the platforms. */
+function createFloor(left: number): Node2D {
+  const floor = createPlatformPicture((ROOM.right - left) * TILE, 'beam');
+  floor.position = scaled(left, ROOM.html).sub(new Vector(0, 1));
+  return floor;
+}
+
+const stand = (name: Parameters<typeof piece>[0], x: number, y = ROOM.css) =>
+  piece(name, Math.round(x * TILE), Math.round(y * TILE));
+
+function createWideScenery(): Node2D {
+  // Each picture is 3 wide, and its surface is 50 pixels down
+  const waves = [-14, -11, -8, -5, -2].map(x =>
+    animation(MERCHANT, 'Water', x * TILE, Math.round(17.4 * TILE) - 50, 0.3)
+  );
+  return new Node2D(undefined, [
+    createSky(SEA_BED + 1),
+    ...waves,
+    ...layer([
+      ...createShipWall(isRoomWide),
+      ...createGround(isAirWide, x => x > 0),
+      ...createBoardChains(WIDE_BOARD, ROOM.ceiling),
+      ...createPorthole(19.4, 5.6),
+      ...createPorthole(19.4, 11.6),
+      ...candle(12.3, ROOM.css),
+      stand('cannon', 2.7),
+      stand('cannon', 7.4),
+      stand('cannonBall', 4.4, 16.28),
+      stand('cannonBall', 4.88, 16.28),
+      stand('cannonBall', 4.64, 15.87),
+      stand('roundBarrel', 9.9),
+      stand('barrel', 10.9),
+    ]),
+    // It starts behind the board
+    createFloor(12),
+  ]);
+}
+
+function createUprightScenery(): Node2D {
+  return new Node2D(undefined, [
+    ...layer([
+      ...createShipWall(isRoomUpright),
+      ...createGround(isRoomUpright, () => true),
+      ...createBoardChains(UPRIGHT_BOARD, UPRIGHT_CEILING),
+      ...createPorthole(19.4, 5.6),
+      ...createPorthole(19.4, 11.6),
+      stand('cannon', 14),
+      stand('barrel', 24.2),
+    ]),
+    createFloor(ROOM.left),
+  ]);
+}
+
+const WIDE_FOCUS = area(0.3, 3.7, 25, 14);
+const WIDE: Omit<Arrangement, 'controlScale' | 'menuScale' | 'trail'> = {
+  focus: WIDE_FOCUS,
+  board: scaled(...WIDE_BOARD),
+  tabs: spot(2.6, 12.65, [0, 0]),
+  menuButton: spot(12.15, 12.65, [1, 0]),
+  levelName: spot(24.9, 17.5, [1, 1]),
+  menuArea: WIDE_FOCUS,
+};
+const UPRIGHT_FOCUS = area(12.4, -5.7, 13.2, 25.2);
+
+/** The last fight before the treasure: two floors with four rows each */
+export function createGunDeck(): LevelPlace {
+  const { scenery, adapt } = createVariants(
+    createWideScenery,
+    createUprightScenery
+  );
+  return {
+    html: createPlatforms(ROOM.html, [13, 14, 13, 14]),
+    css: createPlatforms(ROOM.css, [14, 13, 14, 13]),
+    platformLook: 'beam',
+    sides: {
+      size: scaled(ROOM.right - ROOM.left, 5.6),
+      html: scaled(ROOM.left, ROOM.html - 5.6),
+      css: scaled(ROOM.left, ROOM.css - 5.6),
+    },
+    page: PAGE,
+    adapt,
+    build: (scene: Scene) => {
+      scene.addChild(scenery);
+      createWallsOfFloors(ROOM).forEach(wall => scene.addChild(wall));
+    },
+    arrangements: {
+      computer: {
+        ...WIDE,
+        trail: { ...spot(2.6, 17.3, [0, 0.5]), width: 13 * TILE },
+        controlScale: 1.6,
+        menuScale: 1.6,
+      },
+      sideways: {
+        ...WIDE,
+        trail: { ...spot(2.6, 17.3, [0, 0.5]), width: 13 * TILE },
+        controlScale: 1.9,
+        menuScale: 1.9,
+      },
+      upright: {
+        focus: UPRIGHT_FOCUS,
+        board: scaled(...UPRIGHT_BOARD),
+        tabs: spot(12.9, 18.1, [0, 0]),
+        menuButton: spot(25.1, 17.9, [1, 0]),
+        levelName: spot(25.1, -4.5, [1, 1]),
+        trail: { ...spot(12.9, 17.6, [0, 0.5]), width: 8 * TILE },
+        controlScale: 1.6,
+        menuScale: 1.6,
+        menuArea: UPRIGHT_FOCUS,
+      },
+    },
+  };
+}

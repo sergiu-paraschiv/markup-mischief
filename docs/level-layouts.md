@@ -2,7 +2,7 @@
 
 Ten places for the levels, a new one every ten levels, **only in story mode**. Minimal mode keeps today's place for all levels. All of them use the art the game already has.
 
-**Built so far:** all five places for HTML: the jetty, the beach, the cave, the lookout and the temple, and three for CSS: the two sandbanks, the deck and the hold. They are in `src/game/scenes/level/places/`. The other two for CSS are pictures from a prototype.
+**Built so far:** all five places for HTML: the jetty, the beach, the cave, the lookout and the temple, and four for CSS: the two sandbanks, the deck, the hold and the gun deck. They are in `src/game/scenes/level/places/`. The last one, the treasure chamber, is a picture from a prototype.
 
 ![All ten places, HTML on the left and CSS on the right](level-layouts/overview.png)
 
@@ -22,7 +22,7 @@ The places tell a journey: from the jetty over the island for HTML, then across 
 | CSS 1–10   | [Two sandbanks](level-layouts/css-1.png)        | 3 rows on each side                | Wide, in the middle   | 39%               |
 | CSS 11–20  | [On deck](level-layouts/css-2.png)              | 4 rows on each side of the mast    | It is the sail        | 25%               |
 | CSS 21–30  | [The hold](level-layouts/css-3.png)             | HTML upstairs, CSS downstairs      | Right                 | 20%               |
-| CSS 31–40  | [The gun deck](level-layouts/css-4.png)         | Two floors with 4 rows each        | Left                  | 13%               |
+| CSS 31–40  | [The gun deck](level-layouts/css-4.png)         | Two floors with 4 rows each        | Left                  | 12%               |
 | CSS 41–50  | [The treasure chamber](level-layouts/css-5.png) | 8 rows on each side                | Large, in the middle  | 14%               |
 
 "Bigger" is the size of tags and characters on a screen of 1366 × 768. The first and the last place, today and new:
@@ -41,7 +41,7 @@ The places tell a journey: from the jetty over the island for HTML, then across 
 - **Space:** the tags of all 100 levels fit, both mixed up and in the right order. They would still fit if they were 1.7 times as big.
 - **Jumps:** every row can be reached from the one below, tried with the real physics of the game (70 jumps).
 - **The places built so far, in the game:** a whole level played by a test, turning a phone, and a WebKit from January 2021.
-- **Not checked for the other two CSS places:** playing a whole level, and older browsers.
+- **Not checked for the treasure chamber:** playing a whole level, and older browsers.
 
 ## Phones
 
@@ -66,8 +66,8 @@ Two things to solve when building them:
 - `createLight()` puts a see-through colour over the sky, for another time of day. The temple uses it for dusk.
 - The places for CSS need two groups of platforms, `css` in `LevelPlace`, and `sides`: the areas one can press to switch to the other character. See `sandbanks.ts`.
 - `createGround()` draws the planks of the ship instead of rock where its second test says so, and `createMast()` makes a thick post. See `deck.ts`.
-- Rooms in the ship have `createShipWall()` behind them. With the two characters on different floors, the floor between them has to be a solid wall, because one can drop through platforms. See `hold.ts`.
+- Rooms in the ship have `createShipWall()` behind them. With the two characters on different floors, the floor between them has to be a solid wall, because one can drop through platforms. `createWallsOfFloors()` makes it. See `hold.ts` and `gunDeck.ts`.
 - For the next place, take its platforms and scenery from `prototypes/level-layouts/`, and add it to `STORY_PLACES` in `index.ts` and to `PLACES` in `tests/game/level/places.spec.ts`.
-- CSS levels from 31 on keep today's place until theirs is ready.
+- CSS levels from 41 on keep today's place until theirs is ready.
 
 To walk around in the places, see the [prototype](../prototypes/level-layouts/README.md).

@@ -16,6 +16,7 @@ import {
 } from '../../menu/island/pieces';
 import Sky from '../../menu/island/Sky';
 import { getFittingTile, type TileTest } from '../../menu/island/terrain';
+import { makeEdgeWall } from '../walls';
 import type { LevelPlace, Spot } from './LevelPlace';
 
 /** How far the scenery goes on, for screens of all shapes, in tiles */
@@ -102,6 +103,15 @@ export function candle(x: number, y: number): AnimatedSprite[] {
   return [
     animation(SHIP, 'Candle Light', left, top - 21, 0.5),
     animation(SHIP, 'Candle', left, top - 14, 0.5),
+  ];
+}
+
+/** Below deck: a window, and the light that falls through it */
+export function createPorthole(x: number, y: number): AnimatedSprite[] {
+  const at = scaled(x, y).sub(new Vector(PIECE.center, PIECE.feet));
+  return [
+    animation(SHIP, 'Window', at.x, at.y, 0.5),
+    animation(SHIP, 'Window Light', at.x - 29, at.y + 17, 0.5),
   ];
 }
 
@@ -241,4 +251,31 @@ export function createEdges(
     edge.setColliderDimensions(scaled(1, height));
     return edge;
   });
+}
+
+/** Two floors for the two characters. Everything is in tiles. */
+interface Floors {
+  left: number;
+  right: number;
+  ceiling: number;
+  /** What the first one stands on, upstairs */
+  html: number;
+  /** What the second one stands on, downstairs */
+  css: number;
+}
+/** Of the floor between them, in pixels. As thick as a beam looks. */
+const FLOOR_HEIGHT = 11;
+
+/** Invisible, so that nobody and nothing changes floors or leaves */
+export function createWallsOfFloors(floors: Floors): StaticBody[] {
+  const { left, right, ceiling, html, css } = floors;
+  const { width } = scaled(right - left + 2, 0);
+  const createWall = (y: number, height: number) =>
+    makeEdgeWall(scaled(left - 1, y), new Vector(width, height));
+  return [
+    ...createEdges(left, right, css),
+    createWall(ceiling - 1, TILE),
+    createWall(html, FLOOR_HEIGHT),
+    createWall(css, TILE),
+  ];
 }
