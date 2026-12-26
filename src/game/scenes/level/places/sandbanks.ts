@@ -12,6 +12,7 @@ import type { TileTest } from '../../menu/island/terrain';
 import type { PlatformConfig } from '../LevelData';
 import { makeEdgeWall } from '../walls';
 import type { Arrangement, LevelPlace } from './LevelPlace';
+import { createGlitter, createGulls, createShimmer } from './life';
 import {
   area,
   createEdges,
@@ -26,6 +27,8 @@ import {
 /** Everything here is in tiles, unless it says otherwise */
 const GROUND = 16;
 const SEA_BED = 17;
+/** The surface */
+const WATER = 16.4;
 /** The captain comes to help, and has a sandbank for the CSS */
 const HTML = { left: 3, right: 11 };
 const CSS = { left: 14, right: 22 };
@@ -70,6 +73,8 @@ function createScenery(): Node2D {
   const ground = GROUND * TILE;
   return new Node2D(undefined, [
     createSky(SEA_BED + 1),
+    ...createGlitter(),
+    createGulls(6.8),
     ...layer([
       ...palm('back', 2.4, ground, 6, 0.3),
       ...palm('back', 21, ground, 6, 0.25),
@@ -80,9 +85,10 @@ function createScenery(): Node2D {
       MERCHANT,
       'Water',
       HTML.right * TILE,
-      Math.round(16.4 * TILE) - 50,
+      Math.round(WATER * TILE) - 50,
       0.3
     ),
+    ...createShimmer(WATER, 10.2, 12.4),
     ...layer([
       ...createGround(isAir),
       // Spears, so that nobody wants to climb over it

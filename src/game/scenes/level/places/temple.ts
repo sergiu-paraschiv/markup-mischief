@@ -5,6 +5,7 @@ import type { TileTest } from '../../menu/island/terrain';
 import type { PlatformConfig } from '../LevelData';
 import { makeEdgeWall } from '../walls';
 import type { Arrangement, LevelPlace } from './LevelPlace';
+import { createFireflies, createGlitter } from './life';
 import {
   area,
   createEdges,
@@ -69,6 +70,7 @@ function createScenery(board: Vector, hasTotemPole: boolean): Node2D {
   const left = board.x / TILE;
   return new Node2D(undefined, [
     createSky(TEMPLE.y + 1),
+    ...createGlitter(),
     createLight(DUSK),
     ...layer([
       ...palm('back', 0.4, 14 * TILE, 3, 0.3),
@@ -79,6 +81,7 @@ function createScenery(board: Vector, hasTotemPole: boolean): Node2D {
       ...createGround(isAir),
       head(2, 2.5, PILLARS),
       head(3, 13.5, PILLARS),
+      createFireflies(-2, 28, TEMPLE.y),
     ]),
   ]);
 }

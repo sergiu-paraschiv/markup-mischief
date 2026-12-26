@@ -7,6 +7,7 @@ import type { TileTest } from '../../menu/island/terrain';
 import type { PlatformConfig } from '../LevelData';
 import { makeEdgeWall } from '../walls';
 import type { Arrangement, LevelPlace } from './LevelPlace';
+import { createDrip, createSparkle } from './life';
 import {
   area,
   candle,
@@ -102,6 +103,12 @@ function createWideScenery(): Node2D {
         createGold(22.3, FLOOR),
         ...candle(10.6, 13.4),
         ...candle(18.4, 13.4),
+        createDrip(4.9, 4, FLOOR, 7),
+        createDrip(24, 4, FLOOR, 10),
+        createSparkle(7.04, 15.35, 5),
+        createSparkle(9.56, 15.75, 8),
+        createSparkle(19.64, 15.35, 7),
+        createSparkle(22.26, 15.75, 6),
       ],
       CAVE_COLOR
     )
@@ -128,6 +135,11 @@ function createUprightScenery(): Node2D {
         createChest(7.6, lower),
         createGold(10.3, lower),
         ...candle(11.7, 10.5),
+        createDrip(13.6, UPRIGHT_CEILING, FLOOR, 8),
+        createSparkle(7.04, 15.35, 5),
+        createSparkle(9.56, 15.75, 8),
+        createSparkle(7.64, lower - 0.65, 7),
+        createSparkle(10.26, lower - 0.25, 6),
       ],
       CAVE_COLOR
     ),

@@ -13,6 +13,7 @@ import {
 import type { TileTest } from '../../menu/island/terrain';
 import type { PlatformConfig } from '../LevelData';
 import type { Arrangement, LevelPlace } from './LevelPlace';
+import { createGlitter, createGulls, createShimmer } from './life';
 import {
   area,
   createEdges,
@@ -28,6 +29,8 @@ import {
 /** Everything here is in tiles, unless it says otherwise */
 const JETTY = { left: 4, right: 15, y: 16 };
 const SEA_BED = 17;
+/** The surface */
+const WATER = 16.5;
 
 /** Like stairs. The first one is the lowest. */
 const PLATFORMS: PlatformConfig = {
@@ -56,7 +59,7 @@ function createWater(): Node2D[] {
   const water: Node2D[] = [];
   // Each picture is three tiles wide, and its surface is 50 pixels down
   for (let x = 1; x <= JETTY.right; x += 3) {
-    const top = 16.5 * TILE - 50;
+    const top = WATER * TILE - 50;
     water.push(animation(MERCHANT, 'Water', x * TILE, top, 0.3));
   }
   return water;
@@ -71,12 +74,15 @@ function createScenery(holder: Node2D): Node2D {
   );
   return new Node2D(undefined, [
     createSky(SEA_BED + 1),
+    ...createGlitter(),
+    createGulls(8.4),
     ...layer([
       ...palm('back', 22.4, ground, 5, 0.25),
       ...[4.6, 8.4, 12.2].flatMap(x => post(x, JETTY.y, SEA_BED + 1)),
     ]),
     holder,
     ...createWater(),
+    ...createShimmer(WATER, 5.5, 9, 12),
     ...layer([
       ...createGround(isAir),
       chest,

@@ -5,6 +5,7 @@ import { animation, MERCHANT, piece, TILE } from '../../menu/island/pieces';
 import type { TileTest } from '../../menu/island/terrain';
 import type { PlatformConfig } from '../LevelData';
 import type { Arrangement, LevelPlace } from './LevelPlace';
+import { createDust, createSwingingChains } from './life';
 import {
   area,
   candle,
@@ -78,7 +79,15 @@ function createWideScenery(): Node2D {
       ...createBoardChains(PAGE, WIDE_BOARD, ROOM.ceiling),
       ...createPorthole(19.4, 5.6),
       ...createPorthole(19.4, 11.6),
+      createDust(19.4, 5.6),
+      createDust(19.4, 11.6),
       ...candle(12.3, ROOM.css),
+      ...createSwingingChains(
+        ROOM.ceiling,
+        [14.3, 'Big'],
+        [15, 'Small'],
+        [23.6, 'Small']
+      ),
       stand('cannon', 2.7),
       stand('cannon', 7.4),
       stand('cannonBall', 4.4, 16.28),
@@ -100,6 +109,9 @@ function createUprightScenery(): Node2D {
       ...createBoardChains(PAGE, UPRIGHT_BOARD, UPRIGHT_CEILING),
       ...createPorthole(19.4, 5.6),
       ...createPorthole(19.4, 11.6),
+      createDust(19.4, 5.6),
+      createDust(19.4, 11.6),
+      ...createSwingingChains(UPRIGHT_CEILING, [13.6, 'Small'], [24.4, 'Big']),
       stand('cannon', 14),
       stand('barrel', 24.2),
     ]),

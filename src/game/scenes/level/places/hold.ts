@@ -5,6 +5,7 @@ import { TILE } from '../../menu/island/pieces';
 import type { TileTest } from '../../menu/island/terrain';
 import type { PlatformConfig } from '../LevelData';
 import type { Arrangement, LevelPlace } from './LevelPlace';
+import { createDust, createSwingingChains } from './life';
 import {
   area,
   candle,
@@ -55,7 +56,8 @@ const isRoomUpright: TileTest = (x, y) =>
 function createScenery(
   isRoom: TileTest,
   board: readonly [x: number, y: number],
-  ceiling: number
+  ceiling: number,
+  chains: Parameters<typeof createSwingingChains>[1][]
 ): Node2D {
   const width = (ROOM.right - ROOM.left) * TILE;
   const floor = createPlatformPicture(width, 'beam');
@@ -65,8 +67,11 @@ function createScenery(
       ...createShipWall(isRoom),
       ...createGround(isRoom, () => true),
       ...createBoardChains(PAGE, board, ceiling),
+      ...createSwingingChains(ceiling, ...chains),
       ...createPorthole(9.4, 7.5),
       ...createPorthole(9.4, 12.6),
+      createDust(9.4, 7.5),
+      createDust(9.4, 12.6),
       ...candle(3.5, 8.6),
       ...candle(3.5, 13.6),
     ]),
@@ -89,8 +94,17 @@ const UPRIGHT_FOCUS = area(2.4, -4.4, 13.2, 24);
 /** Below deck: the two are on different floors, and nobody can leave theirs */
 export function createHold(): LevelPlace {
   const { scenery, adapt } = createVariants(
-    () => createScenery(isRoomWide, WIDE_BOARD, ROOM.ceiling),
-    () => createScenery(isRoomUpright, UPRIGHT_BOARD, UPRIGHT_CEILING)
+    () =>
+      createScenery(isRoomWide, WIDE_BOARD, ROOM.ceiling, [
+        [5.6, 'Big'],
+        [6.3, 'Small'],
+        [13.4, 'Small'],
+      ]),
+    () =>
+      createScenery(isRoomUpright, UPRIGHT_BOARD, UPRIGHT_CEILING, [
+        [3.6, 'Small'],
+        [14.4, 'Big'],
+      ])
   );
   return {
     html: createPlatforms(ROOM.html),

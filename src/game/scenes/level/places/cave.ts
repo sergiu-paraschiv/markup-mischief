@@ -5,6 +5,7 @@ import { type TileTest } from '../../menu/island/terrain';
 import type { PlatformConfig } from '../LevelData';
 import { makeEdgeWall } from '../walls';
 import type { Arrangement, LevelPlace } from './LevelPlace';
+import { createDrip, createShell } from './life';
 import {
   area,
   candle,
@@ -75,7 +76,7 @@ function createWideScenery(): Node2D {
         ...chain(4.5, 8, HIGHEST),
         ...[7.5, 10, 13].flatMap(x => chain(x, 7, HIGHEST)),
         ...createBoardChains(PAGE, WIDE_BOARD, 6),
-        piece('openShell', 16.2 * TILE, ground),
+        createShell(16.2, CAVE.y),
         piece('roundBarrel', 17.6 * TILE, ground),
         ...[3.4, 14.6, 21.5].flatMap(x => candle(x, CAVE.y)),
         diamond('Blue', 3.5, 9.6),
@@ -83,6 +84,8 @@ function createWideScenery(): Node2D {
         diamond('Green', 8.75, 8.4),
         diamond('Red', 13.9, 8.2),
         diamond('Blue', 14.1, 12.4),
+        createDrip(8.7, 7, CAVE.y),
+        createDrip(6.1, 7, CAVE.y, 9),
       ],
       CAVE_COLOR
     )
@@ -102,6 +105,8 @@ function createUprightScenery(): Node2D {
         diamond('Blue', 3.5, 13.3),
         diamond('Green', 13.4, 5.6),
         diamond('Red', 3.7, 4.4),
+        createDrip(8.7, 1, CAVE.y),
+        createDrip(12.6, 1, CAVE.y, 9),
       ],
       CAVE_COLOR
     )

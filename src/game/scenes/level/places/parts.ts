@@ -15,7 +15,7 @@ import {
   tile,
   TILE,
 } from '../../menu/island/pieces';
-import Sky from '../../menu/island/Sky';
+import Sky, { type FarShip } from '../../menu/island/Sky';
 import { getFittingTile, type TileTest } from '../../menu/island/terrain';
 import { makeEdgeWall } from '../walls';
 import type { LevelPlace, Spot } from './LevelPlace';
@@ -71,11 +71,9 @@ function merge(sprites: Sprite[], color?: string): Sprite {
  * @param color Behind everything
  */
 export function layer(parts: Node2D[], color?: string): Node2D[] {
-  const isMoving = (part: Node2D) => part instanceof AnimatedSprite;
-  const still = parts.filter(
-    (part): part is Sprite => part instanceof Sprite && !isMoving(part)
-  );
-  return [merge(still, color), ...parts.filter(isMoving)];
+  const isStill = (part: Node2D): part is Sprite => part instanceof Sprite;
+  const moving = parts.filter(part => !isStill(part));
+  return [merge(parts.filter(isStill), color), ...moving];
 }
 
 export function post(x: number, from: number, to: number): Sprite[] {
@@ -268,10 +266,21 @@ export function createShipWall(isRoom: TileTest): Sprite[] {
   return wall;
 }
 
+/** Much of the sea is behind platforms, so there are more than in the menus */
+const SHIPS: FarShip[] = [
+  { size: 'small', x: -380 },
+  { size: 'big', x: -60, isGoingLeft: true },
+  { size: 'big', x: 120 },
+  { size: 'small', x: 395 },
+  { size: 'big', x: 640 },
+  { size: 'small', x: 760, isGoingLeft: true },
+  { size: 'small', x: 1120 },
+];
+
 /** @param bottom Where it ends, in tiles. Something must cover its end. */
 export function createSky(bottom: number): Sky {
   const { left, right, top } = SCENERY;
-  return new Sky(area(left, top, right - left, bottom - top), true);
+  return new Sky(area(left, top, right - left, bottom - top), true, SHIPS);
 }
 
 /** One see-through colour over everything behind it, for the time of day */

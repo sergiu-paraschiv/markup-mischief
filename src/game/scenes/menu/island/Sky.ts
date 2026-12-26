@@ -23,25 +23,55 @@ export const COLORS: readonly (readonly [y: number, color: string])[] = [
   [HORIZON + 1, '#92a9ce'],
 ];
 
+interface Clouds {
+  tiles: number[][];
+  /**
+   * Some tiles hold pieces of two clouds. This is where the wrong ones are,
+   * in pixels: x, y, width and height.
+   */
+  strays?: [number, number, number, number][];
+}
+
 /** The clouds on the horizon. They fit to themselves on both sides. */
-const CLOUD_BANK = [
+const BANK_TILES = [
   [0, 0, 0, 0, 0, 0, 0, 0, 0, 18, 19, 0, 0, 0],
-  [0, 20, 21, 22, 0, 0, 0, 0, 0, 27, 28, 29, 0, 0],
+  [0, 20, 21, 22, 0, 0, 0, 0, 26, 27, 28, 29, 0, 0],
   [30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 39, 40, 41, 42],
   [39, 39, 39, 39, 43, 44, 45, 46, 39, 39, 39, 39, 47, 48],
 ];
-const CLOUDS = {
-  big: [
-    [1, 2, 3, 0, 0],
-    [4, 5, 6, 7, 0],
-    [11, 12, 12, 12, 13],
-  ],
-  medium: [
-    [14, 15, 16, 17],
-    [24, 25, 25, 26],
-  ],
-  small: [[8, 9, 10]],
+const CLOUD_BANK: Clouds = {
+  tiles: BANK_TILES,
+  strays: [[8 * TILE, TILE, TILE + 4, 8]],
 };
+const CLOUDS = {
+  big: {
+    tiles: [
+      [1, 2, 3, 0, 0],
+      [4, 5, 6, 7, 0],
+      [11, 12, 12, 12, 13],
+    ],
+  },
+  medium: {
+    tiles: [
+      [14, 15, 16, 17],
+      [24, 25, 25, 26],
+    ],
+    strays: [[3 * TILE, TILE + 8, TILE, TILE - 8]],
+  },
+  small: { tiles: [[8, 9, 10]] },
+} satisfies Record<string, Clouds>;
+
+/** Far away on the sea */
+export interface FarShip {
+  size: 'big' | 'small';
+  x: number;
+  isGoingLeft?: boolean;
+}
+const SHIPS: FarShip[] = [
+  { size: 'big', x: 640 },
+  { size: 'small', x: 1000, isGoingLeft: true },
+  { size: 'small', x: 1120 },
+];
 
 /**
  * Pixels per second. What is nearer is faster, and everything is so slow that
@@ -49,18 +79,19 @@ const CLOUDS = {
  */
 const SPEED = { bank: 1, small: 2, medium: 3, big: 4, ship: 5 };
 
-function drawClouds(tiles: number[][]): Texture {
+function drawClouds({ tiles, strays = [] }: Clouds): Texture {
   const { tilemaps } =
     GlobalContext.get<AssetsMap>('assets')['Palm Tree Island'];
   const [width, height] = [tiles[0].length * TILE, tiles.length * TILE];
-  return createTexture(width, height, context =>
+  return createTexture(width, height, context => {
     tiles.forEach((row, y) =>
       row.forEach((id, x) => {
         const tile = id && tilemaps['Clouds'].get(id);
         if (tile) context.drawImage(tile.data, x * TILE, y * TILE);
       })
-    )
-  );
+    );
+    strays.forEach(stray => context.clearRect(...stray));
+  });
 }
 
 /** Something that goes along, and starts again on the other side */
@@ -77,7 +108,8 @@ interface Traveller {
  * Not with `%`: many fractions with it stopped all drawing for good in a
  * WebKit from January 2021, as soon as the engine had optimized the code.
  */
-const wrap = (value: number, by: number) => value - Math.floor(value / by) * by;
+export const wrap = (value: number, by: number) =>
+  value - Math.floor(value / by) * by;
 
 /**
  * Sky and sea, with clouds and ships that move. It draws itself behind the one
@@ -96,7 +128,8 @@ export default class Sky extends Node2D {
    */
   constructor(
     private readonly area: Rect,
-    isMoving: boolean
+    isMoving: boolean,
+    ships = SHIPS
   ) {
     super(new Vector(area.x, area.y));
     this.clouds = (
@@ -118,13 +151,7 @@ export default class Sky extends Node2D {
         speed: SPEED[size],
       }))
       .filter(({ y, picture }) => y + picture.height > area.y);
-    this.ships = (
-      [
-        ['big', 640, false],
-        ['small', 1000, true],
-        ['small', 1120, false],
-      ] as const
-    ).map(([size, x, isGoingLeft]) => {
+    this.ships = ships.map(({ size, x, isGoingLeft = false }) => {
       const picture = drawFarShip(size, isGoingLeft);
       return {
         picture,

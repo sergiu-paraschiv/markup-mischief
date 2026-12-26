@@ -55,6 +55,24 @@ On its side, a phone gains up to 36% in the first places. The last two CSS place
 
 Tags are 1.5 times as big on phones, see `tagSize.ts`. They can't be bigger: a character is 28 pixels high, and a tag that reaches below its feet would fall through the platform. In minimal mode, some levels also have no room for tags 1.7 times as big.
 
+## What moves
+
+Everything here is behind the tags, and small, slow or rare, so that it doesn't distract. Most of it is in `life.ts`. Minimal mode has none of it.
+
+| Place                                  | What moves there                                                   |
+| -------------------------------------- | ------------------------------------------------------------------ |
+| All places with a view                 | Clouds, ships on the horizon, light on the sea                     |
+| Jetty, beach, lookout, sandbanks, deck | Gulls                                                              |
+| Jetty, sandbanks                       | Waves, and light in the near water                                 |
+| Beach, cave                            | A shell opens now and then                                         |
+| Cave                                   | Water drips from the ceiling, and diamonds turn                    |
+| Temple                                 | Fireflies                                                          |
+| Deck                                   | The ship sails: the light on the sea passes by, and the helm turns |
+| Hold, gun deck                         | Chains swing, and dust floats in the light of the portholes        |
+| Treasure chamber                       | Gold sparkles, and water drips                                     |
+
+It costs less than 0.1 ms per frame, and a WebKit from January 2021 shows as many frames as before.
+
 ## Building them
 
 - A level reads its place from data: `LevelPlace` has the platforms, the size of the solution page, the scenery, and where everything is on a computer, on a phone on its side and on an upright phone. `createPlace()` chooses the place, `cove.ts` is today's place, the others are the new ones. What they share is in `parts.ts`.

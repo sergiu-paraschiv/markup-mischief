@@ -46,7 +46,7 @@ The choice is in the settings, and a switch on the server decides how the game s
 
 ## Livelier levels
 
-- Ships on the far sea and moving clouds. Done for the menus (`Sky.ts`), still open in the levels.
+- Done: ships on the far sea and moving clouds (`Sky.ts`), and in the levels also gulls, light on the water, dripping water, fireflies and more (`places/life.ts`), see [docs/level-layouts.md](docs/level-layouts.md).
 - A sun that casts shadows and light shafts.
 - Better water than today's looping pixel animation.
 - Different kinds of platforms. The board keeps its size.

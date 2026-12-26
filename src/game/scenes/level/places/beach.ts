@@ -1,10 +1,11 @@
 import { Vector, type Scene } from '@engine/core';
 import { Node2D, Sprite } from '@engine/elements';
-import { getAsset, ISLAND, palm, piece, TILE } from '../../menu/island/pieces';
+import { getAsset, ISLAND, palm, TILE } from '../../menu/island/pieces';
 import type { TileTest } from '../../menu/island/terrain';
 import type { PlatformConfig } from '../LevelData';
 import { makeEdgeWall } from '../walls';
 import type { Arrangement, LevelPlace } from './LevelPlace';
+import { createGlitter, createGulls, createShell } from './life';
 import {
   area,
   createEdges,
@@ -53,6 +54,8 @@ function createScenery(holder: Node2D): Node2D {
   );
   return new Node2D(undefined, [
     createSky(BEACH.y + 1),
+    ...createGlitter(),
+    createGulls(7.5),
     ...layer([
       ...palm('back', 11, ground, 5, 0.3),
       ...palm('back', 10.2, ground, 2, 0.35),
@@ -64,7 +67,7 @@ function createScenery(holder: Node2D): Node2D {
       ...createGround(isAir),
       ...palm('front', 2.4, ground, 3, 0.4),
       chest,
-      piece('shell', 10.4 * TILE, ground),
+      createShell(10.4, BEACH.y),
       ...palm('front', 24.6, 10 * TILE, 2, 0.35),
     ]),
   ]);

@@ -6,6 +6,7 @@ import type { TileTest } from '../../menu/island/terrain';
 import type { PlatformConfig } from '../LevelData';
 import { makeEdgeWall } from '../walls';
 import type { Arrangement, LevelPlace } from './LevelPlace';
+import { createGlitter, createGulls } from './life';
 import {
   area,
   createEdges,
@@ -60,8 +61,9 @@ const createAirTest =
 /**
  * @param gorge Where the gorge starts
  * @param board The upper left corner of the board
+ * @param gulls How high they fly
  */
-function createScenery(gorge: number, board: Vector): Node2D {
+function createScenery(gorge: number, board: Vector, gulls: number): Node2D {
   const { y } = LOOKOUT;
   const ground = y * TILE;
   const bridge = createPlatformPicture(3.5 * TILE, 'beam');
@@ -70,6 +72,8 @@ function createScenery(gorge: number, board: Vector): Node2D {
   const left = board.x / TILE;
   return new Node2D(undefined, [
     createSky(SEA_BED + 1),
+    ...createGlitter(),
+    createGulls(gulls),
     ...layer([
       ...palm('back', -1, ground, 3, 0.3),
       ...post(left + 0.5, top, y),
@@ -101,9 +105,9 @@ const UPRIGHT_BOARD = scaled(3.8, -1.55);
 /** High above the sea. The board is wide, for lines from side to side. */
 export function createLookout(): LevelPlace {
   const { scenery, adapt } = createVariants(
-    () => createScenery(8, WIDE.board),
+    () => createScenery(8, WIDE.board, 2.3),
     // Under the bridge there is only the Menu button
-    () => createScenery(11, UPRIGHT_BOARD)
+    () => createScenery(11, UPRIGHT_BOARD, 5)
   );
   return {
     html: PLATFORMS,

@@ -1,9 +1,8 @@
 import { Vector, type Scene } from '@engine/core';
-import { Node2D, Sprite } from '@engine/elements';
+import { Node2D } from '@engine/elements';
 import { createPlatformPicture } from '@game/entities';
 import {
   animation,
-  getAsset,
   ISLAND,
   MERCHANT,
   piece,
@@ -13,6 +12,7 @@ import type { TileTest } from '../../menu/island/terrain';
 import type { PlatformConfig } from '../LevelData';
 import { makeEdgeWall } from '../walls';
 import type { Arrangement, LevelPlace } from './LevelPlace';
+import { createGlitter, createGulls, createHelm } from './life';
 import {
   area,
   createEdges,
@@ -92,19 +92,14 @@ function createYards(): Node2D[] {
   });
 }
 
-function createHelm(x: number): Sprite {
-  const { frames } = getAsset(`${ISLAND} Ship Helm`).animations['Idle'];
-  return new Sprite(
-    frames[0].texture,
-    new Vector(Math.round(x * TILE) - 32, DECK * TILE - 49)
-  );
-}
-
 function createScenery(): Node2D {
   const deck = DECK * TILE;
   const supports = [3.95, 7.3, 10.65, 14, 17.35, 20.7];
   return new Node2D(undefined, [
     createSky(SEA_BED + 1),
+    // The ship sails to the right
+    ...createGlitter(9),
+    createGulls(7.6),
     ...layer([
       ...supports.flatMap(x => post(x, 14.875, DECK)),
       ...post(21.33, 11.5, DECK),
@@ -122,7 +117,7 @@ function createScenery(): Node2D {
     ...createYards(),
     ...layer([
       ...createGround(isAir, isShip),
-      createHelm(3.7),
+      createHelm(3.7, DECK),
       piece('strongBarrel', Math.round(11.2 * TILE), deck),
       piece('crate', Math.round(13.9 * TILE), deck),
       piece('cannon', Math.round(20.9 * TILE), deck),
