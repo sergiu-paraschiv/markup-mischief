@@ -1,7 +1,6 @@
 import { Query, Vector } from '@engine/core';
-import { Character, Tag } from '@game/entities';
+import { Character, getTagSize, Tag } from '@game/entities';
 import { GameLevelScene } from '@game/scenes';
-import { getTagWidth } from '@src/game/scenes/level/LevelData';
 import { Game } from './game';
 
 /** Plays a level like a person would: only by pressing keys. */
@@ -158,12 +157,14 @@ export class Autopilot {
     const gap = 20;
     const lines = [...this.platforms].sort((a, b) => b.row - a.row);
     let line = 0;
-    let end = lines[0].left;
+    // Close to the edge, but there can be a wall
+    const startOf = ({ left }: { left: number }) => left + 8 - gap;
+    let end = startOf(lines[0]);
     const slots = tags.map(text => {
-      const width = getTagWidth(text);
-      if (end + gap + width + gap > lines[line].right) {
+      const { width } = getTagSize(text);
+      if (end + gap + width > lines[line].right) {
         line += 1;
-        end = lines[line].left;
+        end = startOf(lines[line]);
       }
       const x = end + gap + width / 2;
       end += gap + width;

@@ -72,6 +72,24 @@ export function crop(
   );
 }
 
+/**
+ * The same picture, but higher: some rows in its middle are there twice, so all
+ * pixels stay equally big.
+ */
+export function stretch(texture: Texture, height: number): Texture {
+  const { width, height: before } = texture;
+  if (width === 0 || height <= before) {
+    return texture;
+  }
+  const EDGE = 3;
+  const top = before - EDGE;
+  return derive(texture, `stretch:${height}`, width, height, context => {
+    context.drawImage(texture.data, 0, height - before);
+    context.clearRect(0, 0, width, top);
+    context.drawImage(texture.data, 0, 0, width, top, 0, 0, width, top);
+  });
+}
+
 /** The same picture with a transparent colour over it */
 export function shade(texture: Texture, color: string): Texture {
   const { width, height } = texture;

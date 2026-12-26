@@ -23,9 +23,14 @@ export default class HighResText extends Node2D {
   private _width = 0;
   private _height = 0;
 
-  // Character dimensions in game space (matching sprite-based Text component)
-  private readonly CHAR_WIDTH = DEFAULT_STYLE.fontSize * 0.6;
-  private readonly CHAR_HEIGHT = DEFAULT_STYLE.fontSize;
+  /** Every letter has the same width */
+  private get charWidth(): number {
+    return this._style.fontSize * 0.6;
+  }
+
+  private get charHeight(): number {
+    return this._style.fontSize;
+  }
 
   constructor(text = '', style: HighResTextStyle = {}) {
     super();
@@ -56,13 +61,12 @@ export default class HighResText extends Node2D {
     el.style.overflow = 'hidden';
 
     // Apply text styling
-    // Font size should fit within CHAR_HEIGHT (11px)
     el.style.fontFamily = this._style.fontFamily;
-    el.style.fontSize = `${this.CHAR_HEIGHT}px`;
+    el.style.fontSize = `${this.charHeight}px`;
     el.style.fontWeight = this._style.fontWeight;
     el.style.color = this._style.color;
     // el.style.letterSpacing = '0px'; // We control width via char count
-    el.style.lineHeight = `${this.CHAR_HEIGHT}px`;
+    el.style.lineHeight = `${this.charHeight}px`;
     el.style.margin = '0';
     el.style.padding = '0';
 
@@ -77,10 +81,10 @@ export default class HighResText extends Node2D {
     this.textElement.innerHTML = '';
 
     // Calculate dimensions in game space based on character count
-    // Each character is CHAR_WIDTH x CHAR_HEIGHT in game space
+    // Each character has a cell of its own in game space
     const charCount = text.length;
-    this._width = charCount * this.CHAR_WIDTH;
-    this._height = this.CHAR_HEIGHT;
+    this._width = charCount * this.charWidth;
+    this._height = this.charHeight;
 
     // Create a span for each character with fixed width
     // eslint-disable-next-line @typescript-eslint/prefer-for-of
@@ -88,10 +92,10 @@ export default class HighResText extends Node2D {
       const span = document.createElement('span');
       span.textContent = text[i];
       span.style.display = 'inline-block';
-      span.style.width = `${this.CHAR_WIDTH}px`;
-      span.style.height = `${this.CHAR_HEIGHT}px`;
+      span.style.width = `${this.charWidth}px`;
+      span.style.height = `${this.charHeight}px`;
       span.style.textAlign = 'center';
-      span.style.lineHeight = `${this.CHAR_HEIGHT}px`;
+      span.style.lineHeight = `${this.charHeight}px`;
       span.style.overflow = 'hidden';
       this.textElement.appendChild(span);
     }
@@ -105,6 +109,7 @@ export default class HighResText extends Node2D {
   public updateStyle(style: Partial<HighResTextStyle>): void {
     this._style = { ...this._style, ...style };
     this.setupDOMElement();
+    this.setText(this._text);
   }
 
   public get text(): string {

@@ -1,4 +1,5 @@
 import { Vector } from '@engine/core';
+import { getTagSize } from '@game/entities';
 
 /**
  * Grid-based position using logical coordinates.
@@ -54,7 +55,8 @@ export interface LevelsData {
 
 // Level constants
 const GRID_SIZE = 32;
-const TAG_OFFSET = 20; // Spawn slightly above platform surface
+/** Spawn slightly above the platform: this is how high the thing is, and more */
+const SPAWN_OFFSET = 20;
 
 /**
  * Platform configuration for HTML mode
@@ -132,11 +134,13 @@ export const CSS_RIGHT_PLATFORM_CONFIG: PlatformConfig = {
  *
  * @param position Grid position (y=0 is ground/bottom, increasing y goes up)
  * @param config Platform configuration
+ * @param offset How far above the platform the position is
  * @returns Pixel position as a Vector
  */
 export function gridToPixel(
   position: PositionData,
-  config: PlatformConfig
+  config: PlatformConfig,
+  offset = SPAWN_OFFSET
 ): Vector {
   const { gridConfig, platforms } = config;
 
@@ -155,17 +159,12 @@ export function gridToPixel(
   const pixelX = platform.x * GRID_SIZE + position.x * gridConfig.sectionWidth;
 
   // Calculate pixel Y position
-  const pixelY = platform.y * GRID_SIZE - TAG_OFFSET;
+  const pixelY = platform.y * GRID_SIZE - offset;
 
   return new Vector(pixelX, pixelY);
 }
 
 const MAX_LAYOUT_ATTEMPTS = 20;
-
-/** Width of a tag in pixels: 7.2 for each letter plus the paper's edges */
-export function getTagWidth(text: string): number {
-  return text.length * 7.2 + 4;
-}
 
 /**
  * Generates random grid positions for tags, ensuring no duplicates.
@@ -215,7 +214,7 @@ function tryRandomTagPositions(
     // One pixel of overlap is not visible
     const cellsNeeded = Math.max(
       1,
-      Math.ceil((getTagWidth(tagText) - 1) / gridConfig.sectionWidth)
+      Math.ceil((getTagSize(tagText).width - 1) / gridConfig.sectionWidth)
     );
 
     let placed = false;

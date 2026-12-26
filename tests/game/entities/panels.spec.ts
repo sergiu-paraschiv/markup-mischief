@@ -238,10 +238,26 @@ describe('Tag', () => {
     ]);
   });
 
-  it('is bigger on phones', () => {
+  it('is bigger on phones, but not too high to be carried', () => {
     GlobalContext.set('deviceInfo', { isMobile: true });
-    const text = new Tag(v(0, 0), 'ab').children[1] as HighResText;
-    expect(text.scale).toEqual(v(1.7, 1.7));
+    const tag = new Tag(v(0, 0), 'ab');
+    const text = tag.children[1] as HighResText;
+    expect(text.height).toBe(18);
+    expect(tag.width).toBeCloseTo(1.5 * (2 * 7.2 + 4));
+    expect(tag.height).toBe(24);
+    expect(tag.collider.dimensions).toEqual(v(tag.width, 24));
+    // The same space on all sides
+    expect(text.position).toEqual(v(3, 3));
+    expect(tag.width - text.width).toBeCloseTo(6);
+  });
+
+  it('paper is as sharp on phones', async () => {
+    GlobalContext.set('deviceInfo', { isMobile: true });
+    const stage = new Stage(220, 60);
+    stage.scene.addChild(new Tag(v(5, 4), '}'));
+    stage.scene.addChild(new Tag(v(40, 4), '</button>'));
+    stage.scene.addChild(new Tag(v(5, 32), 'text-align:'));
+    await expectGolden(stage.render().canvas, 'ui/tags-phone');
   });
 
   it('paper draws at every length used in the levels', async () => {

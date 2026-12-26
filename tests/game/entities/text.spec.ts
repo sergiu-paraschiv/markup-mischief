@@ -380,6 +380,14 @@ describe('HighResText', () => {
     expect(text.text).toBe('<a>');
   });
 
+  it('has bigger cells for a bigger font', () => {
+    const text = new HighResText('<a>', { fontSize: 20 });
+    expect([text.width, text.height]).toEqual([36, 20]);
+    expect(dom(text).style.fontSize).toBe('20px');
+    text.updateStyle({ fontSize: 10 });
+    expect([text.width, text.height]).toEqual([18, 10]);
+  });
+
   it('replaces its text without ever treating it as HTML', () => {
     const text = new HighResText('abc');
     text.setText('<b>x</b>');

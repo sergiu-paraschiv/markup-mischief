@@ -1,14 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GlobalContext, Query, Scene, Vector } from '@engine/core';
 import { Node2D } from '@engine/elements';
-import { Character, Platform, SpriteButton, Tag } from '@game/entities';
+import {
+  Character,
+  getTagSize,
+  Platform,
+  SpriteButton,
+  Tag,
+} from '@game/entities';
 import { LevelProgressionManager, type GameMode } from '@game/progression';
 import { GameLevelScene, LEVELS } from '@game/scenes';
 import { type Rect, type ScreenKind } from '@game/screen';
 import { DeviceSettings } from '@game/settings';
 import { Sign, StepTrail } from '@gui';
 import { LevelBuilder } from '@src/game/scenes/level/LevelBuilder';
-import { getTagWidth, type LevelData } from '@src/game/scenes/level/LevelData';
+import type { LevelData } from '@src/game/scenes/level/LevelData';
 import {
   createBeach,
   createCave,
@@ -196,22 +202,29 @@ describe('The place of a level', () => {
   });
 });
 
-describe.each(PLACES)('The $name', place => {
-  const { create, first, levels, mode } = place;
+const ON_DEVICES = PLACES.flatMap(place =>
+  (['computer', 'phone'] as const).map(device => ({ ...place, device }))
+);
+describe.each(ON_DEVICES)('The $name (on a $device)', place => {
+  const { create, first, levels, mode, device } = place;
   const types = typesOf(place);
+  // Tags are bigger there
+  beforeEach(() => useScreen(device === 'phone' ? 'sideways' : 'computer'));
 
   it('has room for every solution', () => {
     for (const type of types) {
       const platforms = inOrder(create(), type);
       for (const level of levels) {
         let [at, used] = [0, 0];
-        for (const width of level[type]!.tags.map(getTagWidth)) {
+        for (const text of level[type]!.tags) {
+          const { width } = getTagSize(text);
           if (used + width > platforms[at].width * 32) {
             at += 1;
             used = 0;
           }
           expect(at, `level ${level.id}`).toBeLessThan(platforms.length);
-          used += width;
+          // Nobody puts them exactly where they should be
+          used += width + 20;
         }
       }
     }
@@ -227,10 +240,10 @@ describe.each(PLACES)('The $name', place => {
         const checker = new WinConditionChecker(scene, level, mode);
         expect(checker.isCorrect(), `level ${level.id}`).toBe(false);
         for (const tag of Query.childrenByType(Tag, scene)) {
-          const { position, width, tagType } = tag;
+          const { position, width, height, tagType } = tag;
           const under = place[tagType]!.platforms.find(
             platform =>
-              platform.y * 32 - 20 === position.y &&
+              platform.y * 32 - 4 === position.y + height &&
               platform.x * 32 <= position.x &&
               (platform.x + platform.width) * 32 + 1 >= position.x + width
           );
@@ -288,6 +301,31 @@ describe.each(PLACES)('The $name', place => {
       expect(position.y + dimensions.y).toBe(ground);
     }
   });
+});
+
+describe('The levels with the least room for the bigger tags of a phone', () => {
+  it.each([
+    ['css', 20, 'story'],
+    ['css', 49, 'story'],
+    ['html', 50, 'story'],
+    ['css', 49, 'minimal'],
+  ] as const)(
+    '%s %i can be won in %s mode',
+    (mode, level, playStyle) => {
+      useScreen('sideways');
+      DeviceSettings.getInstance().playStyle = playStyle;
+      const { game, pilot } = play(level, false, mode);
+      const { html, css } = LEVELS_OF[mode][level - 1];
+      pilot.solveInLines(html.tags, 'html');
+      if (css) {
+        expect(pilot.won).toBe(false);
+        game.tap('Shift');
+        pilot.solveInLines(css.tags, 'css');
+      }
+      expect(pilot.won).toBe(true);
+    },
+    90_000
+  ); // Many tags to carry
 });
 
 describe.each(EVERYWHERE)('The $name ($kind)', place => {
@@ -596,13 +634,15 @@ describe('The side of the CSS in the chamber', () => {
       look();
     };
     game.tap('Shift');
-    const [tag] = Query.childrenByType(Tag, scene).filter(
+    const [any] = Query.childrenByType(Tag, scene).filter(
       ({ tagType }) => tagType === 'css'
     );
     const { player } = pilot;
-    pilot.carry(tag, 1, 10 * 32);
+    pilot.carry(any, 1, 10 * 32);
     game.tap(' ');
-    expect(pilot.grabbed).toBe(tag);
+    // The same one, or another one beside it
+    const tag = pilot.grabbed!;
+    expect(tag.tagType).toBe('css');
     // On the second row, with a tag
     expect(feetOf(player)).toBeCloseTo(14 * 32 + y);
     const [before, tagBefore] = [player.position, tag.position];

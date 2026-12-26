@@ -34,7 +34,7 @@ import {
   makeTagTile,
 } from '@src/game/scenes/level/LevelBuilder';
 import { makeEdgeWall } from '@src/game/scenes/level/walls';
-import { getTagWidth } from '@src/game/scenes/level/LevelData';
+import { getTagSize } from '@game/entities';
 import { PlayerTagInteraction } from '@src/game/scenes/level/PlayerTagInteraction';
 import SolutionBoard from '@src/game/scenes/level/SolutionBoard';
 import LEVELS from '@src/game/scenes/level/levels.json';
@@ -74,7 +74,7 @@ const getTags = ({ mode }: Field, level = layout.level) =>
   getCode(level)[mode]?.tags ?? [];
 /** The tags should become bigger on phones, see the document */
 const tagWidth = (text: string, factor = 1) =>
-  (getTagWidth(text) - 4) * factor + 4;
+  (getTagSize(text).width - 4) * factor + 4;
 
 interface Place {
   row: number;

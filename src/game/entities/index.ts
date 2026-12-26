@@ -24,6 +24,7 @@ import {
 } from './characters';
 import HighResText from './HighResText';
 import Tag from './Tag';
+import { getTagSize } from './tagSize';
 import Wall from './Wall';
 import HtmlPreview from './HtmlPreview';
 import Platform, { createPlatformPicture, type PlatformLook } from './Platform';
@@ -45,6 +46,7 @@ export {
   SpriteButton,
   // Things in the game
   HighResText,
+  getTagSize,
   Character,
   Pointing,
   CharacterDropEvent,

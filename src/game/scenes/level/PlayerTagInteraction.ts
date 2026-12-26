@@ -102,12 +102,15 @@ export class PlayerTagInteraction {
    */
   update(hasWon: boolean): void {
     if (this.grabbedTag && !hasWon) {
+      const { height } = this.player.collider.dimensions;
+      // It stays above the feet, to land on what the character stands on
+      const top = Math.min(4, height - this.grabbedTag.height - 2);
       // Update grabbed tag position to follow player
       this.grabbedTag.position = this.player.position
         .add(this.player.colliderOffset)
         .add(new Vector(this.player.collider.dimensions.width / 2, 0))
         .sub(new Vector(this.grabbedTag.width / 2, 0))
-        .add(new Vector(this.player.pointing === Pointing.LEFT ? -6 : 6, 4));
+        .add(new Vector(this.player.pointing === Pointing.LEFT ? -6 : 6, top));
     }
 
     this.player.updateGhostPosition();

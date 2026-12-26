@@ -1,9 +1,9 @@
 import { Vector, GlobalContext } from '@engine/core';
 import { AssetsMap } from '@engine/loaders';
-import type { DeviceInfo } from '@engine/utils';
 import { DynamicBody } from '@engine/physics';
 import HighResText from './HighResText';
-import { Layout3Slice } from '@gui';
+import { getTagSize } from './tagSize';
+import { Layout3Slice, stretch } from '@gui';
 
 export default class Tag extends DynamicBody {
   private slice: Layout3Slice;
@@ -18,28 +18,23 @@ export default class Tag extends DynamicBody {
     const assets = GlobalContext.get<AssetsMap>('assets');
     const tilemap = assets['Paper'].tilemaps['Paper'];
 
+    const { width, height, fontSize, margin } = getTagSize(text);
     const ts = new HighResText(text, {
+      fontSize,
       fontFamily: '"Source Code Pro", monospace',
       fontWeight: '700',
       color: '#000000',
     });
 
-    // Scale up buttons on mobile devices for better touch targets
-    const deviceInfo = GlobalContext.get<DeviceInfo>('deviceInfo');
-    if (deviceInfo?.isMobile) {
-      ts.scale = new Vector(1.7, 1.7);
-    }
-
-    this.slice = new Layout3Slice(
-      ts.width + 4,
-      tilemap.get(1),
-      tilemap.get(2),
-      tilemap.get(3)
-    );
+    const [left, center, right] = [1, 2, 3].map(id => {
+      const paper = tilemap.get(id);
+      return paper && stretch(paper, height);
+    });
+    this.slice = new Layout3Slice(width, left, center, right);
 
     this.addChild(this.slice);
 
-    ts.position = new Vector(2, 2);
+    ts.position = new Vector(margin, margin);
 
     this.addChild(ts);
 

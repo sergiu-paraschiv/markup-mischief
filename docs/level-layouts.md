@@ -38,7 +38,7 @@ The places tell a journey: from the jetty over the island for HTML, then across 
 
 ## What was checked
 
-- **Space:** the tags of all 100 levels fit, both mixed up and in the right order. They would still fit if they were 1.7 times as big.
+- **Space:** the tags of all 100 levels fit, both mixed up and in the right order. On phones they are 1.5 times as big, and a test plays the levels with the least room that way.
 - **Jumps:** every row can be reached from the one below, tried with the real physics of the game (70 jumps).
 - **All ten places, in the game:** a whole level played by a test, turning a phone, and a WebKit from January 2021.
 - **Not checked:** a real phone.
@@ -53,9 +53,7 @@ On its side, a phone gains up to 36% in the first places. The last two CSS place
 
 ![Four places on a phone on its side](level-layouts/phones-sideways.png)
 
-Still to solve:
-
-- The game is meant to show bigger tags on phones, but that has no effect today: `Tag.ts` sets a scale that `HighResText` ignores. All places have room for it.
+Tags are 1.5 times as big on phones, see `tagSize.ts`. They can't be bigger: a character is 28 pixels high, and a tag that reaches below its feet would fall through the platform. In minimal mode, some levels also have no room for tags 1.7 times as big.
 
 ## Building them
 

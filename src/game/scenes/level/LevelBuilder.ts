@@ -4,6 +4,7 @@ import {
   Character,
   CaptainClownNose,
   Tag,
+  getTagSize,
   Platform,
   type PlatformLook,
 } from '@game/entities';
@@ -132,7 +133,7 @@ export class LevelBuilder {
     htmlTags.forEach((tagText, index) => {
       this.scene.addChild(
         makeTagTile(
-          gridToPixel(htmlPositions[index], this.htmlPlatformConfig),
+          getTagStart(htmlPositions[index], this.htmlPlatformConfig, tagText),
           tagText,
           'html'
         ),
@@ -151,7 +152,7 @@ export class LevelBuilder {
       cssTags.forEach((tagText, index) => {
         this.addToCssSide(
           makeTagTile(
-            gridToPixel(cssPositions[index], this.cssPlatformConfig!),
+            getTagStart(cssPositions[index], this.cssPlatformConfig!, tagText),
             tagText,
             'css'
           ),
@@ -282,6 +283,13 @@ export function makePlatformWall(
 
   return platform;
 }
+
+/** A tag has to be above its platform, or it falls through */
+const getTagStart = (
+  position: PositionData,
+  config: PlatformConfig,
+  text: string
+): Vector => gridToPixel(position, config, getTagSize(text).height + 4);
 
 /**
  * Factory function to create tag blocks
