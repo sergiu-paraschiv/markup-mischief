@@ -14,6 +14,7 @@ import {
   createCave,
   createCove,
   createDeck,
+  createHold,
   createJetty,
   createLookout,
   createPlace,
@@ -70,6 +71,13 @@ const PLACES = (
       html: [3, 12],
       css: [13, 22],
     },
+    {
+      name: 'hold',
+      create: createHold,
+      first: 21,
+      html: [3, 15],
+      css: [3, 15],
+    },
   ] as Omit<PlaceInfo, 'mode'>[]
 ).map(place => {
   const mode: GameMode = place.css ? 'css' : 'html';
@@ -90,7 +98,8 @@ const CHARACTER_HEIGHT = 28;
 const inOrder = (place: LevelPlace, type: GameMode = 'html') =>
   [...place[type]!.platforms].sort((a, b) => a.y - b.y || a.x - b.x);
 /** The ground is one row below the lowest platform */
-const groundOf = (place: LevelPlace) => (place.html.platforms[0].y + 1) * 32;
+const groundOf = (place: LevelPlace, type: GameMode = 'html') =>
+  (place[type]!.platforms[0].y + 1) * 32;
 const countRows = (place: LevelPlace) =>
   new Set(place.html.platforms.map(({ y }) => y)).size;
 
@@ -235,9 +244,9 @@ describe.each(PLACES)('The $name', place => {
   it('lets nobody and nothing out', () => {
     const { game, pilot } = play(first, false, mode);
     const highest = countRows(create()) - 1;
-    const ground = groundOf(create());
     for (const type of types) {
       if (type === 'css') game.tap('Shift');
+      const ground = groundOf(create(), type);
       const [left, right] = place[type]!;
       for (const key of ['ArrowLeft', 'ArrowRight']) {
         for (const row of [-1, highest]) {
@@ -286,7 +295,11 @@ describe.each(EVERYWHERE)('The $name ($kind)', place => {
     const { sides, ...built } = create();
     const taken = typesOf(place).flatMap(type => {
       const [left, right] = place[type]!;
-      const ground = { x: left, y: groundOf(built) / 32, width: right - left };
+      const ground = {
+        x: left,
+        y: groundOf(built, type) / 32,
+        width: right - left,
+      };
       return [...built[type]!.platforms, ground].map(({ x, y, width }) => ({
         x: x * 32,
         y: y * 32 - CHARACTER_HEIGHT,
@@ -398,6 +411,7 @@ describe.each([
   { name: 'cave', create: createCave },
   { name: 'lookout', create: createLookout },
   { name: 'temple', create: createTemple },
+  { name: 'hold', create: createHold },
 ])('The scenery of the $name', ({ create }) => {
   it('is another one on an upright phone, and is made only once', () => {
     useScreen('sideways');
@@ -452,6 +466,51 @@ describe.each(PLACES.filter(({ mode }) => mode === 'css'))(
     });
   }
 );
+
+describe('The two floors of the hold', () => {
+  /** Between the ceiling and the floor of each, in pixels */
+  const FLOORS = { html: [6 * 32, 11 * 32], css: [11 * 32 + 11, 16 * 32] };
+
+  it.each(['html', 'css'] as const)(
+    'nobody with a tag gets through from the %s one',
+    type => {
+      const { game, scene, pilot } = play(30, false, 'css');
+      if (type === 'css') game.tap('Shift');
+      const [top, bottom] = FLOORS[type];
+      const tags = Query.childrenByType(Tag, scene);
+      const check = (when: string) => {
+        const { position, dimensions } = pilot.player.collider;
+        expect(position.y, when).toBeGreaterThanOrEqual(top);
+        expect(position.y + dimensions.y, when).toBeLessThanOrEqual(bottom);
+        for (const { tagType, position, width, height } of tags) {
+          const [ceiling, floor] = FLOORS[tagType];
+          expect(position.y, when).toBeGreaterThanOrEqual(ceiling);
+          expect(position.y + height, when).toBeLessThanOrEqual(floor);
+          expect(position.x + width / 2, when).toBeGreaterThan(3 * 32);
+          expect(position.x + width / 2, when).toBeLessThan(15 * 32);
+        }
+      };
+      const mine = tags.filter(({ tagType }) => tagType === type);
+      for (const [i, tag] of mine.slice(0, 4).entries()) {
+        // All on one pile, once under the ceiling and once on the floor
+        const row = i < 2 ? 2 : -1;
+        pilot.carry(tag, row, 9 * 32);
+        game.tap(' ');
+        for (const key of ['ArrowUp', 'ArrowDown', 'ArrowUp', 'ArrowLeft']) {
+          game.press(key);
+          for (let frame = 0; frame < 40; frame += 1) {
+            game.step();
+            check(`${key} with ${tag.text} (${i}), frame ${frame}`);
+          }
+          game.release(key);
+        }
+        if (pilot.grabbed) game.tap(' ');
+        game.step(40);
+        check(`after ${tag.text}`);
+      }
+    }
+  );
+});
 
 describe('A menu over the jetty', () => {
   it('is drawn as designed', async () => {

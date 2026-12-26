@@ -28,9 +28,14 @@ export class Autopilot {
     const { position, dimensions } = this.player.collider;
     return position.x + dimensions.x / 2;
   }
+  private get config() {
+    const { html, css } = this.scene['place'];
+    const isSecond = this.player === this.scene['player2'];
+    return isSecond && css ? css : html;
+  }
   /** Platform rows count up from the bottom; -1 is the floor. */
   private rowAt(y: number) {
-    const [lowest] = this.scene['place'].html.platforms;
+    const [lowest] = this.config.platforms;
     return Math.floor((lowest.y * 32 - y + 1) / 32);
   }
   private get row() {
@@ -49,9 +54,7 @@ export class Autopilot {
   }
 
   private get platforms() {
-    const { html, css } = this.scene['place'];
-    const isSecond = this.player === this.scene['player2'];
-    return (isSecond && css ? css : html).platforms.map(({ x, y, width }) => ({
+    return this.config.platforms.map(({ x, y, width }) => ({
       row: this.rowAt(y * 32),
       left: x * 32,
       right: (x + width) * 32,

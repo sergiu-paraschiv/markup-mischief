@@ -3,10 +3,13 @@ import { AnimatedSprite, Node2D, Sprite } from '@engine/elements';
 import { StaticBody } from '@engine/physics';
 import type { AnyContext2D } from '@engine/utils';
 import { getScreenKind, type Rect, type ScreenKind } from '@game/screen';
-import { createTexture } from '@gui';
+import { createTexture, crop } from '@gui';
 import {
+  animation,
   getAsset,
   ISLAND,
+  PIECE,
+  SHIP,
   shipTile,
   tile,
   TILE,
@@ -81,6 +84,27 @@ export function post(x: number, from: number, to: number): Sprite[] {
   return parts;
 }
 
+export function chain(x: number, from: number, to: number): Sprite[] {
+  const { texture } = getAsset(SHIP).animations['Big'].frames[0];
+  const parts: Sprite[] = [];
+  const end = Math.round(to * TILE);
+  for (let y = from * TILE; y < end; y += 48) {
+    const part = crop(texture, 40, 18, 16, Math.min(48, end - y));
+    parts.push(new Sprite(part, new Vector(Math.round(x * TILE) - 8, y)));
+  }
+  return parts;
+}
+
+/** @param y What it stands on */
+export function candle(x: number, y: number): AnimatedSprite[] {
+  const left = Math.round(x * TILE) - PIECE.center;
+  const top = Math.round(y * TILE) - PIECE.feet;
+  return [
+    animation(SHIP, 'Candle Light', left, top - 21, 0.5),
+    animation(SHIP, 'Candle', left, top - 14, 0.5),
+  ];
+}
+
 /** A thick post, made of the thin one. `x` is its middle. */
 export function createMast(x: number, from: number, to: number): Sprite {
   const { data } = getAsset(ISLAND).tilemaps['Objects'].get(10)!;
@@ -125,6 +149,19 @@ export function createGround(
     }
   }
   return ground;
+}
+
+/** What is behind a room in the ship. Around it there should be planks. */
+export function createShipWall(isRoom: TileTest): Sprite[] {
+  const wall: Sprite[] = [];
+  for (let y = SCENERY.top; y < SCENERY.bottom; y += 1) {
+    for (let x = SCENERY.left; x < SCENERY.right; x += 1) {
+      if (!isRoom(x, y)) continue;
+      const id = getFittingTile(x, y, isRoom);
+      wall.push(shipTile('wall', id, x * TILE, y * TILE));
+    }
+  }
+  return wall;
 }
 
 /** @param bottom Where it ends, in tiles. Something must cover its end. */

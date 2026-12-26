@@ -1,14 +1,12 @@
 import { Vector, type Scene } from '@engine/core';
-import { AnimatedSprite, Node2D, Sprite } from '@engine/elements';
+import { Node2D, Sprite } from '@engine/elements';
 import type { Texture } from '@engine/loaders';
-import { createTexture, crop } from '@gui';
+import { createTexture } from '@gui';
 import {
   animation,
   getAsset,
   ISLAND,
   piece,
-  PIECE,
-  SHIP,
   TILE,
 } from '../../menu/island/pieces';
 import { getFittingTile, type TileTest } from '../../menu/island/terrain';
@@ -17,6 +15,8 @@ import { makeEdgeWall } from '../walls';
 import type { Arrangement, LevelPlace } from './LevelPlace';
 import {
   area,
+  candle,
+  chain,
   createEdges,
   createVariants,
   layer,
@@ -122,25 +122,6 @@ function createRock(isAir: TileTest): Sprite[] {
   return rock;
 }
 
-function chain(x: number, from: number, to: number): Sprite[] {
-  const { texture } = getAsset(SHIP).animations['Big'].frames[0];
-  const parts: Sprite[] = [];
-  const end = Math.round(to * TILE);
-  for (let y = from * TILE; y < end; y += 48) {
-    const part = crop(texture, 40, 18, 16, Math.min(48, end - y));
-    parts.push(new Sprite(part, new Vector(Math.round(x * TILE) - 8, y)));
-  }
-  return parts;
-}
-
-function candle(x: number): AnimatedSprite[] {
-  const [left, ground] = [Math.round(x * TILE) - PIECE.center, CAVE.y * TILE];
-  return [
-    animation(SHIP, 'Candle Light', left, ground - 21 - PIECE.feet, 0.5),
-    animation(SHIP, 'Candle', left, ground - 14 - PIECE.feet, 0.5),
-  ];
-}
-
 const diamond = (color: 'Blue' | 'Green' | 'Red', x: number, y: number) =>
   animation(
     'Pirate Treasure',
@@ -171,7 +152,7 @@ function createWideScenery(): Node2D {
         ...boardChains(...WIDE_BOARD, 6),
         piece('openShell', 16.2 * TILE, ground),
         piece('roundBarrel', 17.6 * TILE, ground),
-        ...[3.4, 14.6, 21.5].flatMap(candle),
+        ...[3.4, 14.6, 21.5].flatMap(x => candle(x, CAVE.y)),
         diamond('Blue', 3.5, 9.6),
         diamond('Blue', 3.5, 13.3),
         diamond('Green', 8.75, 8.4),
@@ -191,7 +172,7 @@ function createUprightScenery(): Node2D {
         ...createRock(isAirUpright),
         ...[4.5, 7.5, 10, 13].flatMap(x => chain(x, 1, HIGHEST)),
         ...boardChains(...UPRIGHT_BOARD, 1),
-        ...[3.4, 13.6].flatMap(candle),
+        ...[3.4, 13.6].flatMap(x => candle(x, CAVE.y)),
         diamond('Blue', 3.6, 8.2),
         diamond('Blue', 3.5, 13.3),
         diamond('Green', 13.4, 5.6),

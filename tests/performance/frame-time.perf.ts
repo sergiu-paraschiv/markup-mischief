@@ -17,6 +17,7 @@ const LEVELS = [
   ['html', 50],
   ['css', 1],
   ['css', 11],
+  ['css', 21],
   ['css', 50],
 ] as const;
 const ROUNDS = 3;
