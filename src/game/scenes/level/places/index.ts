@@ -2,6 +2,7 @@ import type { GameMode } from '@game/progression';
 import type { PlayStyle } from '@game/settings';
 import { createBeach } from './beach';
 import { createCave } from './cave';
+import { createChamber } from './chamber';
 import { createCove } from './cove';
 import { createDeck } from './deck';
 import { createGunDeck } from './gunDeck';
@@ -14,6 +15,7 @@ import { createTemple } from './temple';
 
 export { createBeach } from './beach';
 export { createCave } from './cave';
+export { createChamber } from './chamber';
 export { createCove } from './cove';
 export { createDeck } from './deck';
 export { createGunDeck } from './gunDeck';
@@ -28,13 +30,12 @@ export type { Arrangement, LevelPlace, Spot } from './LevelPlace';
 /** A new one every ten levels */
 const STORY_PLACES: Record<GameMode, (() => LevelPlace)[]> = {
   html: [createJetty, createBeach, createCave, createLookout, createTemple],
-  css: [createSandbanks, createDeck, createHold, createGunDeck],
+  css: [createSandbanks, createDeck, createHold, createGunDeck, createChamber],
 };
 
 /**
- * Where a level takes place. In story mode there should be a new place every
- * ten levels, see docs/level-layouts.md. The last CSS levels are still in the cove,
- * and minimal mode always is.
+ * Where a level takes place. In story mode there is a new place every ten
+ * levels, see docs/level-layouts.md. Minimal mode always is in the cove.
  */
 export function createPlace(
   mode: GameMode,

@@ -146,11 +146,13 @@ export function createDeck(): LevelPlace {
   return {
     html: HTML_PLATFORMS,
     css: CSS_PLATFORMS,
-    sides: {
-      size: scaled(9, 4.7),
-      html: scaled(HTML.left, 11.3),
-      css: scaled(CSS.left, 11.3),
-    },
+    sides: [
+      {
+        size: scaled(9, 4.7),
+        html: scaled(HTML.left, 11.3),
+        css: scaled(CSS.left, 11.3),
+      },
+    ],
     page: PAGE,
     build: (scene: Scene) => {
       scene.addChild(createScenery());

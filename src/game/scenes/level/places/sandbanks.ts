@@ -111,11 +111,13 @@ export function createSandbanks(): LevelPlace {
   return {
     html: HTML_PLATFORMS,
     css: CSS_PLATFORMS,
-    sides: {
-      size: scaled(8, 3.7),
-      html: scaled(HTML.left, 12.3),
-      css: scaled(CSS.left, 12.3),
-    },
+    sides: [
+      {
+        size: scaled(8, 3.7),
+        html: scaled(HTML.left, 12.3),
+        css: scaled(CSS.left, 12.3),
+      },
+    ],
     page: PAGE,
     build: (scene: Scene) => {
       scene.addChild(createScenery());

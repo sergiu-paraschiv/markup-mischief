@@ -8,7 +8,7 @@ import type { Arrangement, LevelPlace } from './LevelPlace';
 import {
   area,
   candle,
-  chain,
+  createBoardChains,
   createGround,
   createPorthole,
   createShipWall,
@@ -41,8 +41,6 @@ const createPlatforms = (floor: number): PlatformConfig => ({
 });
 
 const PAGE = new Vector(300, 256);
-/** How wide the board is, with its frame */
-const BOARD_WIDTH = (PAGE.width + 8) / TILE;
 
 /** The board is next to the platforms */
 const WIDE_BOARD = [15.7, 6.5] as const;
@@ -56,7 +54,7 @@ const isRoomUpright: TileTest = (x, y) =>
 
 function createScenery(
   isRoom: TileTest,
-  [x, y]: readonly [x: number, y: number],
+  board: readonly [x: number, y: number],
   ceiling: number
 ): Node2D {
   const width = (ROOM.right - ROOM.left) * TILE;
@@ -66,8 +64,7 @@ function createScenery(
     ...layer([
       ...createShipWall(isRoom),
       ...createGround(isRoom, () => true),
-      ...chain(x + 0.9, ceiling, y + 0.2),
-      ...chain(x + BOARD_WIDTH - 0.9, ceiling, y + 0.2),
+      ...createBoardChains(PAGE, board, ceiling),
       ...createPorthole(9.4, 7.5),
       ...createPorthole(9.4, 12.6),
       ...candle(3.5, 8.6),
@@ -99,11 +96,13 @@ export function createHold(): LevelPlace {
     html: createPlatforms(ROOM.html),
     css: createPlatforms(ROOM.css),
     platformLook: 'beam',
-    sides: {
-      size: scaled(ROOM.right - ROOM.left, 4.6),
-      html: scaled(ROOM.left, ROOM.html - 4.6),
-      css: scaled(ROOM.left, ROOM.css - 4.6),
-    },
+    sides: [
+      {
+        size: scaled(ROOM.right - ROOM.left, 4.6),
+        html: scaled(ROOM.left, ROOM.html - 4.6),
+        css: scaled(ROOM.left, ROOM.css - 4.6),
+      },
+    ],
     page: PAGE,
     adapt,
     build: (scene: Scene) => {

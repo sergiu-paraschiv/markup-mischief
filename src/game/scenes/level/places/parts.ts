@@ -1,5 +1,6 @@
 import { Vector } from '@engine/core';
 import { AnimatedSprite, Node2D, Sprite } from '@engine/elements';
+import type { Texture } from '@engine/loaders';
 import { StaticBody } from '@engine/physics';
 import type { AnyContext2D } from '@engine/utils';
 import { getScreenKind, type Rect, type ScreenKind } from '@game/screen';
@@ -95,6 +96,99 @@ export function chain(x: number, from: number, to: number): Sprite[] {
   }
   return parts;
 }
+
+/** Of the wall behind everything in a cave */
+export const CAVE_COLOR = '#453f52';
+
+/** A few stones in the wall, without the darker rock around them */
+function createStones(id: number): Texture {
+  const { data } = getAsset(ISLAND).tilemaps['Terrain'].get(id)!;
+  const stones = createTexture(TILE, TILE, context => {
+    context.drawImage(data, 0, 0);
+    const image = context.getImageData(0, 0, TILE, TILE);
+    const pixels = image.data;
+    const [red, green, blue] = [pixels[0], pixels[1], pixels[2]];
+    for (let i = 0; i < pixels.length; i += 4) {
+      const isRock =
+        pixels[i] === red && pixels[i + 1] === green && pixels[i + 2] === blue;
+      if (isRock) pixels[i + 3] = 0;
+    }
+    context.putImageData(image, 0, 0);
+  });
+  return createTexture(TILE, TILE, context => {
+    context.globalAlpha = 0.4;
+    context.drawImage(stones.data, 0, 0);
+  });
+}
+
+const flip = ({ data, width, height }: Texture): Texture =>
+  createTexture(width, height, context => {
+    context.translate(0, height);
+    context.scale(1, -1);
+    context.drawImage(data, 0, 0);
+  });
+
+/**
+ * No grass grows in caves: the ground is the ceiling, upside down.
+ *
+ * @param middle From there on down it is upside down
+ * @param bottom Where it ends
+ */
+export function createCaveRock(
+  isAir: TileTest,
+  middle: number,
+  bottom = SCENERY.bottom
+): Sprite[] {
+  const isRock: TileTest = (x, y) => !isAir(x, y);
+  const isRockFlipped: TileTest = (x, y) => isRock(x, -y);
+  const stones = [5, 6].map(createStones);
+  const terrain = getAsset(ISLAND).tilemaps['Terrain'];
+  const flipped = new Map<number, Texture>();
+  const rock: Sprite[] = [];
+  for (let y = SCENERY.top; y < bottom; y += 1) {
+    for (let x = SCENERY.left; x < SCENERY.right; x += 1) {
+      const add = (texture?: Texture) =>
+        rock.push(new Sprite(texture, scaled(x, y)));
+      if (isAir(x, y)) {
+        if ((x * 5 + y * 3) % 7 < 3) add(stones[(x + y) % 2]);
+      } else if (y >= middle) {
+        const id = getFittingTile(x, -y, isRockFlipped);
+        if (!flipped.has(id)) flipped.set(id, flip(terrain.get(id)!));
+        add(flipped.get(id));
+      } else {
+        add(terrain.get(getFittingTile(x, y, isRock)));
+      }
+    }
+  }
+  return rock;
+}
+
+/**
+ * What holds a solution board
+ *
+ * @param at The upper left corner of the board, in tiles
+ */
+export function createBoardChains(
+  page: Vector,
+  [x, y]: readonly [x: number, y: number],
+  ceiling: number
+): Sprite[] {
+  const width = (page.width + 8) / TILE;
+  return [
+    ...chain(x + 0.9, ceiling, y + 0.2),
+    ...chain(x + width - 0.9, ceiling, y + 0.2),
+  ];
+}
+
+/** Something precious that shines */
+export const treasure = (name: string, x: number, y: number) =>
+  animation(
+    'Pirate Treasure',
+    name,
+    Math.round(x * TILE) - 32,
+    Math.round(y * TILE) - 38,
+    0.4
+  );
 
 /** @param y What it stands on */
 export function candle(x: number, y: number): AnimatedSprite[] {
@@ -264,7 +358,7 @@ interface Floors {
   css: number;
 }
 /** Of the floor between them, in pixels. As thick as a beam looks. */
-const FLOOR_HEIGHT = 11;
+export const FLOOR_HEIGHT = 11;
 
 /** Invisible, so that nobody and nothing changes floors or leaves */
 export function createWallsOfFloors(floors: Floors): StaticBody[] {

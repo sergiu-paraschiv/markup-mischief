@@ -1,28 +1,23 @@
 import { Vector, type Scene } from '@engine/core';
-import { Node2D, Sprite } from '@engine/elements';
-import type { Texture } from '@engine/loaders';
-import { createTexture } from '@gui';
-import {
-  animation,
-  getAsset,
-  ISLAND,
-  piece,
-  TILE,
-} from '../../menu/island/pieces';
-import { getFittingTile, type TileTest } from '../../menu/island/terrain';
+import { Node2D } from '@engine/elements';
+import { piece, TILE } from '../../menu/island/pieces';
+import { type TileTest } from '../../menu/island/terrain';
 import type { PlatformConfig } from '../LevelData';
 import { makeEdgeWall } from '../walls';
 import type { Arrangement, LevelPlace } from './LevelPlace';
 import {
   area,
   candle,
+  CAVE_COLOR,
   chain,
+  createBoardChains,
+  createCaveRock,
   createEdges,
   createVariants,
   layer,
   scaled,
-  SCENERY,
   spot,
+  treasure,
 } from './parts';
 
 /** Everything here is in tiles, unless it says otherwise */
@@ -53,8 +48,6 @@ const PLATFORMS: PlatformConfig = {
 const HIGHEST = 11;
 
 const PAGE = new Vector(200, 210);
-/** How wide the board is, with its frame */
-const BOARD_WIDTH = (PAGE.width + 8) / TILE;
 
 /** The board is in a chamber of its own, next to the platforms */
 const isAirWide: TileTest = (x, y) =>
@@ -66,76 +59,8 @@ const isAirWide: TileTest = (x, y) =>
 const isAirUpright: TileTest = (x, y) =>
   y < CAVE.y && y >= 1 && x >= CAVE.left && x < CAVE.right;
 
-const WALL_COLOR = '#453f52';
-
-/** A few stones in the wall, without the darker rock around them */
-function createStones(id: number): Texture {
-  const { data } = getAsset(ISLAND).tilemaps['Terrain'].get(id)!;
-  const stones = createTexture(TILE, TILE, context => {
-    context.drawImage(data, 0, 0);
-    const image = context.getImageData(0, 0, TILE, TILE);
-    const pixels = image.data;
-    const [red, green, blue] = [pixels[0], pixels[1], pixels[2]];
-    for (let i = 0; i < pixels.length; i += 4) {
-      const isRock =
-        pixels[i] === red && pixels[i + 1] === green && pixels[i + 2] === blue;
-      if (isRock) pixels[i + 3] = 0;
-    }
-    context.putImageData(image, 0, 0);
-  });
-  return createTexture(TILE, TILE, context => {
-    context.globalAlpha = 0.4;
-    context.drawImage(stones.data, 0, 0);
-  });
-}
-
-const flip = ({ data, width, height }: Texture): Texture =>
-  createTexture(width, height, context => {
-    context.translate(0, height);
-    context.scale(1, -1);
-    context.drawImage(data, 0, 0);
-  });
-
-/** No grass grows here: the ground is the ceiling, upside down */
-function createRock(isAir: TileTest): Sprite[] {
-  const isRock: TileTest = (x, y) => !isAir(x, y);
-  const isRockFlipped: TileTest = (x, y) => isRock(x, -y);
-  const stones = [5, 6].map(createStones);
-  const terrain = getAsset(ISLAND).tilemaps['Terrain'];
-  const flipped = new Map<number, Texture>();
-  const rock: Sprite[] = [];
-  for (let y = SCENERY.top; y < SCENERY.bottom; y += 1) {
-    for (let x = SCENERY.left; x < SCENERY.right; x += 1) {
-      const add = (texture?: Texture) =>
-        rock.push(new Sprite(texture, scaled(x, y)));
-      if (isAir(x, y)) {
-        if ((x * 5 + y * 3) % 7 < 3) add(stones[(x + y) % 2]);
-      } else if (y > HIGHEST) {
-        const id = getFittingTile(x, -y, isRockFlipped);
-        if (!flipped.has(id)) flipped.set(id, flip(terrain.get(id)!));
-        add(flipped.get(id));
-      } else {
-        add(terrain.get(getFittingTile(x, y, isRock)));
-      }
-    }
-  }
-  return rock;
-}
-
 const diamond = (color: 'Blue' | 'Green' | 'Red', x: number, y: number) =>
-  animation(
-    'Pirate Treasure',
-    `${color} Diamond`,
-    Math.round(x * TILE) - 32,
-    Math.round(y * TILE) - 38,
-    0.4
-  );
-
-/** What holds a board whose upper left corner is there */
-const boardChains = (x: number, y: number, ceiling: number) => [
-  ...chain(x + 0.9, ceiling, y + 0.2),
-  ...chain(x + BOARD_WIDTH - 0.9, ceiling, y + 0.2),
-];
+  treasure(`${color} Diamond`, x, y);
 
 const WIDE_BOARD = [14.7, 6.9] as const;
 const UPRIGHT_BOARD = [5.25, 2.9] as const;
@@ -146,10 +71,10 @@ function createWideScenery(): Node2D {
     undefined,
     layer(
       [
-        ...createRock(isAirWide),
+        ...createCaveRock(isAirWide, HIGHEST + 1),
         ...chain(4.5, 8, HIGHEST),
         ...[7.5, 10, 13].flatMap(x => chain(x, 7, HIGHEST)),
-        ...boardChains(...WIDE_BOARD, 6),
+        ...createBoardChains(PAGE, WIDE_BOARD, 6),
         piece('openShell', 16.2 * TILE, ground),
         piece('roundBarrel', 17.6 * TILE, ground),
         ...[3.4, 14.6, 21.5].flatMap(x => candle(x, CAVE.y)),
@@ -159,7 +84,7 @@ function createWideScenery(): Node2D {
         diamond('Red', 13.9, 8.2),
         diamond('Blue', 14.1, 12.4),
       ],
-      WALL_COLOR
+      CAVE_COLOR
     )
   );
 }
@@ -169,16 +94,16 @@ function createUprightScenery(): Node2D {
     undefined,
     layer(
       [
-        ...createRock(isAirUpright),
+        ...createCaveRock(isAirUpright, HIGHEST + 1),
         ...[4.5, 7.5, 10, 13].flatMap(x => chain(x, 1, HIGHEST)),
-        ...boardChains(...UPRIGHT_BOARD, 1),
+        ...createBoardChains(PAGE, UPRIGHT_BOARD, 1),
         ...[3.4, 13.6].flatMap(x => candle(x, CAVE.y)),
         diamond('Blue', 3.6, 8.2),
         diamond('Blue', 3.5, 13.3),
         diamond('Green', 13.4, 5.6),
         diamond('Red', 3.7, 4.4),
       ],
-      WALL_COLOR
+      CAVE_COLOR
     )
   );
 }

@@ -8,7 +8,7 @@ import type { Arrangement, LevelPlace } from './LevelPlace';
 import {
   area,
   candle,
-  chain,
+  createBoardChains,
   createGround,
   createPorthole,
   createShipWall,
@@ -39,8 +39,6 @@ const createPlatforms = (floor: number, xs: number[]): PlatformConfig => ({
 });
 
 const PAGE = new Vector(300, 245);
-/** How wide the board is, with its frame */
-const BOARD_WIDTH = (PAGE.width + 8) / TILE;
 
 /** The guns are below the board, next to the platforms */
 const WIDE_BOARD = [2.6, 4.5] as const;
@@ -55,14 +53,6 @@ const UPRIGHT_BOARD = [14.2, -4.4] as const;
 const UPRIGHT_CEILING = -6;
 const isRoomUpright: TileTest = (x, y) =>
   y >= UPRIGHT_CEILING && y < ROOM.css && x >= ROOM.left && x < ROOM.right;
-
-const createBoardChains = (
-  [x, y]: readonly [x: number, y: number],
-  ceiling: number
-) => [
-  ...chain(x + 0.9, ceiling, y + 0.2),
-  ...chain(x + BOARD_WIDTH - 0.9, ceiling, y + 0.2),
-];
 
 /** The floor of the HTML. It looks like the platforms. */
 function createFloor(left: number): Node2D {
@@ -85,7 +75,7 @@ function createWideScenery(): Node2D {
     ...layer([
       ...createShipWall(isRoomWide),
       ...createGround(isAirWide, x => x > 0),
-      ...createBoardChains(WIDE_BOARD, ROOM.ceiling),
+      ...createBoardChains(PAGE, WIDE_BOARD, ROOM.ceiling),
       ...createPorthole(19.4, 5.6),
       ...createPorthole(19.4, 11.6),
       ...candle(12.3, ROOM.css),
@@ -107,7 +97,7 @@ function createUprightScenery(): Node2D {
     ...layer([
       ...createShipWall(isRoomUpright),
       ...createGround(isRoomUpright, () => true),
-      ...createBoardChains(UPRIGHT_BOARD, UPRIGHT_CEILING),
+      ...createBoardChains(PAGE, UPRIGHT_BOARD, UPRIGHT_CEILING),
       ...createPorthole(19.4, 5.6),
       ...createPorthole(19.4, 11.6),
       stand('cannon', 14),
@@ -138,11 +128,13 @@ export function createGunDeck(): LevelPlace {
     html: createPlatforms(ROOM.html, [13, 14, 13, 14]),
     css: createPlatforms(ROOM.css, [14, 13, 14, 13]),
     platformLook: 'beam',
-    sides: {
-      size: scaled(ROOM.right - ROOM.left, 5.6),
-      html: scaled(ROOM.left, ROOM.html - 5.6),
-      css: scaled(ROOM.left, ROOM.css - 5.6),
-    },
+    sides: [
+      {
+        size: scaled(ROOM.right - ROOM.left, 5.6),
+        html: scaled(ROOM.left, ROOM.html - 5.6),
+        css: scaled(ROOM.left, ROOM.css - 5.6),
+      },
+    ],
     page: PAGE,
     adapt,
     build: (scene: Scene) => {

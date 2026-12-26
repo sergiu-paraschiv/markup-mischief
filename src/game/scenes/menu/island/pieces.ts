@@ -74,6 +74,7 @@ const PIECES = {
   greenBottle: [SHIP, 'Other', 4],
   crate: [MERCHANT, 'Idle', 0],
   strongBarrel: [MERCHANT, 'Idle 2', 0],
+  goldChest: [MERCHANT, 'Idle 3', 0],
   cannon: [TRAPS, 'Idle', 0],
   cannonBall: [TRAPS, 'Ball', 0],
   shell: [TRAPS, 'Idle 2', 0],

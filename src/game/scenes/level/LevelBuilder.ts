@@ -1,4 +1,5 @@
 import { Scene, Vector } from '@engine/core';
+import type { Node2D } from '@engine/elements';
 import {
   Character,
   CaptainClownNose,
@@ -31,6 +32,8 @@ export class LevelBuilder {
   private levelData: LevelData;
   private htmlPlatformConfig: PlatformConfig;
   private cssPlatformConfig: PlatformConfig | undefined;
+  /** Everything the second character can touch, and that character */
+  private readonly cssSide: Node2D[] = [];
 
   constructor(
     scene: Scene,
@@ -47,12 +50,18 @@ export class LevelBuilder {
   /**
    * Builds the complete level including background, walls, platforms, tags, and player(s)
    */
-  build(): { player1: Character; player2?: Character } {
+  build(): { player1: Character; player2?: Character; cssSide: Node2D[] } {
     this.place.build(this.scene);
+    this.place.cssWalls?.forEach(wall => this.addToCssSide(wall));
     this.buildPlatforms();
     this.buildTags();
 
-    return this.buildPlayers();
+    return { ...this.buildPlayers(), cssSide: this.cssSide };
+  }
+
+  private addToCssSide(node: Node2D, depth?: number): void {
+    this.cssSide.push(node);
+    this.scene.addChild(node, depth);
   }
 
   private buildPlatforms(): void {
@@ -70,7 +79,7 @@ export class LevelBuilder {
     // Build CSS/right side platforms if in CSS mode
     if (this.cssPlatformConfig) {
       this.cssPlatformConfig.platforms.forEach(platform => {
-        this.scene.addChild(
+        this.addToCssSide(
           makePlatformWall(
             new Vector(32 * platform.x, 32 * platform.y),
             new Vector(32 * platform.width, 1),
@@ -102,7 +111,7 @@ export class LevelBuilder {
           this.cssPlatformConfig
         )
       );
-      this.scene.addChild(player2, PLAYER_DEPTH);
+      this.addToCssSide(player2, PLAYER_DEPTH);
       this.scene.addChild(player2.ghost, PLAYER_OUTLINE_DEPTH);
 
       return { player1, player2 };
@@ -140,7 +149,7 @@ export class LevelBuilder {
         );
 
       cssTags.forEach((tagText, index) => {
-        this.scene.addChild(
+        this.addToCssSide(
           makeTagTile(
             gridToPixel(cssPositions[index], this.cssPlatformConfig!),
             tagText,

@@ -110,7 +110,9 @@ export class GameUIManager {
   private pauseMenu?: FixedSizeLayoutFlex;
   private winMenu?: FixedSizeLayoutFlex;
   private trail?: StepTrail;
-  private playerSwitchButton?: PlayerSwitchButton;
+  /** One for each part of a side */
+  private playerSwitchButtons: PlayerSwitchButton[] = [];
+  private activePlayer: 'player1' | 'player2' = 'player1';
 
   // State
   private isPaused = false;
@@ -169,6 +171,7 @@ export class GameUIManager {
       this.createTrail(done, here);
     }
     this.arrangeControls();
+    this.setActivePlayer(this.activePlayer);
     for (const menu of [this.pauseMenu, this.winMenu]) {
       if (menu) this.arrangeMenu(menu);
     }
@@ -244,33 +247,24 @@ export class GameUIManager {
    * Creates the player switch buttons
    */
   private createPlayerSwitchButtons(): void {
-    const { sides } = this.place;
-    if (!sides) return;
-    const buttonText = new Text('Switch');
-    this.playerSwitchButton = new PlayerSwitchButton(
-      sides.css,
-      sides.size,
-      buttonText
+    this.playerSwitchButtons = (this.place.sides ?? []).map(
+      ({ size, css }) => new PlayerSwitchButton(css, size, new Text('Switch'))
     );
-    this.playerSwitchButton.action = () => {
-      if (this.onPlayerSwitch) {
-        this.onPlayerSwitch();
-      }
-    };
-
-    this.scene.addChild(this.playerSwitchButton);
+    for (const button of this.playerSwitchButtons) {
+      button.action = () => this.onPlayerSwitch?.();
+      this.scene.addChild(button);
+    }
     this.setActivePlayer('player1');
   }
 
   public setActivePlayer(activePlayer: 'player1' | 'player2') {
-    const { sides } = this.place;
-    if (!this.playerSwitchButton || !sides) {
-      return;
-    }
-    // It is over the other one's side
-    this.playerSwitchButton.moveTo(
-      activePlayer === 'player1' ? sides.css : sides.html
-    );
+    this.activePlayer = activePlayer;
+    const { cssShift = new Vector() } = this.arrangement;
+    this.playerSwitchButtons.forEach((button, i) => {
+      const { html, css } = this.place.sides![i];
+      // It is over the other one's side
+      button.moveTo(activePlayer === 'player1' ? css.add(cssShift) : html);
+    });
   }
 
   private createSolutionBoard(): void {

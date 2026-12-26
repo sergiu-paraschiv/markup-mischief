@@ -1,4 +1,5 @@
-import { Scene, Event } from '@engine/core';
+import { Scene, Event, Vector } from '@engine/core';
+import type { Node2D } from '@engine/elements';
 import { CharacterGrabEvent, Character, Player1 } from '@game/entities';
 import { TickEvent } from '@engine/renderer';
 import { KeyboardInputEvent, KeyAction } from '@engine/input';
@@ -33,6 +34,9 @@ export interface LevelOptions {
  */
 export default class GameLevelScene extends Scene {
   private readonly place: LevelPlace;
+  private cssSide: Node2D[] = [];
+  /** How far it is from where it was built */
+  private cssShift = new Vector();
   private kind = getScreenKind();
   private currentLevel: LevelData;
   private mode: GameMode;
@@ -81,8 +85,21 @@ export default class GameLevelScene extends Scene {
     if (kind !== this.kind) {
       this.kind = kind;
       this.place.adapt?.(kind);
+      this.moveCssSide();
       this.uiManager?.arrange(kind);
     }
+  }
+
+  /** On some screens it is somewhere else, with everything in it */
+  private moveCssSide(): void {
+    const { cssShift = new Vector() } = this.place.arrangements[this.kind];
+    const change = cssShift.sub(this.cssShift);
+    this.cssShift = cssShift;
+    if (change.x === 0 && change.y === 0) return;
+    for (const node of this.cssSide) {
+      node.position = node.position.add(change);
+    }
+    this.player2?.updateGhostPosition();
   }
 
   private async run() {
@@ -95,6 +112,8 @@ export default class GameLevelScene extends Scene {
     const players = levelBuilder.build();
     this.player1 = players.player1;
     this.player2 = players.player2;
+    this.cssSide = players.cssSide;
+    this.moveCssSide();
 
     // Set the active player (player1 by default)
     this.activePlayer = this.player1;

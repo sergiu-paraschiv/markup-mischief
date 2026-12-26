@@ -2,7 +2,7 @@
 
 Ten places for the levels, a new one every ten levels, **only in story mode**. Minimal mode keeps today's place for all levels. All of them use the art the game already has.
 
-**Built so far:** all five places for HTML: the jetty, the beach, the cave, the lookout and the temple, and four for CSS: the two sandbanks, the deck, the hold and the gun deck. They are in `src/game/scenes/level/places/`. The last one, the treasure chamber, is a picture from a prototype.
+**All ten are built.** They are in `src/game/scenes/level/places/`. The pictures here are from the prototype, so the game differs in details.
 
 ![All ten places, HTML on the left and CSS on the right](level-layouts/overview.png)
 
@@ -40,22 +40,21 @@ The places tell a journey: from the jetty over the island for HTML, then across 
 
 - **Space:** the tags of all 100 levels fit, both mixed up and in the right order. They would still fit if they were 1.7 times as big.
 - **Jumps:** every row can be reached from the one below, tried with the real physics of the game (70 jumps).
-- **The places built so far, in the game:** a whole level played by a test, turning a phone, and a WebKit from January 2021.
-- **Not checked for the treasure chamber:** playing a whole level, and older browsers.
+- **All ten places, in the game:** a whole level played by a test, turning a phone, and a WebKit from January 2021.
+- **Not checked:** a real phone.
 
 ## Phones
 
-Upright, the board moves above the platforms, and everything is about twice as big as today. This is drawn for three places so far.
+Upright, the board moves above the platforms, and everything is up to twice as big as today. The treasure chamber gains 44%: it has the most rows, and there the side of the CSS is below the other one. These are three of the places:
 
 ![Three places on an upright phone](level-layouts/phones-upright.png)
 
-On its side, a phone gains up to 36% in the first places. The last two CSS places are not bigger than today (3 to 4% smaller), and the buttons get crowded in some places.
+On its side, a phone gains up to 36% in the first places. The last two CSS places are not bigger than today (2 to 4% smaller), and the buttons get crowded in some places.
 
 ![Four places on a phone on its side](level-layouts/phones-sideways.png)
 
-Two things to solve when building them:
+Still to solve:
 
-- (Solved for the places built so far.) The tabs and the Menu button could move to the free space next to the level.
 - The game is meant to show bigger tags on phones, but that has no effect today: `Tag.ts` sets a scale that `HighResText` ignores. All places have room for it.
 
 ## Building them
@@ -67,7 +66,9 @@ Two things to solve when building them:
 - The places for CSS need two groups of platforms, `css` in `LevelPlace`, and `sides`: the areas one can press to switch to the other character. See `sandbanks.ts`.
 - `createGround()` draws the planks of the ship instead of rock where its second test says so, and `createMast()` makes a thick post. See `deck.ts`.
 - Rooms in the ship have `createShipWall()` behind them. With the two characters on different floors, the floor between them has to be a solid wall, because one can drop through platforms. `createWallsOfFloors()` makes it. See `hold.ts` and `gunDeck.ts`.
-- For the next place, take its platforms and scenery from `prototypes/level-layouts/`, and add it to `STORY_PLACES` in `index.ts` and to `PLACES` in `tests/game/level/places.spec.ts`.
-- CSS levels from 41 on keep today's place until theirs is ready.
+- In the treasure chamber the two sides are next to each other, but on an upright phone one is below the other. `cssShift` in the arrangement moves the platforms, tags and character of the CSS there, together with their walls (`cssWalls`). Turning the phone in the middle of a level keeps every tag where it is on its platform.
+- An area in `sides` can have several parts. In the chamber the board covers a corner of each side.
+- `createCaveRock()` draws rock without grass. The cave and the chamber use it.
+- A new place has to be in `STORY_PLACES` in `index.ts` and in `PLACES` in `tests/game/level/places.spec.ts`.
 
 To walk around in the places, see the [prototype](../prototypes/level-layouts/README.md).

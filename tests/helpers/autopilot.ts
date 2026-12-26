@@ -1,4 +1,4 @@
-import { Query } from '@engine/core';
+import { Query, Vector } from '@engine/core';
 import { Character, Tag } from '@game/entities';
 import { GameLevelScene } from '@game/scenes';
 import { getTagWidth } from '@src/game/scenes/level/LevelData';
@@ -29,14 +29,20 @@ export class Autopilot {
     const { position, dimensions } = this.player.collider;
     return position.x + dimensions.x / 2;
   }
-  private get config() {
-    const { html, css } = this.scene['place'];
-    const isSecond = this.player === this.scene['player2'];
-    return isSecond && css ? css : html;
+  /** Of the active character, where they are on this kind of screen */
+  private get myPlatforms() {
+    const { html, css, arrangements } = this.scene['place'];
+    if (!css || this.player !== this.scene['player2']) return html.platforms;
+    const { x, y } = arrangements[this.scene['kind']].cssShift ?? new Vector();
+    return css.platforms.map(platform => ({
+      ...platform,
+      x: platform.x + x / 32,
+      y: platform.y + y / 32,
+    }));
   }
   /** Platform rows count up from the bottom; -1 is the floor. */
   private rowAt(y: number) {
-    const [lowest] = this.config.platforms;
+    const [lowest] = this.myPlatforms;
     return Math.floor((lowest.y * 32 - y + 1) / 32);
   }
   private get row() {
@@ -55,7 +61,7 @@ export class Autopilot {
   }
 
   private get platforms() {
-    return this.config.platforms.map(({ x, y, width }) => ({
+    return this.myPlatforms.map(({ x, y, width }) => ({
       row: this.rowAt(y * 32),
       left: x * 32,
       right: (x + width) * 32,

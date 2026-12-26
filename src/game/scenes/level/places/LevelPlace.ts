@@ -1,5 +1,6 @@
 import type { Scene, Vector } from '@engine/core';
 import type { Node2D } from '@engine/elements';
+import type { StaticBody } from '@engine/physics';
 import type { PlatformLook } from '@game/entities';
 import type { Rect, ScreenKind } from '@game/screen';
 import type { PlatformConfig } from '../LevelData';
@@ -16,6 +17,11 @@ export interface Spot {
 export interface Arrangement {
   /** What must be visible */
   focus: Rect;
+  /**
+   * Moves the side of the CSS: its platforms, tags, walls and character. All
+   * other positions of that side are without it.
+   */
+  cssShift?: Vector;
   /** The upper left corner of the solution board */
   board: Vector;
   tabs: Spot;
@@ -40,9 +46,12 @@ export interface LevelPlace {
   css?: PlatformConfig;
   /**
    * Also only for levels with CSS: the area of each character, and where the
-   * two are. A press on the other one's area switches to that character.
+   * two are. A press on the other one's area switches to that character. An
+   * area can have several parts.
    */
-  sides?: { size: Vector; html: Vector; css: Vector };
+  sides?: { size: Vector; html: Vector; css: Vector }[];
+  /** What stops the second character, if `cssShift` moves that side */
+  cssWalls?: StaticBody[];
   /** By default planks */
   platformLook?: PlatformLook;
   /** The page on the solution board. All solutions must fit. */

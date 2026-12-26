@@ -247,7 +247,7 @@ describe('Two characters', () => {
   it('clicking the other half of the old place does the same', () => {
     DeviceSettings.getInstance().playStyle = 'minimal';
     const { scene } = play('css');
-    const area = ui(scene)['playerSwitchButton']!;
+    const [area] = ui(scene)['playerSwitchButtons'];
     expect(area.size).toEqual(new Vector(320, 220));
     expect(area.position.x).toBe(384);
     click(area);
@@ -601,7 +601,8 @@ describe('GameLevelScene', () => {
     );
   });
 
-  it('draws a whole CSS level, exactly', async () => {
+  it('draws a whole CSS level in minimal mode, exactly', async () => {
+    DeviceSettings.getInstance().playStyle = 'minimal';
     await expectGolden(
       play('css', 45, true, true).game.canvas,
       'game/level-css'

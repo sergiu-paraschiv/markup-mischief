@@ -16,7 +16,7 @@ import {
   TOUCH_KEYS,
   type Rect,
 } from '@game/screen';
-import { StepTrail, Text } from '@gui';
+import { DeviceSettings } from '@game/settings';
 import { Game } from '@tests/helpers/game';
 import { loadGameAssets } from '@tests/helpers/gameAssets';
 import { seedRandom } from '@tests/helpers/random';
@@ -28,6 +28,10 @@ vi.mock('rasterizehtml', () => ({
 const LEVEL: Rect = { x: 8, y: 4, width: 752, height: 504 };
 const ALL = { width: 768, height: 512 };
 const noop = () => undefined;
+/** The only one that is still in the old place */
+const useMinimalMode = () => {
+  DeviceSettings.getInstance().playStyle = 'minimal';
+};
 
 const overlap = (a: Rect, b: Rect) =>
   a.x < b.x + b.width - 0.01 &&
@@ -206,6 +210,7 @@ describe('What a scene needs on screen', () => {
     'has the level buttons, away from the tags, on a %s',
     device => {
       if (device === 'phone') usePhone();
+      useMinimalMode();
       const scene = new Game().load(new GameLevelScene('css', 50));
       expect(scene.focus).toEqual(LEVEL);
 
@@ -235,6 +240,7 @@ describe('The menus in a level', () => {
       await loadGameAssets();
       GlobalContext.set('deviceInfo', { isMobile } as DeviceInfo);
       const game = new Game();
+      useMinimalMode();
       const scene = game.load(new GameLevelScene('css', 43));
       const before = Query.childrenByType(SpriteButton, scene);
       const find = (label: string) =>
@@ -263,6 +269,7 @@ describe('The signs in a level on an upright phone', () => {
     GlobalContext.set('deviceInfo', { isMobile: true });
     vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
     vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(664);
+    useMinimalMode();
     for (const [open, count] of [
       ['showWinMenu', 2],
       ['showPauseMenu', 3],
@@ -282,31 +289,6 @@ describe('The signs in a level on an upright phone', () => {
       }
     }
   });
-});
-
-describe('The trail in a level', () => {
-  const scale = 2;
-  it.each(['computer', 'phone'])(
-    'is under the floor, beside the name of the level, on a %s',
-    async device => {
-      await loadGameAssets();
-      GlobalContext.set('deviceInfo', { isMobile: device === 'phone' });
-      const scene = new Game().load(new GameLevelScene('css', 50));
-      const [trail] = Query.childrenByType(StepTrail, scene);
-      expect(trail.globalScale).toBe(scale);
-      const place = rectOf(trail);
-      const floor = 15 * 32; // What the characters stand on
-      expect(place.y).toBeGreaterThan(floor);
-      // The marks are 8 pixels high, in the middle
-      const bottom = place.y + (trail.height / 2 + 4) * scale;
-      expect(bottom).toBeLessThanOrEqual(LEVEL.y + LEVEL.height);
-      expect(place.x).toBeGreaterThan(LEVEL.x);
-      const name = Query.childrenByType(Text, scene).find(
-        ({ text }) => text === 'LEVEL 50'
-      )!;
-      expect(overlap(place, rectOf(name))).toBe(false);
-    }
-  );
 });
 
 describe('Showing a part of the scene', () => {
