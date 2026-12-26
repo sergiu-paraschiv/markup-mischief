@@ -102,7 +102,8 @@ describe('Playing with the keyboard only', () => {
     expect(pilot.won).toBe(true);
   });
 
-  it('CSS level 1 needs both characters', () => {
+  it('CSS level 1 needs both characters in the old place, too', () => {
+    DeviceSettings.getInstance().playStyle = 'minimal';
     const { scene, pilot, game } = play('css');
     pilot.solve(['<a>', 'text', '</a>'], 'html', [4, 2, 0], 190);
     expect(pilot.won).toBe(false);
@@ -243,7 +244,8 @@ describe('Two characters', () => {
     expect(scene['activePlayer']).toBe(one);
   });
 
-  it('clicking the other half does the same', () => {
+  it('clicking the other half of the old place does the same', () => {
+    DeviceSettings.getInstance().playStyle = 'minimal';
     const { scene } = play('css');
     const area = ui(scene)['playerSwitchButton']!;
     expect(area.size).toEqual(new Vector(320, 220));
@@ -601,7 +603,7 @@ describe('GameLevelScene', () => {
 
   it('draws a whole CSS level, exactly', async () => {
     await expectGolden(
-      play('css', 5, true, true).game.canvas,
+      play('css', 45, true, true).game.canvas,
       'game/level-css'
     );
   });

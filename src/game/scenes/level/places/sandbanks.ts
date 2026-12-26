@@ -1,0 +1,149 @@
+import { Vector, type Scene } from '@engine/core';
+import { Node2D } from '@engine/elements';
+import {
+  animation,
+  ISLAND,
+  MERCHANT,
+  palm,
+  tile,
+  TILE,
+} from '../../menu/island/pieces';
+import type { TileTest } from '../../menu/island/terrain';
+import type { PlatformConfig } from '../LevelData';
+import { makeEdgeWall } from '../walls';
+import type { Arrangement, LevelPlace } from './LevelPlace';
+import {
+  area,
+  createEdges,
+  createGround,
+  createSky,
+  layer,
+  post,
+  scaled,
+  spot,
+} from './parts';
+
+/** Everything here is in tiles, unless it says otherwise */
+const GROUND = 16;
+const SEA_BED = 17;
+/** The captain comes to help, and has a sandbank for the CSS */
+const HTML = { left: 3, right: 11 };
+const CSS = { left: 14, right: 22 };
+/** Between them, with the board on it */
+const ROCK = { x: 12, y: 13 };
+
+const createPlatforms = (
+  platforms: PlatformConfig['platforms']
+): PlatformConfig => ({
+  platforms,
+  gridConfig: {
+    xMin: 0,
+    xMax: 7,
+    yMin: 0,
+    yMax: 2,
+    sectionWidth: TILE,
+    verticalSpacing: TILE,
+  },
+  playerStartGrid: { x: 4, y: 0 },
+});
+/** Stairs up to the board from both sides. The first ones are the lowest. */
+const HTML_PLATFORMS = createPlatforms([
+  { x: 3, y: 15, width: 8 },
+  { x: 3, y: 14, width: 7.5 },
+  { x: 3, y: 13, width: 7 },
+]);
+const CSS_PLATFORMS = createPlatforms([
+  { x: 14, y: 15, width: 8 },
+  { x: 14.5, y: 14, width: 7.5 },
+  { x: 15, y: 13, width: 7 },
+]);
+
+const PAGE = new Vector(300, 128);
+
+const isAir: TileTest = (x, y) => {
+  if (x === ROCK.x) return y < ROCK.y;
+  if (x >= HTML.right && x < CSS.left) return y < SEA_BED;
+  return y < (x < 1 ? 13 : x > 24 ? 12 : GROUND);
+};
+
+function createScenery(): Node2D {
+  const ground = GROUND * TILE;
+  return new Node2D(undefined, [
+    createSky(SEA_BED + 1),
+    ...layer([
+      ...palm('back', 2.4, ground, 6, 0.3),
+      ...palm('back', 21, ground, 6, 0.25),
+      ...post(ROCK.x + 0.3, 8, ROCK.y),
+    ]),
+    // Its surface is 50 pixels down in the picture
+    animation(
+      MERCHANT,
+      'Water',
+      HTML.right * TILE,
+      Math.round(16.4 * TILE) - 50,
+      0.3
+    ),
+    ...layer([
+      ...createGround(isAir),
+      // Spears, so that nobody wants to climb over it
+      tile(ISLAND, 'Objects', 5, ROCK.x * TILE, (ROCK.y - 1) * TILE),
+      ...palm('front', -0.8, 13 * TILE, 3, 0.4),
+      ...palm('front', 25.2, 12 * TILE, 3, 0.35),
+    ]),
+  ]);
+}
+
+const BOARD = scaled(7.7, 6.6);
+const WIDE_FOCUS = area(2.7, 6.3, 19.6, 11.3);
+const WIDE: Omit<Arrangement, 'controlScale' | 'menuScale'> = {
+  focus: WIDE_FOCUS,
+  board: BOARD,
+  tabs: spot(12.5, 10.95, [0.5, 0]),
+  menuButton: spot(21.9, 7, [1, 0]),
+  levelName: spot(22, 17.4, [1, 1]),
+  trail: { ...spot(3.1, 17.1, [0, 0.5]), width: 7.6 * TILE },
+  menuArea: WIDE_FOCUS,
+};
+const UPRIGHT_FOCUS = area(2.7, 5.3, 19.6, 14.8);
+
+/** The first place for two: everybody has a side, and the board is between */
+export function createSandbanks(): LevelPlace {
+  return {
+    html: HTML_PLATFORMS,
+    css: CSS_PLATFORMS,
+    sides: {
+      size: scaled(8, 3.7),
+      html: scaled(HTML.left, 12.3),
+      css: scaled(CSS.left, 12.3),
+    },
+    page: PAGE,
+    build: (scene: Scene) => {
+      scene.addChild(createScenery());
+      for (const { left, right } of [HTML, CSS]) {
+        createEdges(left, right, GROUND).forEach(edge => scene.addChild(edge));
+      }
+      scene.addChild(
+        makeEdgeWall(
+          scaled(HTML.left - 1, GROUND),
+          scaled(CSS.right - HTML.left + 2, 1)
+        )
+      );
+    },
+    arrangements: {
+      computer: { ...WIDE, controlScale: 1.35, menuScale: 1.35 },
+      sideways: { ...WIDE, controlScale: 1.7, menuScale: 1.6 },
+      // Both sides have to be on the screen, so everything is small there
+      upright: {
+        focus: UPRIGHT_FOCUS,
+        board: BOARD,
+        tabs: spot(3, 18.1, [0, 0]),
+        menuButton: spot(22, 18.2, [1, 0]),
+        levelName: spot(22, 6.45, [1, 1]),
+        trail: { ...spot(3, 17.55, [0, 0.5]), width: 12 * TILE },
+        controlScale: 2.4,
+        menuScale: 2.4,
+        menuArea: UPRIGHT_FOCUS,
+      },
+    },
+  };
+}

@@ -244,10 +244,12 @@ export class GameUIManager {
    * Creates the player switch buttons
    */
   private createPlayerSwitchButtons(): void {
+    const { sides } = this.place;
+    if (!sides) return;
     const buttonText = new Text('Switch');
     this.playerSwitchButton = new PlayerSwitchButton(
-      new Vector(34, 260),
-      new Vector(320, 220),
+      sides.css,
+      sides.size,
       buttonText
     );
     this.playerSwitchButton.action = () => {
@@ -261,14 +263,13 @@ export class GameUIManager {
   }
 
   public setActivePlayer(activePlayer: 'player1' | 'player2') {
-    if (!this.playerSwitchButton) {
+    const { sides } = this.place;
+    if (!this.playerSwitchButton || !sides) {
       return;
     }
-    if (activePlayer === 'player1') {
-      this.playerSwitchButton.position = new Vector(384, 260);
-    } else {
-      this.playerSwitchButton.position = new Vector(34, 260);
-    }
+    // It is over the other one's side
+    this.playerSwitchButton.position =
+      activePlayer === 'player1' ? sides.css : sides.html;
 
     this.playerSwitchButton.blur();
   }

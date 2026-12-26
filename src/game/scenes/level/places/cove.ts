@@ -67,6 +67,11 @@ export function createCove(mode: GameMode): LevelPlace {
   return {
     html: mode === 'html' ? HTML_PLATFORM_CONFIG : CSS_LEFT_PLATFORM_CONFIG,
     css: mode === 'css' ? CSS_RIGHT_PLATFORM_CONFIG : undefined,
+    sides: {
+      size: new Vector(320, 220),
+      html: new Vector(34, 260),
+      css: new Vector(384, 260),
+    },
     page: new Vector(300, 260),
     build: scene => {
       buildBackground(scene, mode);

@@ -38,6 +38,11 @@ export interface LevelPlace {
   html: PlatformConfig;
   /** Only for levels with CSS */
   css?: PlatformConfig;
+  /**
+   * Also only for levels with CSS: the area of each character, and where the
+   * two are. A press on the other one's area switches to that character.
+   */
+  sides?: { size: Vector; html: Vector; css: Vector };
   /** By default planks */
   platformLook?: PlatformLook;
   /** The page on the solution board. All solutions must fit. */
