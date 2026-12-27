@@ -122,7 +122,7 @@ function createUprightScenery(): Node2D {
   return new Node2D(undefined, [
     ...layer(
       [
-        ...createCaveRock(isAirUpright, 20, lower + 8),
+        ...createCaveRock(isAirUpright, 20, { bottom: lower + 8 }),
         ...[3.6, 8.4].flatMap(x => chain(x, UPRIGHT_CEILING, 8)),
         ...[8.6, 13.4].flatMap(x => chain(x, FLOOR, 8 + SHIFT.y)),
         ...[4.2, 6.8].flatMap(x => chain(x, FLOOR, ledge)),

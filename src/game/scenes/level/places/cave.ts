@@ -56,15 +56,21 @@ const isAirWide: TileTest = (x, y) =>
   x >= CAVE.left &&
   x < 22 &&
   y >= (x < 5 ? 8 : x < CAVE.right ? 7 : 6);
+/** A ledge for the captain, high above the platforms */
+const LEDGE = { left: 12, y: 7, height: 2 };
+const LEDGE_BOTTOM = LEDGE.y + LEDGE.height;
 /** The board is in a high shaft, above the platforms */
 const isAirUpright: TileTest = (x, y) =>
-  y < CAVE.y && y >= 1 && x >= CAVE.left && x < CAVE.right;
+  y < CAVE.y &&
+  y >= 1 &&
+  x >= CAVE.left &&
+  x < (y >= LEDGE.y && y < LEDGE_BOTTOM ? LEDGE.left : CAVE.right);
 
 const diamond = (color: 'Blue' | 'Green' | 'Red', x: number, y: number) =>
   treasure(`${color} Diamond`, x, y);
 
 const WIDE_BOARD = [14.7, 6.9] as const;
-const UPRIGHT_BOARD = [5.25, 2.9] as const;
+const UPRIGHT_BOARD = [3.15, 2.9] as const;
 
 function createWideScenery(): Node2D {
   const ground = CAVE.y * TILE;
@@ -76,13 +82,13 @@ function createWideScenery(): Node2D {
         ...chain(4.5, 8, HIGHEST),
         ...[7.5, 10, 13].flatMap(x => chain(x, 7, HIGHEST)),
         ...createBoardChains(PAGE, WIDE_BOARD, 6),
-        createShell(16.2, CAVE.y),
-        piece('roundBarrel', 17.6 * TILE, ground),
+        createShell(17.4, CAVE.y),
+        piece('roundBarrel', 18.8 * TILE, ground),
         ...[3.4, 14.6, 21.5].flatMap(x => candle(x, CAVE.y)),
         diamond('Blue', 3.5, 9.6),
         diamond('Blue', 3.5, 13.3),
         diamond('Green', 8.75, 8.4),
-        diamond('Red', 13.9, 8.2),
+        diamond('Red', 13.9, 9.3),
         diamond('Blue', 14.1, 12.4),
         createDrip(8.7, 7, CAVE.y),
         createDrip(6.1, 7, CAVE.y, 9),
@@ -97,14 +103,15 @@ function createUprightScenery(): Node2D {
     undefined,
     layer(
       [
-        ...createCaveRock(isAirUpright, HIGHEST + 1),
-        ...[4.5, 7.5, 10, 13].flatMap(x => chain(x, 1, HIGHEST)),
+        ...createCaveRock(isAirUpright, HIGHEST + 1, { ledge: LEDGE.y }),
+        ...[4.5, 7.5, 10].flatMap(x => chain(x, 1, HIGHEST)),
+        ...chain(13, LEDGE_BOTTOM, HIGHEST),
         ...createBoardChains(PAGE, UPRIGHT_BOARD, 1),
         ...[3.4, 13.6].flatMap(x => candle(x, CAVE.y)),
-        diamond('Blue', 3.6, 8.2),
+        diamond('Blue', 3.6, 10.2),
         diamond('Blue', 3.5, 13.3),
-        diamond('Green', 13.4, 5.6),
-        diamond('Red', 3.7, 4.4),
+        diamond('Green', 11.2, 8.4),
+        diamond('Red', 10.5, 5.2),
         createDrip(8.7, 1, CAVE.y),
         createDrip(12.6, 1, CAVE.y, 9),
       ],
@@ -117,11 +124,18 @@ const WIDE_FOCUS = area(2.9, 6.3, 18.9, 11.4);
 const WIDE: Omit<Arrangement, 'controlScale' | 'menuScale'> = {
   focus: WIDE_FOCUS,
   board: scaled(...WIDE_BOARD),
-  tabs: spot(18.07, 14.05, [0.5, 0]),
+  // The captain talks below the board
+  tabs: spot(14.55, 7.2, [1, 0]),
   menuButton: spot(21.4, 17.5, [1, 1]),
   levelName: spot(17.9, 17.5, [1, 1]),
   trail: { ...spot(3.3, 17.1, [0, 0.5]), width: 11 * TILE },
   menuArea: WIDE_FOCUS,
+};
+/** On the ground beside the platforms. The board is too low to talk above him. */
+const WIDE_CAPTAIN = {
+  x: 15.1 * TILE,
+  y: CAVE.y * TILE,
+  balloon: area(15.85, 13.85, 5.85, 2.05),
 };
 const UPRIGHT_FOCUS = area(2.6, 2, 11.8, 17.4);
 
@@ -145,8 +159,18 @@ export function createCave(): LevelPlace {
       );
     },
     arrangements: {
-      computer: { ...WIDE, controlScale: 1.4, menuScale: 1.4 },
-      sideways: { ...WIDE, controlScale: 1.7, menuScale: 1.6 },
+      computer: {
+        ...WIDE,
+        controlScale: 1.4,
+        menuScale: 1.4,
+        captain: { ...WIDE_CAPTAIN, scale: 1.4 },
+      },
+      sideways: {
+        ...WIDE,
+        controlScale: 1.7,
+        menuScale: 1.6,
+        captain: { ...WIDE_CAPTAIN, scale: 1.5 },
+      },
       upright: {
         focus: UPRIGHT_FOCUS,
         // Above the platforms
@@ -158,6 +182,12 @@ export function createCave(): LevelPlace {
         controlScale: 1.5,
         menuScale: 1.5,
         menuArea: UPRIGHT_FOCUS,
+        captain: {
+          x: 13.1 * TILE,
+          y: LEDGE.y * TILE,
+          balloon: area(9.95, 3, 4.15, 3),
+          scale: 1.5,
+        },
       },
     },
   };

@@ -16,15 +16,22 @@ export interface CaptainSpot {
   /** The middle of his feet */
   x: number;
   y: number;
-  /** Nothing else may be here. The tail hangs down to its lower edge. */
+  /**
+   * Nothing else may be here. If he is below it, the tail hangs down to its
+   * lower edge, and if he is beside it, the tail is at that side.
+   */
   balloon: Rect;
   /** How much bigger than their art the balloons are */
   scale: number;
+  /** What he stands behind. From his feet. */
+  cover?: Node2D;
 }
 
 /** The place of the feet in his pictures */
 const FEET = new Vector(48, 64);
 const HEIGHT = 28;
+/** Above his feet */
+const MOUTH = 11;
 /** What can be pressed. Fingers need more. */
 const getPressArea = () =>
   isPhone() ? new Vector(44, 44) : new Vector(28, 32);
@@ -105,6 +112,7 @@ export default class LevelCaptain extends Node2D {
   private readonly body: AnimatedSprite;
   private readonly button: AskButton;
   private spot: CaptainSpot;
+  private cover: Node2D | undefined;
 
   private line: string | undefined;
   private balloon: Node2D | undefined;
@@ -153,6 +161,9 @@ export default class LevelCaptain extends Node2D {
   public arrange(spot: CaptainSpot): void {
     this.spot = spot;
     this.position = new Vector(spot.x, spot.y);
+    this.cover?.remove();
+    this.cover = spot.cover;
+    if (spot.cover) this.addChild(spot.cover);
     this.showBalloon();
   }
 
@@ -284,21 +295,23 @@ export default class LevelCaptain extends Node2D {
 
     const { x, y, scale, balloon: area } = this.spot;
     const maxWidth = Math.floor(area.width / scale);
+    const right = area.x + area.width;
+    const tail = x < area.x ? 'left' : x > right ? 'right' : 'below';
     const balloon = new Balloon(new Vector(), this.line, {
       maxWidth,
       isBalanced: true,
+      tail,
     });
     const magnifier = new Magnifier(balloon, scale);
     const { width, height } = magnifier;
     // As near to the middle above him as there is space
-    const left = Math.round(
-      Math.min(Math.max(x - width / 2, area.x), area.x + area.width - width)
+    const left = Math.max(
+      Math.min(Math.round(x - width / 2), Math.floor(right - width)),
+      area.x
     );
-    magnifier.position = new Vector(
-      left - x,
-      Math.round(area.y + area.height - height) - y
-    );
-    balloon.pointTo((x - left) / scale);
+    const top = Math.round(area.y + area.height - height);
+    magnifier.position = new Vector(left - x, top - y);
+    balloon.pointTo((tail === 'below' ? x - left : y - MOUTH - top) / scale);
     magnifier.isVisible = !this._isQuiet;
     this.addChild(magnifier);
     this.balloon = magnifier;

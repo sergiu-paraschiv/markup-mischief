@@ -21,6 +21,7 @@ import {
   createHolder,
   createSky,
   layer,
+  onTopOf,
   post,
   scaled,
   spot,
@@ -162,7 +163,7 @@ export function createJetty(): LevelPlace {
         // There is no land for him, so he keeps a lookout from the board
         captain: {
           x: 8.2 * TILE,
-          y: UPRIGHT_BOARD.y,
+          y: onTopOf(UPRIGHT_BOARD),
           balloon: area(4, 4.1, 11.1, 1.93),
           scale: 1.5,
         },

@@ -30,6 +30,7 @@ import {
   createTemple,
   type LevelPlace,
 } from '@src/game/scenes/level/places';
+import { onTopOf } from '@src/game/scenes/level/places/parts';
 import PlayerSwitchButton from '@src/game/scenes/level/PlayerSwitchButton';
 import SolutionBoard from '@src/game/scenes/level/SolutionBoard';
 import { WinConditionChecker } from '@src/game/scenes/level/WinConditionChecker';
@@ -341,10 +342,14 @@ describe.each(EVERYWHERE)('The $name ($kind)', place => {
     const controls = [
       ...find(SpriteButton).filter(button => !isSwitch(button)),
       ...find(Sign),
-      ...find(SolutionBoard),
     ].map(rectOf);
-    // On the jetty there is also the captain
-    expect(controls).toHaveLength(name === 'jetty' ? 6 : 5);
+    // Its picture has an empty edge, and the captain can stand on it
+    const board = rectOf(find(SolutionBoard)[0]);
+    board.height -= onTopOf(board) - board.y;
+    board.y = onTopOf(board);
+    controls.push(board);
+    // One can ask the captain, who is only in the levels without CSS
+    expect(controls).toHaveLength(mode === 'html' ? 6 : 5);
     // The prize at the end of the trail has a lot of air around it
     const trail = rectOf(find(StepTrail)[0]);
     const line = { ...trail, y: trail.y + trail.height / 2 - 4, height: 8 };

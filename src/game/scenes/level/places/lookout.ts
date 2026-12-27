@@ -1,7 +1,15 @@
 import { Vector, type Scene } from '@engine/core';
-import { Node2D } from '@engine/elements';
+import { Node2D, Sprite } from '@engine/elements';
 import { createPlatformPicture } from '@game/entities';
-import { animation, ISLAND, palm, piece, TILE } from '../../menu/island/pieces';
+import { crop } from '@gui';
+import {
+  animation,
+  getAsset,
+  ISLAND,
+  palm,
+  piece,
+  TILE,
+} from '../../menu/island/pieces';
 import type { TileTest } from '../../menu/island/terrain';
 import type { PlatformConfig } from '../LevelData';
 import { makeEdgeWall } from '../walls';
@@ -14,6 +22,7 @@ import {
   createSky,
   createVariants,
   layer,
+  onTopOf,
   post,
   scaled,
   spot,
@@ -47,6 +56,28 @@ const PAGE = new Vector(300, 200);
 /** How wide the board is, with its frame */
 const BOARD_WIDTH = (PAGE.width + 8) / TILE;
 
+/** The mast with the flag. Everything is in pixels of its picture. */
+const MAST = {
+  x: 13.4 * TILE - 24,
+  center: 22,
+  height: 109,
+  /** The floor of the crow's nest, and its rim, which is in front of him */
+  floor: 70,
+  rim: { x: 7, y: 57, width: 31, height: 6 },
+};
+/** Where the captain stands on wide screens: up in the crow's nest */
+const NEST = 6.1 * TILE;
+
+/** The rim again, so that he is in the crow's nest and not in front of it */
+function createRim(): Node2D {
+  const { center, floor, rim } = MAST;
+  const { texture } = getAsset(`${ISLAND} Flag`).animations['Flag'].frames[0];
+  return new Sprite(
+    crop(texture, rim.x, rim.y, rim.width, rim.height),
+    new Vector(rim.x - center, rim.y - floor)
+  );
+}
+
 /** The top of a cliff, with the sea around it and a gorge in it */
 const createAirTest =
   (gorge: number): TileTest =>
@@ -62,8 +93,14 @@ const createAirTest =
  * @param gorge Where the gorge starts
  * @param board The upper left corner of the board
  * @param gulls How high they fly
+ * @param mast Where its picture ends. It gets longer to reach the ground.
  */
-function createScenery(gorge: number, board: Vector, gulls: number): Node2D {
+function createScenery(
+  gorge: number,
+  board: Vector,
+  gulls: number,
+  mast = LOOKOUT.y * TILE
+): Node2D {
   const { y } = LOOKOUT;
   const ground = y * TILE;
   const bridge = createPlatformPicture(3.5 * TILE, 'beam');
@@ -76,6 +113,7 @@ function createScenery(gorge: number, board: Vector, gulls: number): Node2D {
     createGulls(gulls),
     ...layer([
       ...palm('back', -1, ground, 3, 0.3),
+      ...post((MAST.x + MAST.center) / TILE - 0.22, Math.floor(mast / TILE), y),
       ...post(left + 0.5, top, y),
       ...post(left + BOARD_WIDTH - 1.1, top, y),
       ...createGround(createAirTest(gorge)),
@@ -84,7 +122,7 @@ function createScenery(gorge: number, board: Vector, gulls: number): Node2D {
       piece('strongBarrel', 16.4 * TILE, ground),
       piece('cannon', 17.9 * TILE, ground),
       piece('crate', 19.6 * TILE, ground),
-      animation(`${ISLAND} Flag`, 'Flag', 13.4 * TILE - 24, ground - 109, 0.8),
+      animation(`${ISLAND} Flag`, 'Flag', MAST.x, mast - MAST.height, 0.8),
     ]),
     bridge,
   ]);
@@ -99,16 +137,30 @@ const WIDE: Omit<Arrangement, 'controlScale' | 'menuScale' | 'trail'> = {
   levelName: spot(24.1, 12.6, [1, 1]),
   menuArea: WIDE_FOCUS,
 };
+const WIDE_CAPTAIN = {
+  x: MAST.x + MAST.center,
+  y: NEST,
+  balloon: area(3.3, 1.9, 10.9, 3.2),
+};
 const UPRIGHT_FOCUS = area(2.65, -2.55, 11.95, 16.8);
 const UPRIGHT_BOARD = scaled(3.8, -1.55);
+/** For the captain on the board */
+const UPRIGHT_SKY = 1.15;
 
 /** High above the sea. The board is wide, for lines from side to side. */
 export function createLookout(): LevelPlace {
   const { scenery, adapt } = createVariants(
-    () => createScenery(8, WIDE.board, 2.3),
+    () =>
+      createScenery(
+        8,
+        WIDE.board,
+        2.3,
+        Math.round(NEST) + MAST.height - MAST.floor
+      ),
     // Under the bridge there is only the Menu button
     () => createScenery(11, UPRIGHT_BOARD, 5)
   );
+  const cover = createRim();
   return {
     html: PLATFORMS,
     page: PAGE,
@@ -127,15 +179,17 @@ export function createLookout(): LevelPlace {
         trail: { ...spot(11.8, 12.15, [0, 0.5]), width: 9 * TILE },
         controlScale: 1.45,
         menuScale: 1.45,
+        captain: { ...WIDE_CAPTAIN, scale: 1.45, cover },
       },
       sideways: {
         ...WIDE,
         trail: { ...spot(11.8, 12.15, [0, 0.5]), width: 8 * TILE },
         controlScale: 1.9,
         menuScale: 1.7,
+        captain: { ...WIDE_CAPTAIN, scale: 1.7, cover },
       },
       upright: {
-        focus: UPRIGHT_FOCUS,
+        focus: area(2.65, -2.55 - UPRIGHT_SKY, 11.95, 16.8 + UPRIGHT_SKY),
         // Above the platforms
         board: UPRIGHT_BOARD,
         tabs: spot(2.9, 13, [0, 0]),
@@ -145,6 +199,12 @@ export function createLookout(): LevelPlace {
         controlScale: 1.5,
         menuScale: 1.5,
         menuArea: UPRIGHT_FOCUS,
+        captain: {
+          x: 4.6 * TILE,
+          y: onTopOf(UPRIGHT_BOARD),
+          balloon: area(5.35, -3.65, 5.4, 2.05),
+          scale: 1.5,
+        },
       },
     },
   };

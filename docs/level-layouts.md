@@ -75,7 +75,17 @@ It costs less than 0.1 ms per frame, and a WebKit from January 2021 shows as man
 
 ## The captain
 
-In story mode the captain guides the player. So far he is only on the jetty (HTML 1–10): on the land beside it, and on upright phones on top of the board, because there is no land in the picture. All his lines are in `captainLines.ts`, and `LevelCaptain.ts` decides when he says them:
+In story mode the captain guides the player through all HTML levels:
+
+| Place   | On a computer or a phone on its side | On an upright phone               |
+| ------- | ------------------------------------ | --------------------------------- |
+| Jetty   | On the land beside it                | On top of the board               |
+| Beach   | On the sand below the board          | On top of the board               |
+| Cave    | On the ground beside the platforms   | On a ledge of rock near the board |
+| Lookout | In the crow's nest below the flag    | On top of the board               |
+| Temple  | On the right pillar                  | On top of the board               |
+
+All his lines are in `captainLines.ts`, and `LevelCaptain.ts` decides when he says them:
 
 - In level 1 he explains walking, picking up and letting go, each when the player gets there. He says "space" or "GRAB", depending on the device.
 - At the start of the other levels he gives a tip.
@@ -83,7 +93,11 @@ In story mode the captain guides the player. So far he is only on the jetty (HTM
 - When nobody plays he tells up to three jokes, then he is silent until somebody does.
 - He is silent behind menus, and his balloons never cover anything. A test checks that every line fits on every kind of screen.
 
-Another place needs `captain` in its arrangements, and its levels need lines.
+Another place needs `captain` in its arrangements, and its levels need lines. If there is no room above him, his balloon can be beside him: then its tail is at that side. The CSS levels have no captain as a guide yet, because there he is the second character.
+
+## Several right orders
+
+Sometimes the same tags in another order are also correct HTML and look exactly the same, for example a link around a leaning word, or a leaning word around a link. All such orders win. They are the `alternativeSolutions` in `levels.json`, and a test compares their pictures pixel by pixel. What does not win although it looks the same is HTML that is wrong or makes no sense: empty paragraphs, a paragraph inside `<strong>`, or a list item directly inside another one.
 
 ## Building them
 

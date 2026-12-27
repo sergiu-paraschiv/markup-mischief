@@ -10,6 +10,7 @@ import { Balloon, Text } from '@gui';
 import {
   CAPTAIN_JOKES,
   CAPTAIN_LEVEL_LINES,
+  type LevelLines,
   type Words,
 } from '@src/game/scenes/level/captainLines';
 import type LevelCaptain from '@src/game/scenes/level/LevelCaptain';
@@ -87,13 +88,12 @@ function play(level = 2, draw = false, mode: GameMode = 'html') {
 }
 
 describe('Where the captain is', () => {
-  it('is in the first ten HTML levels, but only in story mode', () => {
+  it('is in all HTML levels, but only in story mode', () => {
     const isThere = (mode: GameMode, level: number) =>
       captainOf(new GameLevelScene(mode, level)) !== undefined;
-    for (let level = 1; level <= 10; level += 1) {
+    for (let level = 1; level <= 50; level += 1) {
       expect(isThere('html', level), `${level}`).toBe(true);
     }
-    expect(isThere('html', 11)).toBe(false);
     expect(isThere('css', 1)).toBe(false);
     DeviceSettings.getInstance().playStyle = 'minimal';
     expect(isThere('html', 1)).toBe(false);
@@ -116,6 +116,24 @@ describe('Where the captain is', () => {
     expect(captain.position).toEqual(position);
   });
 
+  it('is behind the rim of the crow’s nest, but only there', () => {
+    useScreen('sideways');
+    const { scene, captain, game } = play(31);
+    const { cover } = scene['place'].arrangements.sideways.captain!;
+    expect(cover).toBeDefined();
+    const { children } = captain;
+    expect(children.indexOf(cover!)).toBeGreaterThan(
+      children.indexOf(captain['body'])
+    );
+    useScreen('upright');
+    scene.adaptToScreen();
+    game.step();
+    expect(captain.children).not.toContain(cover);
+    useScreen('sideways');
+    scene.adaptToScreen();
+    expect(captain.children).toContain(cover);
+  });
+
   it('looks at the player', () => {
     useScreen('upright');
     const { scene, captain, pilot, game } = play();
@@ -131,17 +149,19 @@ describe('Where the captain is', () => {
 });
 
 describe('What the captain says', () => {
-  const all = [
+  /** In some levels, and the jokes */
+  const linesOf = (levels: LevelLines[]): string[] => [
     ...CAPTAIN_JOKES,
-    ...Object.values(CAPTAIN_LEVEL_LINES).flatMap(levels =>
-      Object.values(levels).flatMap(({ tips, lesson }) => [
-        ...tips,
-        ...Object.values(lesson ?? {}).flatMap((words: Words) =>
-          typeof words === 'string' ? [words] : Object.values(words)
-        ),
-      ])
-    ),
-  ] as string[];
+    ...levels.flatMap(({ tips, lesson }) => [
+      ...tips,
+      ...Object.values(lesson ?? {}).flatMap((words: Words) =>
+        typeof words === 'string' ? [words] : Object.values(words)
+      ),
+    ]),
+  ];
+  const all = linesOf(
+    Object.values(CAPTAIN_LEVEL_LINES).flatMap(Object.values)
+  );
 
   it('can be written in the font of the game', () => {
     const unknown = getGlyph('\u0000');
@@ -152,11 +172,19 @@ describe('What the captain says', () => {
     }
   });
 
-  it.each(KINDS)('has room beside everything else (%s)', kind => {
+  it.each(
+    [1, 11, 21, 31, 41].flatMap(first =>
+      KINDS.map(kind => [first, kind] as const)
+    )
+  )('has room beside everything else (from level %i, %s)', (first, kind) => {
     useScreen(kind);
-    const { captain, scene } = play();
+    const { captain, scene } = play(first);
     const { balloon: area } = scene['place'].arrangements[kind].captain!;
-    for (const line of all) {
+    const levels = Object.entries(LINES).filter(
+      ([level]) => +level >= first && +level < first + 10
+    );
+    expect(levels).toHaveLength(10);
+    for (const line of linesOf(levels.map(([, lines]) => lines))) {
       captain['say'](line);
       const { position, width, height } = captain['balloon'] as Node2D;
       expect(position.x, line).toBeGreaterThanOrEqual(area.x);

@@ -15,6 +15,7 @@ import {
   createSky,
   createVariants,
   layer,
+  onTopOf,
   post,
   scaled,
   spot,
@@ -65,7 +66,7 @@ const head = (id: 1 | 2 | 3, x: number, y: number) =>
   );
 
 /** @param board The upper left corner of the board */
-function createScenery(board: Vector, hasTotemPole: boolean): Node2D {
+function createScenery(board: Vector, isWide: boolean): Node2D {
   const top = Math.ceil(board.y / TILE) + 1;
   const left = board.x / TILE;
   return new Node2D(undefined, [
@@ -75,12 +76,13 @@ function createScenery(board: Vector, hasTotemPole: boolean): Node2D {
     ...layer([
       ...palm('back', 0.4, 14 * TILE, 3, 0.3),
       ...palm('back', 24.6, TEMPLE.y * TILE, 4, 0.25),
-      ...(hasTotemPole ? [createMast(8, 8.7, TEMPLE.y), head(1, 8, 8.8)] : []),
+      ...(isWide ? [createMast(8, 8.7, TEMPLE.y), head(1, 8, 8.8)] : []),
       ...post(left + 0.5, top, TEMPLE.y),
       ...post(left + BOARD_WIDTH - 1.1, top, TEMPLE.y),
       ...createGround(isAir),
       head(2, 2.5, PILLARS),
-      head(3, 13.5, PILLARS),
+      // On wide screens the captain stands there
+      ...(isWide ? [] : [head(3, 13.5, PILLARS)]),
       createFireflies(-2, 28, TEMPLE.y),
     ]),
   ]);
@@ -89,15 +91,23 @@ function createScenery(board: Vector, hasTotemPole: boolean): Node2D {
 const WIDE_FOCUS = area(1.8, 6.5, 22.4, 11.4);
 const WIDE: Omit<Arrangement, 'controlScale' | 'menuScale'> = {
   focus: WIDE_FOCUS,
-  board: scaled(14.2, 6.9),
-  tabs: spot(14.4, 15.4, [0, 0]),
-  menuButton: spot(23.8, 15.4, [1, 0]),
-  levelName: spot(23.8, 17.8, [1, 1]),
+  board: scaled(14.4, 6.9),
+  tabs: spot(14.5, 15.4, [0, 0]),
+  menuButton: spot(24, 15.4, [1, 0]),
+  levelName: spot(24, 17.8, [1, 1]),
   trail: { ...spot(2.2, 17.3, [0, 0.5]), width: 13 * TILE },
   menuArea: WIDE_FOCUS,
 };
+/** On the right pillar */
+const WIDE_CAPTAIN = {
+  x: 13.69 * TILE,
+  y: PILLARS * TILE,
+  balloon: area(2.2, 6.7, 12.1, 2.32),
+};
 const UPRIGHT_FOCUS = area(1.9, -0.55, 12.2, 19.5);
 const UPRIGHT_BOARD = scaled(3.2, 0.4);
+/** For the captain on the board */
+const UPRIGHT_SKY = 1.1;
 
 /** The golden skull is near: long rows for long levels, at dusk */
 export function createTemple(): LevelPlace {
@@ -120,10 +130,20 @@ export function createTemple(): LevelPlace {
       );
     },
     arrangements: {
-      computer: { ...WIDE, controlScale: 1.5, menuScale: 1.5 },
-      sideways: { ...WIDE, controlScale: 1.9, menuScale: 1.8 },
+      computer: {
+        ...WIDE,
+        controlScale: 1.5,
+        menuScale: 1.5,
+        captain: { ...WIDE_CAPTAIN, scale: 1.5 },
+      },
+      sideways: {
+        ...WIDE,
+        controlScale: 1.9,
+        menuScale: 1.8,
+        captain: { ...WIDE_CAPTAIN, scale: 1.7 },
+      },
       upright: {
-        focus: UPRIGHT_FOCUS,
+        focus: area(1.9, -0.55 - UPRIGHT_SKY, 12.2, 19.5 + UPRIGHT_SKY),
         // Above the platforms
         board: UPRIGHT_BOARD,
         tabs: spot(2.2, 17.7, [0, 0]),
@@ -133,6 +153,12 @@ export function createTemple(): LevelPlace {
         controlScale: 1.5,
         menuScale: 1.5,
         menuArea: UPRIGHT_FOCUS,
+        captain: {
+          x: 4 * TILE,
+          y: onTopOf(UPRIGHT_BOARD),
+          balloon: area(4.75, -1.6, 5.4, 1.95),
+          scale: 1.5,
+        },
       },
     },
   };

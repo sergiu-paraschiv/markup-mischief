@@ -13,6 +13,7 @@ import {
   createHolder,
   createSky,
   layer,
+  onTopOf,
   scaled,
   spot,
 } from './parts';
@@ -59,7 +60,7 @@ function createScenery(holder: Node2D): Node2D {
     ...layer([
       ...palm('back', 11, ground, 5, 0.3),
       ...palm('back', 10.2, ground, 2, 0.35),
-      ...palm('back', 19.6, ground, 6, 0.25),
+      ...palm('back', 19.6, ground, 5, 0.25),
       ...palm('back', 0.6, ground, 5, 0.3),
     ]),
     holder,
@@ -77,13 +78,23 @@ const WIDE_FOCUS = area(3.4, 7, 18.9, 10.7);
 const WIDE: Omit<Arrangement, 'controlScale' | 'menuScale'> = {
   focus: WIDE_FOCUS,
   board: scaled(4, 7.5),
-  tabs: spot(7.25, 12.6, [0.5, 0]),
-  menuButton: spot(10, 14.05, [1, 0]),
+  // Both are in the sky, because the captain talks below the board
+  tabs: spot(10.8, 7.6, [0, 0]),
+  menuButton: spot(22, 7.5, [1, 0]),
   levelName: spot(22, 17.5, [1, 1]),
   trail: { ...spot(4, 17.3, [0, 0.5]), width: 13 * TILE },
   menuArea: WIDE_FOCUS,
 };
+/** On the sand, below the board */
+const WIDE_CAPTAIN = {
+  x: 8.1 * TILE,
+  y: BEACH.y * TILE,
+  balloon: area(4, 12.75, 6.8, 2.25),
+};
 const UPRIGHT_FOCUS = area(10.65, 3.7, 11.7, 15.5);
+const UPRIGHT_BOARD = scaled(13.25, 4.6);
+/** There is a lot of space above the board, because upright phones are high */
+const UPRIGHT_SKY = 2.2;
 
 /** More room for tags and for the page than on the jetty */
 export function createBeach(): LevelPlace {
@@ -101,19 +112,36 @@ export function createBeach(): LevelPlace {
       );
     },
     arrangements: {
-      computer: { ...WIDE, controlScale: 1.35, menuScale: 1.35 },
-      sideways: { ...WIDE, controlScale: 1.8, menuScale: 1.6 },
+      computer: {
+        ...WIDE,
+        controlScale: 1.35,
+        menuScale: 1.35,
+        captain: { ...WIDE_CAPTAIN, scale: 1.35 },
+      },
+      sideways: {
+        ...WIDE,
+        controlScale: 1.8,
+        menuScale: 1.6,
+        captain: { ...WIDE_CAPTAIN, scale: 1.5 },
+      },
       upright: {
-        focus: UPRIGHT_FOCUS,
+        focus: area(10.65, 3.7 - UPRIGHT_SKY, 11.7, 15.5 + UPRIGHT_SKY),
         // Above the platforms
-        board: scaled(13.25, 4.6),
+        board: UPRIGHT_BOARD,
         tabs: spot(10.95, 18, [0, 0]),
         menuButton: spot(22.15, 17.7, [1, 0]),
-        levelName: spot(22.15, 4.5, [1, 1]),
+        levelName: spot(22.15, 4.6, [1, 1]),
         trail: { ...spot(10.95, 17.6, [0, 0.5]), width: 7 * TILE },
         controlScale: 1.5,
         menuScale: 1.5,
         menuArea: UPRIGHT_FOCUS,
+        // The sand is full of platforms there
+        captain: {
+          x: 14.6 * TILE,
+          y: onTopOf(UPRIGHT_BOARD),
+          balloon: area(10.95, 1.7, 11.1, 1.93),
+          scale: 1.5,
+        },
       },
     },
   };

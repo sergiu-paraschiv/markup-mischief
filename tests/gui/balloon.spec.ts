@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Vector } from '@engine/core';
-import { Balloon } from '@gui';
+import { Balloon, type Text } from '@gui';
 import { mount, setUpGui } from '@tests/helpers/gui';
 import { readRGBA } from '@tests/helpers/pixels';
 
@@ -62,6 +62,38 @@ describe('Balloon', () => {
     expect(findTip(balloon)[0]).toBe(5);
     balloon.pointTo(9999);
     expect(findTip(balloon)[1]).toBe(width - 6);
+  });
+
+  it.each(['left', 'right'] as const)('can have its tail %s', tail => {
+    const below = new Balloon(here(), 'Where to, my friend?');
+    const balloon = new Balloon(here(), 'Where to, my friend?', { tail });
+    const { width, height } = balloon;
+    expect([width, height]).toEqual([below.width + 5, below.height - 5]);
+    /** Where the tail ends, from the top */
+    const tip = () => {
+      const { texture } = balloon['picture'];
+      expect([texture.width, texture.height]).toEqual([width, height]);
+      const rgba = readRGBA(texture.toCanvas());
+      const x = tail === 'left' ? 0 : width - 1;
+      return Array.from({ length: height }, (_, y) => y).filter(
+        y => rgba[(y * width + x) * 4 + 3] > 0
+      );
+    };
+    balloon.pointTo(-50);
+    expect(tip()).toEqual([5, 6]);
+    balloon.pointTo(999);
+    expect(tip()).toEqual([height - 7, height - 6]);
+    // The words are in the balloon and not in its tail
+    const [, text] = balloon.children as Text[];
+    const left = tail === 'left' ? 5 : 0;
+    expect(text.position.x).toBeGreaterThan(left);
+    expect(text.position.x + text.width).toBeLessThan(left + width - 5);
+    // The tail takes some of the space
+    const narrow = new Balloon(here(), 'Where to, my friend?', {
+      tail,
+      maxWidth: 80,
+    });
+    expect(narrow.width).toBeLessThanOrEqual(80);
   });
 
   it.each(['pixel', 'crisp'] as const)(

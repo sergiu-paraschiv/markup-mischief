@@ -84,7 +84,7 @@ export const balloonsPage: Page = {
   id: 'balloons',
   name: 'Speech balloons',
   about:
-    'What somebody says. Longer texts get more lines. The tail points at who is speaking and leans to the middle.',
+    'What somebody says. Longer texts get more lines. The tail points at who is speaking and leans to the middle. It can also be at a side.',
   code: `const balloon = new Balloon(position, 'Where to?', { maxWidth: 80 })
 balloon.pointTo(12)   // from the left side of the balloon`,
   build: () => {
@@ -107,6 +107,10 @@ balloon.pointTo(12)   // from the left side of the balloon`,
         node: pointing('The coin marks the next one', 60, 66),
       },
       { caption: 'tail stays below', node: pointing('Out of reach', 999) },
+      {
+        caption: 'at the side',
+        node: new Balloon(here(), 'Over here!', { tail: 'left' }),
+      },
     ];
   },
 };

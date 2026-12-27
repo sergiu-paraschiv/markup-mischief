@@ -130,12 +130,13 @@ const flip = ({ data, width, height }: Texture): Texture =>
  * No grass grows in caves: the ground is the ceiling, upside down.
  *
  * @param middle From there on down it is upside down
- * @param bottom Where it ends
+ * @param options.bottom Where it ends
+ * @param options.ledge One more row that is upside down, further up
  */
 export function createCaveRock(
   isAir: TileTest,
   middle: number,
-  bottom = SCENERY.bottom
+  { bottom = SCENERY.bottom, ledge }: { bottom?: number; ledge?: number } = {}
 ): Sprite[] {
   const isRock: TileTest = (x, y) => !isAir(x, y);
   const isRockFlipped: TileTest = (x, y) => isRock(x, -y);
@@ -149,7 +150,7 @@ export function createCaveRock(
         rock.push(new Sprite(texture, scaled(x, y)));
       if (isAir(x, y)) {
         if ((x * 5 + y * 3) % 7 < 3) add(stones[(x + y) % 2]);
-      } else if (y >= middle) {
+      } else if (y >= middle || y === ledge) {
         const id = getFittingTile(x, -y, isRockFlipped);
         if (!flipped.has(id)) flipped.set(id, flip(terrain.get(id)!));
         add(flipped.get(id));
@@ -160,6 +161,9 @@ export function createCaveRock(
   }
   return rock;
 }
+
+/** Where somebody stands on a board: its picture has a thin empty edge */
+export const onTopOf = (board: Pick<Vector, 'y'>) => board.y + 5;
 
 /**
  * What holds a solution board
