@@ -9,8 +9,12 @@ import {
   Toy,
   ToyCannon,
   ToyChest,
+  ToyDoor,
   ToyFlag,
+  ToyHelm,
+  ToyShell,
 } from '@src/game/scenes/level/places/toys';
+import { Passing } from '@src/game/scenes/level/places/life';
 import { Autopilot } from '@tests/helpers/autopilot';
 import { Game } from '@tests/helpers/game';
 import { loadGameAssets } from '@tests/helpers/gameAssets';
@@ -22,6 +26,14 @@ vi.mock('rasterizehtml', () => ({
 }));
 
 const TILE = 32;
+const TYPES = {
+  ToyCannon,
+  ToyChest,
+  ToyDoor,
+  ToyFlag,
+  ToyHelm,
+  ToyShell,
+};
 const SCREENS = {
   computer: [1366, 768, false],
   sideways: [844, 390, true],
@@ -60,7 +72,7 @@ function play(
   );
   game.step(60);
   const pilot = new Autopilot(game, scene);
-  const get = <T extends Toy>(type: new (...args: never[]) => T) =>
+  const get = <T extends Toy>(type: new (...args: never[]) => T): T[] =>
     [...Query.childrenByType(type, scene)].sort(
       (a, b) => a.reach.x - b.reach.x
     );
@@ -115,22 +127,27 @@ function film(
 
 describe('What there is to play with', () => {
   it.each([
-    ['html', 1, 'computer', { chests: 1, flags: 0, cannons: 0 }],
-    ['html', 11, 'computer', { chests: 1, flags: 0, cannons: 0 }],
-    ['html', 31, 'computer', { chests: 0, flags: 1, cannons: 1 }],
-    ['html', 31, 'upright', { chests: 0, flags: 1, cannons: 1 }],
-    ['css', 11, 'computer', { chests: 0, flags: 1, cannons: 1 }],
-    ['css', 31, 'computer', { chests: 0, flags: 0, cannons: 2 }],
-    ['css', 31, 'upright', { chests: 0, flags: 0, cannons: 1 }],
-    ['css', 41, 'computer', { chests: 2, flags: 0, cannons: 0 }],
-    ['css', 41, 'upright', { chests: 2, flags: 0, cannons: 0 }],
+    ['html', 1, 'computer', ['ToyChest']],
+    ['html', 11, 'computer', ['ToyChest', 'ToyShell']],
+    ['html', 21, 'computer', ['ToyShell']],
+    ['html', 21, 'upright', ['ToyShell']],
+    ['html', 31, 'computer', ['ToyCannon', 'ToyFlag']],
+    ['html', 31, 'upright', ['ToyCannon', 'ToyFlag']],
+    ['css', 1, 'computer', ['ToyShell', 'ToyShell']],
+    ['css', 1, 'upright', ['ToyShell', 'ToyShell']],
+    ['css', 11, 'computer', ['ToyCannon', 'ToyFlag', 'ToyHelm']],
+    ['css', 21, 'computer', ['ToyDoor', 'ToyDoor']],
+    ['css', 21, 'upright', ['ToyDoor', 'ToyDoor']],
+    ['css', 31, 'computer', ['ToyCannon', 'ToyCannon']],
+    ['css', 31, 'upright', ['ToyCannon']],
+    ['css', 41, 'computer', ['ToyChest', 'ToyChest']],
+    ['css', 41, 'upright', ['ToyChest', 'ToyChest']],
   ] as const)('in %s level %i on a %s', (mode, level, screen, expected) => {
     const { get } = play(mode, level, { screen });
-    expect({
-      chests: get(ToyChest).length,
-      flags: get(ToyFlag).length,
-      cannons: get(ToyCannon).length,
-    }).toEqual(expected);
+    const names = Object.entries(TYPES).flatMap(([name, type]) =>
+      get<Toy>(type).map(() => name)
+    );
+    expect(names).toEqual(expected);
   });
 
   it('is nothing in minimal mode', () => {
@@ -295,6 +312,110 @@ describe('The cannon', () => {
       }
     }
   );
+});
+
+describe('The shell', () => {
+  it('throws its pearl, catches it, and shuts', async () => {
+    const { get, game } = play('css', 1, { draw: true });
+    const [, shell] = get(ToyShell);
+    shell.play();
+    await expectGolden(
+      film(game, [14.6, 13.6, 2, 2.6], [0, 8, 14, 20, 30, 42, 52, 60, 70, 90]),
+      'game/toy-shell'
+    );
+    expect(shell.isShut).toBe(true);
+    expect(shell['pearl'].isVisible).toBe(false);
+  });
+
+  it('can do it again only when it is shut, and opens by itself too', () => {
+    const { get, game } = play('html', 21);
+    const [shell] = get(ToyShell);
+    for (let i = 0; i < 2; i += 1) {
+      shell.play();
+      game.step(10);
+      const picture = shell['shell'];
+      shell.play();
+      expect(shell['shell']).toBe(picture);
+      game.step(100);
+      expect(shell.isShut).toBe(true);
+      expect(shell.children).toHaveLength(2);
+    }
+    const { currentFrame } = shell['shell'];
+    game.step(9 * 60);
+    expect(shell['shell'].currentFrame).not.toBe(currentFrame);
+  });
+});
+
+describe('The helm', () => {
+  it('spins, slower and slower, and the ship turns', async () => {
+    const { get, game } = play('css', 11, { draw: true });
+    const [helm] = get(ToyHelm);
+    helm.play();
+    await expectGolden(
+      film(game, [1.6, 11.6, 4.2, 4.6], [0, 4, 8, 12, 20, 40, 70, 100, 130]),
+      'game/toy-helm'
+    );
+    expect(helm.isTurning).toBe(false);
+  });
+
+  it('moves the sea and brings it back', () => {
+    const { get, game, scene } = play('css', 11);
+    const [helm] = get(ToyHelm);
+    const read = () =>
+      Query.childrenByType(Passing, scene).map(({ ahead }) => ahead);
+    expect(Math.max(...read())).toBe(0);
+    helm.play();
+    game.step(20);
+    const some = Math.max(...read());
+    expect(some).toBeGreaterThan(5);
+    expect(some).toBeLessThan(90);
+    // It can turn back on the way
+    helm.play();
+    game.step(5);
+    expect(Math.max(...read())).toBeLessThan(some);
+    game.step(120);
+    expect(Math.max(...read())).toBe(0);
+    helm.play();
+    game.step(120);
+    expect(Math.max(...read())).toBe(90);
+    expect(helm.isTurning).toBe(false);
+    expect(helm.children).toHaveLength(1);
+  });
+});
+
+describe('The door', () => {
+  it('opens, somebody looks out, and it closes', async () => {
+    const { get, game } = play('css', 21, { draw: true });
+    const [door] = get(ToyDoor);
+    const area = [door.reach.x / TILE - 0.6, 9.2, 2.5, 2];
+    door.play();
+    expect(door.isOpen).toBe(true);
+    await expectGolden(
+      film(game, area, [0, 10, 20, 40, 60, 120, 220, 285, 330]),
+      'game/toy-door-open'
+    );
+    door.play();
+    expect(door.isOpen).toBe(false);
+    await expectGolden(
+      film(game, area, [0, 10, 20, 40]),
+      'game/toy-door-close'
+    );
+  });
+
+  it('is there for both characters, each on the own floor', () => {
+    const { get, game, pilot } = play('css', 21);
+    const [upper, lower] = get(ToyDoor).sort((a, b) => a.reach.y - b.reach.y);
+    const middle = upper.reach.x + upper.reach.width / 2;
+    pilot.climbTo(-1);
+    pilot.walkTo(middle);
+    game.tap(' ');
+    expect([upper.isOpen, lower.isOpen]).toEqual([true, false]);
+    game.tap('Shift');
+    pilot.climbTo(-1);
+    pilot.walkTo(middle);
+    game.tap(' ');
+    expect([upper.isOpen, lower.isOpen]).toEqual([true, true]);
+  });
 });
 
 describe('Playing with it', () => {

@@ -69,7 +69,9 @@ function createStreak(): Texture {
 }
 
 /** Goes along to the left, and starts again on the right */
-class Passing extends Living {
+export class Passing extends Living {
+  /** Pixels it is further on its way than by itself */
+  public ahead = 0;
   private readonly starts: number[];
 
   constructor(
@@ -86,18 +88,14 @@ class Passing extends Living {
     const way = WIDTH + 10 * TILE;
     const start = LEFT - 10 * TILE;
     this.parts.forEach((part, i) => {
-      const x = this.starts[i] - start - this.speed * this.seconds;
+      const x = this.starts[i] - start - this.speed * this.seconds - this.ahead;
       part.position = new Vector(start + wrap(x, way), part.ownPosition.y);
     });
   }
 }
 
-/**
- * What shines on the far water
- *
- * @param speed Of a ship that looks at it, in pixels per second
- */
-export function createGlitter(speed = 0): Node2D[] {
+/** What shines on the far water */
+function createLights(): Node2D[] {
   const streak = createStreak();
   const parts: Node2D[] = [-600, -190, 70, 420, 880, 1250].map(
     x => new Sprite(streak, new Vector(x, HORIZON + 4))
@@ -119,8 +117,18 @@ export function createGlitter(speed = 0): Node2D[] {
   ] as const) {
     parts.push(animation(`${ISLAND} Water Reflect`, size, x, HORIZON + y));
   }
-  return speed ? [new Passing(parts, speed)] : parts;
+  return parts;
 }
+
+/**
+ * What shines on the far water
+ *
+ * @param speed Of a ship that looks at it, in pixels per second
+ */
+export const createGlitter = (speed = 0): Node2D[] =>
+  speed ? [createPassingGlitter(speed)] : createLights();
+export const createPassingGlitter = (speed: number) =>
+  new Passing(createLights(), speed);
 
 /** Light in the near water. `y` is its surface. */
 export const createShimmer = (y: number, ...xs: number[]) =>

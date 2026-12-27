@@ -5,7 +5,7 @@ import type { TileTest } from '../../menu/island/terrain';
 import type { PlatformConfig } from '../LevelData';
 import { makeEdgeWall } from '../walls';
 import type { Arrangement, LevelPlace } from './LevelPlace';
-import { createGlitter, createGulls, createShell } from './life';
+import { createGlitter, createGulls } from './life';
 import {
   area,
   createEdges,
@@ -17,7 +17,7 @@ import {
   scaled,
   spot,
 } from './parts';
-import { ToyChest } from './toys';
+import { ToyChest, ToyShell } from './toys';
 
 /** Everything here is in tiles, unless it says otherwise */
 const BEACH = { left: 11, right: 22, y: 16 };
@@ -64,7 +64,7 @@ function createScenery(holder: Node2D): Node2D {
       ...createGround(isAir),
       ...palm('front', 2.4, ground, 3, 0.4),
       new ToyChest(5.8, BEACH.y, true),
-      createShell(10.4, BEACH.y),
+      new ToyShell(10.4, BEACH.y),
       ...palm('front', 24.6, 10 * TILE, 2, 0.35),
     ]),
   ]);

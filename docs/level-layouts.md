@@ -82,6 +82,9 @@ Only in story mode, and nothing of it changes anything for the tags. See `places
 | Chest  | Jetty, beach, chamber   | Opens and closes. A coin jumps when it opens.                                                                     |
 | Flag   | Lookout, deck           | Goes down to the crow's nest and up again                                                                         |
 | Cannon | Lookout, deck, gun deck | Fires a ball into the sea, or at the wall on upright phones. The one that points at the teacher only makes smoke. |
+| Shell  | Sandbanks, beach, cave  | Throws its pearl up, catches it and shuts. It still opens by itself now and then.                                 |
+| Wheel  | Deck                    | Spins, slower and slower, and the light on the sea passes by as the ship turns. The next time, it turns back.     |
+| Door   | Hold, one on each floor | Opens and closes. In the dark, somebody looks around.                                                             |
 
 - A click or a tap on it is enough, also where nobody can walk to.
 - Next to it, the key that picks up tags works too, but tags always come first.

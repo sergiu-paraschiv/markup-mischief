@@ -15,10 +15,12 @@ import {
   ISLAND,
   MERCHANT,
   PIECE,
+  SHIP,
   TILE,
   TRAPS,
 } from '../../menu/island/pieces';
-import { createSparkle, Living } from './life';
+import { wrap } from '../../menu/island/Sky';
+import { createHelm, createShell, createSparkle, Living } from './life';
 import { scaled, SCENERY } from './parts';
 
 /*
@@ -341,5 +343,260 @@ export class ToyCannon extends Toy {
       }
     }
     return false;
+  }
+}
+
+// Shell
+
+/** Where the pearl is in pictures of the open shell, in pixels */
+const PEARL = { x: 55, y: 47 };
+/** The pearl jumps out of the shell, which shuts when it is back */
+const TOSS = { start: 0.25, end: 1.15, gravity: 420 };
+
+/** The same picture without the pearl, which is the only grey thing in it */
+function withoutPearl({ data, width, height }: Texture): Texture {
+  return createTexture(width, height, context => {
+    context.drawImage(data, 0, 0);
+    const pixels = context.getImageData(0, 0, width, height);
+    const rgba = pixels.data;
+    for (let i = 0; i < rgba.length; i += 4) {
+      const [r, g, b] = [rgba[i], rgba[i + 1], rgba[i + 2]];
+      if (r > 120 && Math.max(r, g, b) - Math.min(r, g, b) < 24) {
+        // The dark inside of the shell
+        [rgba[i], rgba[i + 1], rgba[i + 2]] = [51, 50, 61];
+      }
+    }
+    context.putImageData(pixels, 0, 0);
+  });
+}
+
+export class ToyShell extends Toy {
+  private shell: AnimatedSprite;
+  private readonly pearl: Sprite;
+  private openedAt: number | undefined;
+
+  /** @param rest Seconds until it opens by itself, to have a look */
+  constructor(
+    private readonly x: number,
+    private readonly y: number,
+    private readonly rest?: number
+  ) {
+    const feet = scaled(x, y);
+    super({ x: feet.x - 22, y: feet.y - 28, width: 44, height: 28 });
+    this.shell = createShell(x, y, rest);
+    this.pearl = new Sprite(
+      getAsset(TRAPS).animations['Pearl'].frames[0].texture
+    );
+    this.pearl.isVisible = false;
+    this.addChild(this.shell);
+    this.addChild(this.pearl);
+  }
+
+  public get isShut(): boolean {
+    return this.openedAt === undefined;
+  }
+
+  public override play(): void {
+    if (!this.isShut) return;
+    this.openedAt = this.seconds;
+    this.replaceShell(this.createToss());
+  }
+
+  private replaceShell(shell: AnimatedSprite): void {
+    this.shell.remove();
+    this.shell = shell;
+    this.addChild(shell);
+    // The pearl is in front of it
+    this.pearl.remove();
+    this.addChild(this.pearl);
+  }
+
+  private createToss(): AnimatedSprite {
+    const { animations } = getAsset(TRAPS);
+    const opening = animations['Open '].frames.slice(1);
+    const biting = animations['Bite'].frames.slice(3);
+    const each = 100;
+    const open = opening.map(({ texture }, i) => ({
+      // It has the pearl until it throws it
+      texture: i * each < TOSS.start * 1000 ? texture : withoutPearl(texture),
+      duration: each,
+    }));
+    open[open.length - 1].duration = TOSS.end * 1000 - (open.length - 1) * each;
+    const frames = [
+      ...open,
+      ...biting.map(({ texture }) => ({ texture, duration: each })),
+    ];
+    return new AnimatedSprite(
+      {
+        ...animations['Bite'],
+        frames,
+        duration: frames.reduce((sum, { duration }) => sum + duration, 0),
+        repeat: AnimationRepeat.Once,
+      },
+      this.shell.ownPosition
+    );
+  }
+
+  protected override live(): void {
+    if (this.openedAt === undefined) return;
+    const time = this.seconds - this.openedAt;
+    this.pearl.isVisible = time >= TOSS.start && time < TOSS.end;
+    if (this.pearl.isVisible) {
+      const [up, down] = [time - TOSS.start, TOSS.end - time];
+      const { x, y } = this.shell.ownPosition;
+      this.pearl.position = new Vector(
+        x + PEARL.x - PIECE.center,
+        Math.round(y + PEARL.y - (TOSS.gravity * up * down) / 2) - 48
+      );
+    } else if (time > TOSS.end + 0.3) {
+      this.openedAt = undefined;
+      this.replaceShell(createShell(this.x, this.y, this.rest));
+    }
+  }
+}
+
+// Helm
+
+/** To turn it from one side to the other */
+const HELM_SECONDS = 1.8;
+/** In pictures of the wheel, of which four are one spoke */
+const HELM_TURNS = 40;
+
+export class ToyHelm extends Toy {
+  private helm: AnimatedSprite | undefined;
+  private readonly frames: Texture[];
+  /** From 0 to 1, where it is and where it goes to */
+  private course = 0;
+  private target = 0;
+  private start = { seconds: 0, course: 0 };
+
+  /** @param onTurn Gets where it is, from 0 to 1 */
+  constructor(
+    private readonly x: number,
+    private readonly y: number,
+    private readonly onTurn: (course: number) => void
+  ) {
+    const feet = scaled(x, y);
+    super({ x: feet.x - 20, y: feet.y - 36, width: 40, height: 36 });
+    this.frames = getAsset(`${ISLAND} Ship Helm`).animations['Turn'].frames.map(
+      ({ texture }) => texture
+    );
+    this.rest();
+  }
+
+  public get isTurning(): boolean {
+    return !this.helm;
+  }
+
+  /** Another time, it turns back */
+  public override play(): void {
+    this.target = 1 - this.target;
+    this.start = { seconds: this.seconds, course: this.course };
+    this.helm?.remove();
+    this.helm = undefined;
+  }
+
+  private rest(): void {
+    this.helm = createHelm(this.x, this.y);
+    this.addChild(this.helm);
+  }
+
+  protected override live(): void {
+    if (!this.isTurning) return;
+    const { seconds, course } = this.start;
+    const left = Math.max(1 - (this.seconds - seconds) / HELM_SECONDS, 0);
+    // Slower and slower
+    this.course = this.target + (course - this.target) * left * left;
+    this.onTurn(this.course);
+    if (left === 0) this.rest();
+  }
+
+  override draw(context: AnyContext2D): void {
+    if (!this.isTurning) return;
+    const frame = Math.round(this.course * HELM_TURNS) % this.frames.length;
+    const { x, y } = scaled(this.x, this.y);
+    context.drawImage(
+      this.frames[frame].data,
+      Math.round(x) - 32,
+      Math.round(y) - 49
+    );
+  }
+}
+
+// Door
+
+/** The middle of what one sees of the dark room, from the middle of the door */
+const EYES = { x: 6, y: -16 };
+const LOOKS = [0, -1, -1, 0, 1, 0, 1, 1];
+
+export class ToyDoor extends Toy {
+  private door: AnimatedSprite;
+  /** Keeps the door behind the eyes */
+  private readonly frame = new Node2D();
+  private openedAt: number | undefined;
+
+  /** @param x Its middle */
+  constructor(
+    x: number,
+    private readonly y: number
+  ) {
+    const feet = scaled(x, y);
+    super(
+      { x: feet.x - 20, y: feet.y - 49, width: 41, height: 49 },
+      { x: feet.x - 16, y: feet.y - TILE, width: 32, height: TILE }
+    );
+    this.door = this.show('Openning');
+    this.door.stop();
+    this.addChild(this.frame);
+    this.addChild(new Eyes(this));
+  }
+
+  public get isOpen(): boolean {
+    return this.openedAt !== undefined;
+  }
+
+  public override play(): void {
+    this.openedAt = this.isOpen ? undefined : this.seconds;
+    this.door.remove();
+    this.door = this.show(this.isOpen ? 'Openning' : 'Closing');
+  }
+
+  private show(name: 'Openning' | 'Closing'): AnimatedSprite {
+    const { x, y, height } = this.reach;
+    const door = playOnce(
+      SHIP,
+      name,
+      x + 20 - PIECE.center,
+      y + height - PIECE.feet
+    );
+    this.frame.addChild(door);
+    return door;
+  }
+
+  /** Somebody is in there */
+  public drawEyes(context: AnyContext2D): void {
+    if (this.openedAt === undefined) return;
+    const time = this.seconds - this.openedAt - 0.9;
+    // Now and then, they blink
+    if (time < 0 || wrap(time, 2.7) > 2.55) return;
+    const x = Math.round(this.reach.x) + 20 + EYES.x;
+    const y = Math.round(this.y * TILE) + EYES.y;
+    const look = LOOKS[Math.floor(time / 0.9) % LOOKS.length];
+    for (const left of [x - 5, x + 2]) {
+      context.fillStyle = '#fffbe8';
+      context.fillRect(left, y, 3, 4);
+      context.fillStyle = '#33323d';
+      context.fillRect(left + 1 + look, y + 1, 1, 2);
+    }
+  }
+}
+
+class Eyes extends Node2D {
+  constructor(private readonly door: ToyDoor) {
+    super();
+  }
+
+  override draw(context: AnyContext2D): void {
+    this.door.drawEyes(context);
   }
 }

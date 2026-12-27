@@ -26,6 +26,7 @@ import {
   scaled,
   spot,
 } from './parts';
+import { ToyShell } from './toys';
 
 /** Everything here is in tiles, unless it says otherwise */
 const GROUND = 16;
@@ -111,6 +112,9 @@ function createScenery(isWide: boolean): Node2D {
     ...createShimmer(WATER, 10.2, 12.4),
     ...layer([
       ...createGround(isAir),
+      // One on each side
+      new ToyShell(9.6, GROUND, 11),
+      new ToyShell(15.6, GROUND, 14),
       // Spears, so that nobody wants to climb over it
       tile(ISLAND, 'Objects', 5, ROCK.x * TILE, (ROCK.y - 1) * TILE),
       ...palm('front', -0.8, 13 * TILE, 3, 0.4),

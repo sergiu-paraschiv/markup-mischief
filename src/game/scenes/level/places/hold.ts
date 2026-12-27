@@ -20,6 +20,7 @@ import {
   scaled,
   spot,
 } from './parts';
+import { ToyDoor } from './toys';
 
 /** Everything here is in tiles, unless it says otherwise */
 const ROOM = { left: 3, right: 15, ceiling: 4, html: 11, css: 16 };
@@ -71,6 +72,9 @@ function createScenery(
       ...createSwingingChains(ceiling, ...chains),
       ...createPorthole(9.4, 7.5),
       ...createPorthole(9.4, 12.6),
+      // One on each floor
+      new ToyDoor(13.5, ROOM.html),
+      new ToyDoor(13.5, ROOM.css),
       createDust(9.4, 7.5),
       createDust(9.4, 12.6),
       ...candle(3.5, 8.6),

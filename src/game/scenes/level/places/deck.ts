@@ -6,7 +6,7 @@ import type { TileTest } from '../../menu/island/terrain';
 import type { PlatformConfig } from '../LevelData';
 import { makeEdgeWall } from '../walls';
 import type { Arrangement, LevelPlace } from './LevelPlace';
-import { createGlitter, createGulls, createHelm } from './life';
+import { createGulls, createPassingGlitter } from './life';
 import {
   area,
   createEdges,
@@ -19,7 +19,7 @@ import {
   SCENERY,
   spot,
 } from './parts';
-import { ToyCannon, ToyFlag, type Shot } from './toys';
+import { ToyCannon, ToyFlag, ToyHelm, type Shot } from './toys';
 
 /** Everything here is in tiles, unless it says otherwise */
 const DECK = 16;
@@ -104,13 +104,17 @@ const SHOT: Shot = {
   effect: 'splash',
 };
 
+/** Pixels that the far sea moves when somebody turns the wheel */
+const TURN = 90;
+
 function createScenery(): Node2D {
   const deck = DECK * TILE;
   const supports = [3.95, 7.3, 10.65, 14, 17.35, 20.7];
+  // The ship sails to the right
+  const glitter = createPassingGlitter(9);
   return new Node2D(undefined, [
     createSky(SEA_BED + 1),
-    // The ship sails to the right
-    ...createGlitter(9),
+    glitter,
     createGulls(7.6),
     ...layer([
       ...supports.flatMap(x => post(x, 14.875, DECK)),
@@ -126,7 +130,7 @@ function createScenery(): Node2D {
     ...createYards(),
     ...layer([
       ...createGround(isAir, isShip),
-      createHelm(3.7, DECK),
+      new ToyHelm(3.7, DECK, course => (glitter.ahead = course * TURN)),
       piece('strongBarrel', Math.round(11.2 * TILE), deck),
       piece('crate', Math.round(13.9 * TILE), deck),
       new ToyCannon(20.9, DECK, SHOT),
