@@ -1,5 +1,6 @@
 import { Query, Scene } from '@engine/core';
 import { Tag } from '@game/entities';
+import { getLandedTags } from './landing';
 import { LevelData } from './LevelData';
 import { sortInReadingOrder } from './readingOrder';
 
@@ -75,7 +76,8 @@ export class WinConditionChecker {
   }
 
   private sortTags(tags: Tag[]): Tag[] {
-    return sortInReadingOrder(tags, tag => tag.position);
+    const landed = getLandedTags(this.scene);
+    return sortInReadingOrder(tags, tag => landed.get(tag) ?? tag.position);
   }
 
   getHtmlSolution(): string {

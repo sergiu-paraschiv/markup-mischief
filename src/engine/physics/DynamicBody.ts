@@ -123,6 +123,11 @@ export default class DynamicBody extends CollisionObject {
     }
   }
 
+  /** Forgets all movement, for something that is held */
+  stop() {
+    this._impulse = new Vector(0, 0);
+  }
+
   velocityDelta(velocity: Vector, deltaTime: number) {
     const delta = velocity.mul(deltaTime / 1000);
     return new Vector(

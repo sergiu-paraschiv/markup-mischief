@@ -53,7 +53,7 @@ On its side, a phone gains up to 36% in the first places. The last two CSS place
 
 ![Four places on a phone on its side](level-layouts/phones-sideways.png)
 
-Tags are 1.5 times as big on phones, see `tagSize.ts`. They can't be bigger: a character is 28 pixels high, and a tag that reaches below its feet would fall through the platform. In minimal mode, some levels also have no room for tags 1.7 times as big.
+Tags are 1.5 times as big on phones, see `tagSize.ts`. They can't be bigger: a held tag is lifted by its own height, so that it lands on top of a tag on the same floor. More would be above the next platform, 32 pixels up. In minimal mode, some levels also have no room for tags 1.7 times as big.
 
 ## What moves
 

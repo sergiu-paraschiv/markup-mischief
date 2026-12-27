@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { Query, Vector } from '@engine/core';
+import { GlobalContext, Query, Vector } from '@engine/core';
 import { Character, HtmlPreview, SpriteButton, Tag } from '@game/entities';
 import { GameMode, LevelProgressionManager } from '@game/progression';
 import { AuthStateManager } from '@game/services';
 import { GameLevelScene } from '@game/scenes';
 import { CharacterSelectionManager } from '@game';
 import { DeviceSettings } from '@game/settings';
+import { makeTagTile } from '@src/game/scenes/level/LevelBuilder';
 import { PlayerTagInteraction } from '@src/game/scenes/level/PlayerTagInteraction';
 import { Autopilot } from '@tests/helpers/autopilot';
 import { server } from '@tests/helpers/fakeAppwrite';
@@ -157,6 +158,118 @@ describe('Carrying tags', () => {
     expect([tag.position.x, tag.position.y]).toEqual([x, y]);
   });
 
+  describe.each([
+    { size: 'small', isMobile: false },
+    { size: 'big', isMobile: true },
+  ])('with $size tags', ({ isMobile }) => {
+    /** Somebody who holds a tag, on a platform with another one next to it */
+    function holding() {
+      GlobalContext.set('deviceInfo', { isMobile });
+      const built = play();
+      const { scene, pilot, game } = built;
+      tags(scene).forEach(t => t.remove());
+      pilot.climbTo(1, 320);
+      const { position, dimensions } = pilot.player.collider;
+      const floor = position.y + dimensions.y;
+      const put = (x: number) => {
+        const tag = makeTagTile(new Vector(x, 0), 'text', 'html');
+        tag.position = new Vector(x, floor - tag.height - 1);
+        scene.addChild(tag);
+        return tag;
+      };
+      const [held, other] = [put(270), put(350)];
+      game.step(40);
+      pilot.walkTo(held.position.x + held.width / 2);
+      game.step(20);
+      game.tap(' ');
+      expect(pilot.grabbed).toBe(held);
+      const heightOf = (tag: Tag) => floor - tag.position.y - tag.height;
+      const middleOf = (tag: Tag) => tag.position.x + tag.width / 2;
+      return { ...built, held, other, floor, heightOf, middleOf };
+    }
+    afterEach(() => GlobalContext.set('deviceInfo', { isMobile: false }));
+
+    it.each([-20, 0, 20])(
+      'puts the tag on top of one on the same floor, %i pixels beside it',
+      beside => {
+        for (const wait of [0, 13, 200]) {
+          const { pilot, game, held, other, heightOf, middleOf } = holding();
+          pilot.walkTo(middleOf(other) + beside);
+          // However long it was held
+          game.step(wait);
+          game.tap(' ');
+          game.step(90);
+          expect(heightOf(held)).toBeCloseTo(other.height, 0);
+          expect(heightOf(other)).toBeCloseTo(0, 0);
+        }
+      }
+    );
+
+    it('puts it on the floor where there is no other', () => {
+      const { pilot, game, held, heightOf } = holding();
+      pilot.walkTo(290);
+      game.tap(' ');
+      game.step(90);
+      expect(heightOf(held)).toBeCloseTo(0, 0);
+    });
+
+    it('puts it on the tag where the character stands, not higher', () => {
+      const { pilot, game, held, other, heightOf, middleOf } = holding();
+      const { player } = pilot;
+      const { y } = other.position;
+      player.position = new Vector(
+        middleOf(other) - player.width / 2,
+        y - player.colliderOffset.y - player.collider.dimensions.y - 1
+      );
+      game.step(40);
+      // It is as high above the platform as before
+      expect(heightOf(held)).toBeGreaterThan(other.height);
+      expect(heightOf(held)).toBeLessThan(other.height + 4);
+      game.tap(' ');
+      game.step(90);
+      expect(heightOf(held)).toBeCloseTo(other.height, 0);
+    });
+
+    it('reads the order as if the tag had landed already', () => {
+      const { scene, pilot, game, held, other, middleOf } = holding();
+      const { left, right } = pilot['platforms'].find(p => p.row === 1)!;
+      const read = () => scene['winChecker']!.getCurrentHtml();
+      Object.assign(held, { text: 'held' });
+      Object.assign(other, { text: 'other' });
+      const orderAt = (x: number) => {
+        if (!pilot.grabbed) game.tap(' ');
+        expect(pilot.grabbed).toBe(held);
+        pilot.walkTo(x);
+        game.step(20);
+        const inHand = read();
+        game.tap(' ');
+        const orders = Array.from({ length: 60 }, () => {
+          game.step();
+          return read();
+        });
+        // Never another one on the way down
+        expect(new Set([inHand, ...orders]).size).toBe(1);
+        return inHand;
+      };
+      const room = held.width + 12;
+      expect(middleOf(other) - room).toBeGreaterThan(left);
+      expect(middleOf(other) + room).toBeLessThan(right);
+      expect(orderAt(middleOf(other) - room)).toBe('held other');
+      expect(orderAt(middleOf(other) + room)).toBe('other held');
+      // On top of it, although further to the right
+      expect(orderAt(middleOf(other) + 16)).toBe('held other');
+    });
+
+    it('keeps it at the same height, however long it is held', () => {
+      const { game, held, heightOf } = holding();
+      const heights = Array.from({ length: 200 }, () => {
+        game.step();
+        return heightOf(held);
+      });
+      expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(1);
+    });
+  });
+
   it('shows the ghost only where the character is behind tags', () => {
     const { pilot, game, scene } = carrying();
     game.tap(' ');
@@ -205,7 +318,8 @@ describe('Carrying tags', () => {
   it('is not a win while the last tag is still in hand', () => {
     seedRandom(2);
     const { pilot, scene, game } = play();
-    pilot.solve(['<a>', 'text'], 'html', [2, 1], 320);
+    // Beside the last one, which would be in the right place below it
+    pilot.solve(['<a>', 'text'], 'html', [2, 1], 380);
     expect(pilot.won).toBe(false);
     const last = tags(scene).find(t => t.text === '</a>')!;
     pilot.climbTo(pilot['rowAt'](last.position.y + last.height));

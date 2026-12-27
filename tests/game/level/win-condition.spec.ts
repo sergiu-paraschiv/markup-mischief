@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Scene, Vector } from '@engine/core';
-import { Tag } from '@game/entities';
+import { getTagSize, Platform, Tag } from '@game/entities';
 import { LEVELS } from '@game/scenes';
 import { LevelData } from '@src/game/scenes/level/LevelData';
 import { WinConditionChecker } from '@src/game/scenes/level/WinConditionChecker';
@@ -19,6 +19,11 @@ function check(
   tags.forEach(([text, x, y, type]) =>
     scene.addChild(new Tag(new Vector(x, y), text, type ?? 'html'))
   );
+  // Tags lie on platforms
+  for (const y of new Set(tags.map(([, , y]) => y))) {
+    const top = y + getTagSize('').height;
+    scene.addChild(new Platform(new Vector(0, top), new Vector(640, 1)));
+  }
   return new WinConditionChecker(scene, level as LevelData, mode);
 }
 /** Tags in the given order, 5 per row, as a player could place them. */

@@ -1,7 +1,11 @@
 import { Vector } from '@engine/core';
 
-/** Items within this many pixels of the highest one in a row belong to it */
-const ROW_TOLERANCE = 16;
+/**
+ * Items within this many pixels of the highest one in a row belong to it. A
+ * small tag on top of another one is 16 pixels higher, give or take a rounding
+ * error, and is a row of its own.
+ */
+const ROW_TOLERANCE = 15.5;
 
 /** Sorts row by row from the top, and from left to right in each row */
 export function sortInReadingOrder<T>(

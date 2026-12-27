@@ -1,5 +1,9 @@
 import { Query, Scene, Vector } from '@engine/core';
-import { Character, Pointing, Tag } from '@game/entities';
+import { StaticBody } from '@engine/physics';
+import { Character, Platform, Pointing, Tag } from '@game/entities';
+
+/** Between a held tag and one that lies below it */
+const LIFT_GAP = 2;
 
 /**
  * Manages player-tag interaction mechanics (grabbing, dropping, ghost rendering)
@@ -9,6 +13,7 @@ export class PlayerTagInteraction {
   private player: Character;
   private grabbedTag?: Tag;
   private highlightedTag?: Tag;
+  private isOnTag = false;
 
   constructor(scene: Scene, player: Character) {
     this.scene = scene;
@@ -32,6 +37,7 @@ export class PlayerTagInteraction {
       const closestTag = this.findClosestIntersectingTag();
       if (closestTag) {
         this.grabbedTag = closestTag;
+        this.isOnTag = false;
       }
     }
 
@@ -103,19 +109,57 @@ export class PlayerTagInteraction {
   update(hasWon: boolean): void {
     if (this.grabbedTag && !hasWon) {
       const { height } = this.player.collider.dimensions;
-      // It stays above the feet, to land on what the character stands on
-      const top = Math.min(4, height - this.grabbedTag.height - 2);
+      const top = height - this.lift - this.grabbedTag.height;
+      // Else it would fall faster and faster in the hands of the character
+      this.grabbedTag.stop();
       // Update grabbed tag position to follow player
       this.grabbedTag.position = this.player.position
         .add(this.player.colliderOffset)
         .add(new Vector(this.player.collider.dimensions.width / 2, 0))
         .sub(new Vector(this.grabbedTag.width / 2, 0))
         .add(new Vector(this.player.pointing === Pointing.LEFT ? -6 : 6, top));
+      this.keepBelowCeiling(this.grabbedTag);
     }
 
     this.player.updateGhostPosition();
     this.updateGhostVisibility();
     this.updateHighlight();
+  }
+
+  /**
+   * How far the held tag is above the feet. It has to land on top of a tag that
+   * lies on the same floor, but not on the next platform.
+   */
+  private get lift(): number {
+    const oneDown = this.player.checkHit(new Vector(0, 1), 1000).y;
+    // In the air it stays as it was
+    if (oneDown) {
+      const { collisionObject } = oneDown;
+      this.isOnTag =
+        collisionObject instanceof Tag && collisionObject !== this.grabbedTag;
+    }
+    // On a tag, the feet are high enough already
+    return LIFT_GAP + (this.isOnTag ? 0 : this.grabbedTag!.height);
+  }
+
+  /** A held tag is higher than the head, which alone would stop at a ceiling */
+  private keepBelowCeiling(tag: Tag): void {
+    const { x, y } = tag.position;
+    const head = this.player.collider.position.y;
+    let highest = y;
+    for (const body of Query.childrenByType(StaticBody, this.scene)) {
+      if (body instanceof Platform) continue;
+      const { position, dimensions } = body.collider;
+      const bottom = position.y + dimensions.y;
+      if (
+        bottom <= head + 1 &&
+        position.x < x + tag.width &&
+        position.x + dimensions.x > x
+      ) {
+        highest = Math.max(highest, bottom);
+      }
+    }
+    tag.position = new Vector(x, highest);
   }
 
   /**

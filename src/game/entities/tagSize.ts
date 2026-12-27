@@ -7,8 +7,9 @@ const FONT_SIZE = 12;
 const MARGIN = 2;
 /**
  * Tags are easier to read and to grab on phones. They can't be bigger than
- * this: a character is 28 pixels high, and a tag has to stay above the feet to
- * land on the same platform. Some levels also have no room for more.
+ * this: a held tag is lifted by its height, and must stay below the next
+ * platform, 32 pixels up, to land on the one where the character stands. Some
+ * levels also have no room for more.
  */
 const PHONE_SCALE = 1.5;
 
