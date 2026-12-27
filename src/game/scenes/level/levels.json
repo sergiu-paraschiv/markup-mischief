@@ -25,21 +25,28 @@
       "id": 4,
       "name": "Emphatic Links",
       "html": {
-        "tags": ["<em>", "<a>", "text", "</a>", "</em>"]
+        "tags": ["<em>", "<a>", "text", "</a>", "</em>"],
+        "alternativeSolutions": [["<a>", "<em>", "text", "</em>", "</a>"]]
       }
     },
     {
       "id": 5,
       "name": "Bold Connections",
       "html": {
-        "tags": ["<strong>", "<a>", "text", "</a>", "</strong>"]
+        "tags": ["<strong>", "<a>", "text", "</a>", "</strong>"],
+        "alternativeSolutions": [
+          ["<a>", "<strong>", "text", "</strong>", "</a>"]
+        ]
       }
     },
     {
       "id": 6,
       "name": "Strongly Emphasized",
       "html": {
-        "tags": ["<strong>", "<em>", "text", "</em>", "</strong>"]
+        "tags": ["<strong>", "<em>", "text", "</em>", "</strong>"],
+        "alternativeSolutions": [
+          ["<em>", "<strong>", "text", "</strong>", "</em>"]
+        ]
       }
     },
     {
@@ -88,14 +95,16 @@
       "id": 13,
       "name": "Link Break",
       "html": {
-        "tags": ["<a>", "text", "</a>", "<br/>", "text"]
+        "tags": ["<a>", "text", "</a>", "<br/>", "text"],
+        "alternativeSolutions": [["<a>", "text", "<br/>", "</a>", "text"]]
       }
     },
     {
       "id": 14,
       "name": "Emphasized Lines",
       "html": {
-        "tags": ["text", "<br/>", "<em>", "text", "</em>"]
+        "tags": ["text", "<br/>", "<em>", "text", "</em>"],
+        "alternativeSolutions": [["text", "<em>", "<br/>", "text", "</em>"]]
       }
     },
     {
@@ -167,7 +176,8 @@
       "id": 23,
       "name": "Linked Image Break",
       "html": {
-        "tags": ["<a>", "text", "</a>", "<br/>", "<img/>"]
+        "tags": ["<a>", "text", "</a>", "<br/>", "<img/>"],
+        "alternativeSolutions": [["<a>", "text", "<br/>", "</a>", "<img/>"]]
       }
     },
     {
@@ -209,7 +219,10 @@
       "id": 29,
       "name": "Visual Story",
       "html": {
-        "tags": ["<h2>", "text", "</h2>", "<img/>", "<p>", "text", "</p>"]
+        "tags": ["<h2>", "text", "</h2>", "<img/>", "<p>", "text", "</p>"],
+        "alternativeSolutions": [
+          ["<h2>", "text", "</h2>", "<p>", "<img/>", "</p>", "text"]
+        ]
       }
     },
     {
@@ -225,6 +238,18 @@
           "<strong>",
           "text",
           "</strong>"
+        ],
+        "alternativeSolutions": [
+          [
+            "<a>",
+            "<h2>",
+            "text",
+            "</h2>",
+            "</a>",
+            "<strong>",
+            "text",
+            "</strong>"
+          ]
         ]
       }
     },
@@ -260,7 +285,10 @@
       "id": 35,
       "name": "Linked Picture Division",
       "html": {
-        "tags": ["text", "<hr/>", "<a>", "<img/>", "</a>", "<br/>", "text"]
+        "tags": ["text", "<hr/>", "<a>", "<img/>", "</a>", "<br/>", "text"],
+        "alternativeSolutions": [
+          ["text", "<hr/>", "<a>", "<img/>", "<br/>", "</a>", "text"]
+        ]
       }
     },
     {
@@ -306,6 +334,10 @@
           "text",
           "</em>",
           "</button>"
+        ],
+        "alternativeSolutions": [
+          ["<button>", "<img/>", "<em>", "<br/>", "text", "</em>", "</button>"],
+          ["<button>", "<em>", "<img/>", "<br/>", "text", "</em>", "</button>"]
         ]
       }
     },
@@ -428,6 +460,23 @@
           "text",
           "</p>",
           "text"
+        ],
+        "alternativeSolutions": [
+          [
+            "<img/>",
+            "<ul>",
+            "<li>",
+            "text",
+            "</li>",
+            "<li>",
+            "text",
+            "</li>",
+            "</ul>",
+            "text",
+            "<p>",
+            "text",
+            "</p>"
+          ]
         ]
       }
     },
@@ -480,6 +529,31 @@
           "text",
           "</li>",
           "</ul>"
+        ],
+        "alternativeSolutions": [
+          [
+            "<h1>",
+            "text",
+            "</h1>",
+            "<ul>",
+            "<li>",
+            "<strong>",
+            "<a>",
+            "text",
+            "</a>",
+            "</strong>",
+            "</li>",
+            "<li>",
+            "text",
+            "<em>",
+            "text",
+            "<br/>",
+            "text",
+            "</em>",
+            "text",
+            "</li>",
+            "</ul>"
+          ]
         ]
       }
     },
@@ -695,7 +769,12 @@
         "tags": ["<a>", "text", "</a>", "<div>", "<img/>", "text", "</div>"],
         "alternativeSolutions": [
           ["<div>", "<img/>", "text", "</div>", "<a>", "text", "</a>"],
-          ["<div>", "text", "<img/>", "</div>", "<a>", "text", "</a>"]
+          ["<div>", "text", "<img/>", "</div>", "<a>", "text", "</a>"],
+          ["<a>", "text", "</a>", "<div>", "text", "<img/>", "</div>"],
+          ["<a>", "text", "<div>", "text", "<img/>", "</div>", "</a>"],
+          ["<a>", "text", "<div>", "<img/>", "text", "</div>", "</a>"],
+          ["<a>", "<div>", "text", "<img/>", "</div>", "text", "</a>"],
+          ["<a>", "<div>", "<img/>", "text", "</div>", "text", "</a>"]
         ]
       },
       "css": {
@@ -965,7 +1044,11 @@
       "id": 29,
       "name": "Faded Tiny Image",
       "html": {
-        "tags": ["<img/>", "<strong>", "<a>", "text", "</a>", "</strong>"]
+        "tags": ["<img/>", "<strong>", "<a>", "text", "</a>", "</strong>"],
+        "alternativeSolutions": [
+          ["<img/>", "<a>", "<strong>", "text", "</strong>", "</a>"],
+          ["<strong>", "<img/>", "<a>", "text", "</a>", "</strong>"]
+        ]
       },
       "css": {
         "tags": [
@@ -1082,6 +1165,19 @@
           "text",
           "</em>",
           "</div>"
+        ],
+        "alternativeSolutions": [
+          [
+            "<div>",
+            "text",
+            "<br/>",
+            "text",
+            "<em>",
+            "<br/>",
+            "text",
+            "</em>",
+            "</div>"
+          ]
         ]
       },
       "css": {
@@ -1531,6 +1627,9 @@
           "text",
           "</a>",
           "</h2>"
+        ],
+        "alternativeSolutions": [
+          ["<div>", "<img/>", "</div>", "<a>", "<h2>", "text", "</h2>", "</a>"]
         ]
       },
       "css": {

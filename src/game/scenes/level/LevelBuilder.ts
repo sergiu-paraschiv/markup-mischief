@@ -9,6 +9,7 @@ import {
   type PlatformLook,
 } from '@game/entities';
 import {
+  type CodeSection,
   LevelData,
   gridToPixel,
   generateRandomTagPositions,
@@ -125,7 +126,7 @@ export class LevelBuilder {
     // Generate HTML tags with positions that don't match the solution
     const { tags: htmlTags, positions: htmlPositions } =
       this.generateNonWinningTagLayout(
-        this.levelData.html.tags,
+        this.levelData.html,
         this.htmlPlatformConfig
       );
 
@@ -145,7 +146,7 @@ export class LevelBuilder {
     if (this.cssPlatformConfig && this.levelData.css) {
       const { tags: cssTags, positions: cssPositions } =
         this.generateNonWinningTagLayout(
-          this.levelData.css.tags,
+          this.levelData.css,
           this.cssPlatformConfig
         );
 
@@ -164,12 +165,13 @@ export class LevelBuilder {
 
   /**
    * Generates tag layout (shuffled tags + random positions) that doesn't result in winning state.
-   * Keeps trying until the spatial arrangement differs from the solution.
+   * Keeps trying until the spatial arrangement differs from all solutions.
    */
   private generateNonWinningTagLayout(
-    solutionTags: string[],
+    { tags: solutionTags, alternativeSolutions = [] }: CodeSection,
     config: PlatformConfig
   ): { tags: string[]; positions: PositionData[] } {
+    const solutions = [solutionTags, ...alternativeSolutions];
     const maxAttempts = 100;
     let attempts = 0;
 
@@ -192,8 +194,8 @@ export class LevelBuilder {
       // Create the spatially sorted tag sequence
       const spatialSequence = sortedIndices.map(idx => shuffledTags[idx]);
 
-      // Check if spatial sequence matches solution
-      if (!this.arraysEqual(spatialSequence, solutionTags)) {
+      // Check if spatial sequence matches a solution
+      if (!solutions.some(tags => this.arraysEqual(spatialSequence, tags))) {
         return { tags: shuffledTags, positions };
       }
     }

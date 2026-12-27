@@ -324,3 +324,32 @@ describe('HtmlPreview', () => {
     expect(shown(preview)).toEqual([...RED, 255]);
   });
 });
+
+describe('Solutions of the same level', () => {
+  beforeEach(async () => {
+    await loadGameAssets();
+  });
+
+  const levels = [...LEVELS.htmlLevels, ...LEVELS.cssLevels] as LevelData[];
+  const several = levels
+    .filter(({ html }) => html.alternativeSolutions)
+    .map(level => ({ ...level, mode: level.css ? 'css' : 'html' }) as const);
+
+  it.each(several)('look the same ($mode $id)', async level => {
+    const { mode, id, html, css } = level;
+    for (const style of ['story', 'minimal'] as const) {
+      const { page } = createPlace(mode, id, style);
+      const look = async (tags: string[]) => {
+        const text = css?.tags.join(' ');
+        const preview = new HtmlPreview(v(0, 0), page, tags.join(' '), text);
+        await preview.renderHtml();
+        return (preview.attachedDOM as HTMLCanvasElement).toDataURL();
+      };
+      const solution = await look(html.tags);
+      expect(solution).not.toBe(await look(['text']));
+      for (const other of html.alternativeSolutions!) {
+        expect((await look(other)) === solution, other.join(' ')).toBe(true);
+      }
+    }
+  });
+});

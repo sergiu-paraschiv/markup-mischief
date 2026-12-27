@@ -38,7 +38,11 @@ export interface PlatformConfig {
 
 export interface CodeSection {
   tags: string[]; // Array of tag text (positions generated randomly, solution is tags.join(' '))
-  alternativeSolutions?: string[][]; // Optional array of alternative valid solutions
+  /**
+   * Other orders that win, too. For HTML these are all that are valid and look
+   * exactly like the solution.
+   */
+  alternativeSolutions?: string[][];
 }
 
 export interface LevelData {

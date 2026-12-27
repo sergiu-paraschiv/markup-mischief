@@ -105,6 +105,21 @@ describe('LevelBuilder', () => {
     expect(orders).not.toContain('<p> text </p>');
   });
 
+  it('does not start with another solution either', () => {
+    const [a, b, c] = ['<p>', 'text', '</p>'];
+    const level: LevelData = {
+      id: 1,
+      name: '',
+      html: { tags: [a, b, c], alternativeSolutions: [[c, b, a]] },
+    };
+    for (let seed = 0; seed < 100; seed += 1) {
+      seedRandom(seed);
+      const { scene } = build(level, 'html');
+      const checker = new WinConditionChecker(scene, level, 'html');
+      expect(checker.isCorrect(), `${seed}`).toBe(false);
+    }
+  });
+
   it('falls back to a shuffle when every layout is the solution', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     build({ id: 1, name: 'one tag', html: { tags: ['<p>'] } }, 'html');

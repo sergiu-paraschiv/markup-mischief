@@ -90,13 +90,41 @@ describe('Reading order', () => {
 
 describe('Every level', () => {
   for (const level of LEVELS.htmlLevels as LevelData[]) {
-    it(`HTML ${level.id} is won by its solution only`, () => {
+    it(`HTML ${level.id} is won by its solutions only`, () => {
       const { tags } = level.html;
       expect(check(level, inOrder(tags)).isCorrect()).toBe(true);
       expect(check(level, inOrder(rotated(tags))).isCorrect()).toBe(false);
       expect(check(level, inOrder(tags.slice(1))).isCorrect()).toBe(false);
+      for (const other of level.html.alternativeSolutions ?? []) {
+        expect(check(level, inOrder(other)).isCorrect()).toBe(true);
+      }
     });
   }
+
+  it.each([
+    [13, '<a> text <br/> </a> text'],
+    [23, '<a> text <br/> </a> <img/>'],
+    [30, '<a> <h2> text </h2> </a> <strong> text </strong>'],
+  ])('HTML %i accepts what looks the same and is right', (id, html) => {
+    const level = LEVELS.htmlLevels[id - 1] as LevelData;
+    expect(check(level, inOrder(html.split(' '))).isCorrect()).toBe(true);
+  });
+
+  it.each([
+    ['an empty paragraph', 16, 'text <p> </p> text'],
+    [
+      'a paragraph in a bold text',
+      19,
+      'text <strong> <p> text text text </p> </strong>',
+    ],
+    ['an item in an item', 41, '<ul> <li> text <li> text </li> </li> </ul>'],
+    ['something in the wrong place', 13, 'text <br/> <a> text </a>'],
+  ])('does not accept %s (HTML %i)', (_, id, html) => {
+    const level = LEVELS.htmlLevels[id - 1] as LevelData;
+    const tags = html.split(' ');
+    expect([...tags].sort()).toEqual([...level.html.tags].sort());
+    expect(check(level, inOrder(tags)).isCorrect()).toBe(false);
+  });
 
   for (const level of LEVELS.cssLevels as LevelData[]) {
     it(`CSS ${level.id} needs both halves right`, () => {
