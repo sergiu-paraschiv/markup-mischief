@@ -109,7 +109,7 @@ const UPRIGHT_BOARD = scaled(3.2, 0.4);
 /** For the captain on the board */
 const UPRIGHT_SKY = 1.1;
 
-/** The golden skull is near: long rows for long levels, at dusk */
+/** The last piece of the map is here: long rows for long levels, at dusk */
 export function createTemple(): LevelPlace {
   const { scenery, adapt } = createVariants(
     () => createScenery(WIDE.board, true),

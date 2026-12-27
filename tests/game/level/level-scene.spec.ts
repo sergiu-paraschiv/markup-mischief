@@ -357,8 +357,8 @@ describe('Menus', () => {
   });
 
   it.each([
-    { finished: 22, text: '8 more levels to the Blue Diamond' },
-    { finished: 30, text: 'You found the Blue Diamond!' },
+    { finished: 22, text: '8 more levels to the 3rd Map Piece' },
+    { finished: 30, text: 'You found the 3rd Map Piece!' },
   ])('says how far it is: $text', ({ finished, text }) => {
     const { game, scene } = play('html', 23, true, false, finished);
     game.tap('Escape');
@@ -511,7 +511,7 @@ describe('After a win', () => {
       [3, 3],
     ]);
     expect(texts).toContain('HTML 23 DONE');
-    expect(texts).toContain('7 more levels to the Blue Diamond');
+    expect(texts).toContain('7 more levels to the 3rd Map Piece');
     expect(buttons).toEqual(['Next level', 'Map']);
     expect(focused).toBe('Next level');
     click(byLabel(scene, 'Next level'));
@@ -521,13 +521,13 @@ describe('After a win', () => {
   });
 
   it('there is one level left before the treasure', () => {
-    expect(win('css', 9).texts).toContain('1 more level to the Blue Potion');
+    expect(win('css', 9).texts).toContain('1 more level to the Silver Coin');
   });
 
   it('every tenth level has treasure and leads to the map', () => {
     const { scene, steps, texts, buttons, focused, onMap } = win('html', 30);
     expect(steps[1]).toEqual([10, 10]);
-    expect(texts).toContain('You found the Blue Diamond!');
+    expect(texts).toContain('You found the 3rd Map Piece!');
     expect(buttons).toEqual(['Show the map']);
     expect(focused).toBe('Show the map');
     click(byLabel(scene, 'Show the map'));

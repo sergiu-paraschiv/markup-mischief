@@ -6,6 +6,7 @@ import { MenuItem } from './menu/Menu';
 import LoginScene from './auth/LoginScene';
 import RegisterScene from './auth/RegisterScene';
 import { GameMenus } from './menu/GameMenus';
+import { StoryScene } from './story';
 
 import LEVELS from './level/levels.json';
 
@@ -18,5 +19,6 @@ export {
   LoginScene,
   RegisterScene,
   GameMenus,
+  StoryScene,
 };
 export type { MenuItem };

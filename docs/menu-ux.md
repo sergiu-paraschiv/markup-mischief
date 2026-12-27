@@ -88,7 +88,7 @@ You choose the character by its picture. "Game: Story / Minimal" is new. The gra
 
 Every ten levels put one piece of treasure on the shelf, ten in all. Missing pieces are shadows. [Reset asks first](menu-ux/profile-confirm.png), as today.
 
-The treasure is only an idea. The roadmap's four map pieces could hang here instead.
+The upper shelf has the pieces of the map from the HTML levels. They are grey, and get their colors with the CSS levels. The lower one has the diamonds and the golden skull. See [The grey map](level-layouts.md#the-grey-map).
 
 ## Progress during levels
 

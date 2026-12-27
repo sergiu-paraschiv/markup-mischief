@@ -46,7 +46,27 @@ describe('Treasure', () => {
     );
     expect(new Set(names).size).toBe(100 / LEVELS_PER_TREASURE);
     expect(getTreasure('html', 20).name).toBe(getTreasure('html', 11).name);
-    expect(getTreasure('html', 21).name).toBe('Blue Diamond');
+    expect(getTreasure('html', 21).name).toBe('3rd Map Piece');
+    expect(getTreasure('css', 41).name).toBe('Golden Skull');
+  });
+
+  it('is grey if it is made with HTML only, and never tells where the cross is', () => {
+    const colorsOf = (level: number, isColored: boolean) => {
+      const rgba = readRGBA(
+        getTreasure('html', level, isColored).picture.toCanvas()
+      );
+      return Array.from({ length: rgba.length / 4 }, (_, i) => [
+        ...rgba.slice(i * 4, i * 4 + 3),
+      ]);
+    };
+    for (let level = 10; level <= 50; level += 10) {
+      const isGrey = ([red, green, blue]: number[]) =>
+        red === green && green === blue;
+      expect(colorsOf(level, false).every(isGrey)).toBe(true);
+      expect(colorsOf(level, true).every(isGrey)).toBe(false);
+      const isCross = ([red, green]: number[]) => red > 190 && green < 70;
+      expect(colorsOf(level, true).some(isCross)).toBe(false);
+    }
   });
 
   it('is cut out of its tile without empty edges', () => {

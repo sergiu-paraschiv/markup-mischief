@@ -241,13 +241,13 @@ describe('Main menu', () => {
     page.press('Continue - HTML level 49');
     win(page);
     expect(page.texts()).toContain('HTML 49 DONE');
-    expect(page.texts()).toContain('1 more level to the Golden Skull');
+    expect(page.texts()).toContain('1 more level to the Whole Map');
     page.press('Next level');
     expect((page.scene as unknown as GameLevelScene)['currentLevel'].id).toBe(
       50
     );
     win(page);
-    expect(page.texts()).toContain('You found the Golden Skull!');
+    expect(page.texts()).toContain('You found the Whole Map!');
     expect(page.names()).not.toContain('Next level');
     await vi.waitFor(() => expect(progression().getCurrentLevel()).toBe(51));
     page.press('Show the map');

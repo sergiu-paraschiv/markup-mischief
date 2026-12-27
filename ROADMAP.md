@@ -25,7 +25,8 @@ The choice is in the settings, and a switch on the server decides how the game s
 - A map of levels shows progress, instead of jumping straight into a level.
 - The menus are signs on an island, and the captain runs from one to the next. The island switches itself off on computers that are too slow for it.
 - The captain is the guide, on the map and in the levels. He has speech balloons, lines that guide the player in each level, and idle messages and jokes. Done: the menus and all levels, see [docs/level-layouts.md](docs/level-layouts.md).
-- In HTML levels the captain only guides. In CSS levels he is the second playable character and goes to school: Crabby or Pink Star teaches him CSS. Done, but nothing between the two modes explains yet why he joins.
+- In HTML levels the captain only guides. In CSS levels he is the second playable character and goes to school: Crabby or Pink Star teaches him CSS. Done.
+- The HTML levels give the player the four pieces of a map, and at last the whole map. But it is grey, because it only has HTML, so the captain wants to learn CSS. Every ten CSS levels bring back some color, and at last the red cross. Done, see [The grey map](docs/level-layouts.md#the-grey-map).
 
 ## Menus and settings
 
@@ -86,5 +87,4 @@ The pixel font is drawn in `src/game/entities/pixelFont.ts` and has every charac
 
 ## Suggestions, not decided
 
-- The four small maps are pieces the player collects through the HTML levels. Together they make the big map, and the captain then joins as the playable partner for CSS mode.
 - Suggested order: settings menu and the two modes first, because the font, graphics and story features depend on them.

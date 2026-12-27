@@ -17,6 +17,7 @@ import {
   GameMenus,
   LoadingScene,
   SignScene,
+  StoryScene,
 } from '@game/scenes';
 import {
   fitScreen,
@@ -180,7 +181,10 @@ export class AppComponent implements AfterViewInit, OnDestroy {
     if (width === 0 || height === 0) return;
 
     const isLevel = this.scene instanceof GameLevelScene;
-    if (this.scene instanceof GameLevelScene) {
+    if (
+      this.scene instanceof GameLevelScene ||
+      this.scene instanceof StoryScene
+    ) {
       this.scene.adaptToScreen();
     }
     const focus = getFocus(this.scene, this.viewport);

@@ -4,6 +4,7 @@ import { LevelProgressionManager, type GameMode } from '@game/progression';
 import { AuthStateManager, SettingsService } from '@game/services';
 import { DeviceSettings } from '@game/settings';
 import { isUprightPhone } from '@game/screen';
+import { LEVELS_PER_TREASURE } from '@game/treasure';
 import {
   Group,
   ProgressBar,
@@ -20,6 +21,7 @@ import GameLevelScene from '../GameLevelScene';
 import LEVELS from '../level/levels.json';
 import MenuScene from '../MenuScene';
 import type SignScene from '../SignScene';
+import { getStory, StoryScene } from '../story';
 import { CAPTAIN_LINES } from './captainLines';
 import { Island, SpeedCheck, type Place } from './island';
 import LevelMap from './LevelMap';
@@ -150,10 +152,15 @@ export class GameMenus {
     return { html: count('html'), css: count('css') };
   }
 
+  /** In story mode, unless the computer is too slow */
+  private get hasScenery(): boolean {
+    const { playStyle, isSceneryTooSlow } = DeviceSettings.getInstance();
+    return playStyle === 'story' && !isSceneryTooSlow;
+  }
+
   /** @param line What the captain says next to it */
   private show(scene: SignScene, place: Place, line: string): void {
-    const settings = DeviceSettings.getInstance();
-    if (settings.playStyle === 'story' && !settings.isSceneryTooSlow) {
+    if (this.hasScenery) {
       this.island ??= this.createIsland();
       this.island.finished = this.countFinished();
       scene.standOn(this.island, place, line);
@@ -425,23 +432,75 @@ export class GameMenus {
         },
         { type: 'custom', element: map },
       ],
-      { title: 'Map', paper: 'map', onBack: () => void this.openMain() }
+      {
+        title: 'Map',
+        paper: 'map',
+        onBack: () => void this.openMain(),
+        ways: this.hasStory
+          ? [{ label: 'Story', action: () => this.tellStoryAgain(mode) }]
+          : undefined,
+      }
     );
+  }
+
+  /** How many pieces of treasure the player has from a mode */
+  private countTreasure(mode: GameMode): number {
+    return Math.floor(this.countFinished()[mode] / LEVELS_PER_TREASURE);
+  }
+
+  /** It is about the map, so nothing happens before all of it is there */
+  private get hasStory(): boolean {
+    return this.hasScenery && !this.canPlay('html');
+  }
+
+  /** The last scene of a mode. Before the first color that is the grey map. */
+  private tellStoryAgain(mode: GameMode): void {
+    const colors = this.countTreasure('css');
+    if (mode === 'html' || colors === 0) {
+      // The first time it was grey, for most players
+      this.tellStory('html', 0, mode);
+    } else {
+      this.tellStory('css', colors, mode);
+    }
+  }
+
+  /** @param nextMode Which levels the map shows after it */
+  private tellStory(mode: GameMode, colors: number, nextMode: GameMode): void {
+    this.leaveIsland();
+    this.page += 1;
+    this.load(
+      new StoryScene(getStory(mode, colors), () => void this.openMap(nextMode)),
+      false
+    );
+  }
+
+  /** @param isFound The player has just found a piece of treasure */
+  private leaveForMap(mode: GameMode, isFound: boolean): void {
+    if (!isFound || !this.hasStory) {
+      void this.openMap(mode);
+      return;
+    }
+    // Who has the whole map goes to school next
+    const nextMode = this.canPlay('css') ? 'css' : mode;
+    this.tellStory(mode, this.countTreasure('css'), nextMode);
   }
 
   private play(mode: GameMode, levelId: number, origin: Origin): void {
     this.progression.setMode(mode);
     const levels = LEVELS_OF[mode];
     const next = levels[levels.findIndex(({ id }) => id === levelId) + 1];
+    const finished = this.nextLevel(mode) - 1;
+    const isFound = levelId > finished && levelId % LEVELS_PER_TREASURE === 0;
     this.leaveIsland();
     this.page += 1;
     this.load(
       new GameLevelScene(mode, levelId, {
-        finished: this.nextLevel(mode) - 1,
+        finished,
         onExit: () =>
           void (origin === 'map' ? this.openMap(mode) : this.openMain()),
         onNext: next && (() => this.play(mode, next.id, origin)),
-        onMap: () => void this.openMap(mode),
+        // The sign of a level that is won leads there
+        onMap: () => this.leaveForMap(mode, isFound),
       }),
       true
     );

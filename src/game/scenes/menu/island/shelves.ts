@@ -33,7 +33,10 @@ export function createShelves(finished: Record<GameMode, number>): Still {
       new Platform(new Vector(0, y), new Vector(SHELF_WIDTH, 1))
     );
     for (let i = 0; i < PIECES; i += 1) {
-      const { picture } = getTreasure(mode, (i + 1) * LEVELS_PER_TREASURE);
+      // The CSS levels bring back the colors of the map, one piece after another
+      const isColored = mode === 'css' || i < found[1];
+      const level = (i + 1) * LEVELS_PER_TREASURE;
+      const { picture } = getTreasure(mode, level, isColored);
       const middle = 1 + (i + 0.5) * SLOT.width;
       const piece = new Sprite(
         picture,

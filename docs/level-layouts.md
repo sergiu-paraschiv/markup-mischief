@@ -105,6 +105,21 @@ The player has to find the solution: the guide says what a new tag does, asks a 
 
 Another place needs `guide` in its arrangements, and its levels need lines. If there is no room above him, his balloon can be beside him: then its tail is at that side.
 
+## The grey map
+
+This is why the captain goes to school. Every ten HTML levels the player finds a piece of a map, and after level 50 the whole one. All of it is grey.
+
+- "Show the map" after HTML level 50 opens a short scene on the ship: the four pieces fly together, the map unfolds, and the captain asks why it is grey. It only has HTML, which says what is there, and how it looks is CSS. So he wants to learn it, and the ship sails to the sandbanks, where the CSS levels start.
+- After CSS levels 10, 20, 30 and 40 a quarter of the map gets its color back, and after level 50 the red cross appears. The CSS levels also have the diamonds and the golden skull.
+- Both modes are open from the start. Who has done some CSS before HTML level 50 gets a map with these colors, and other lines. Without the whole map nothing happens after the CSS levels.
+- "Next", Enter or a press anywhere goes on, and "Skip" or Escape ends it. For those who do not like motion nothing flies or sails.
+- The ribbon "Story" on the map shows the last scene of a mode again. The one of HTML is always the first, grey one, and before CSS level 10 it is on both maps.
+- Minimal mode and computers that are too slow for the island do not have it.
+
+The lines are in `storyLines.ts`, in `src/game/scenes/story`. A test checks that they fit on every kind of screen. The colors are computed once from the art, see `src/game/treasure`.
+
+![The grey map](level-layouts/grey-map.png)
+
 ## Several right orders
 
 Sometimes the same tags in another order are also correct HTML and look exactly the same, for example a link around a leaning word, or a leaning word around a link. All such orders win. They are the `alternativeSolutions` in `levels.json`, and a test compares their pictures pixel by pixel. What does not win although it looks the same is HTML that is wrong or makes no sense: empty paragraphs, a paragraph inside `<strong>`, or a list item directly inside another one.

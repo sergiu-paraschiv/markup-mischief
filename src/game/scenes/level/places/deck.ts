@@ -111,7 +111,7 @@ function createScenery(): Node2D {
     createGulls(7.6),
     ...layer([
       ...supports.flatMap(x => post(x, 14.875, DECK)),
-      ...post(21.33, 11.5, DECK),
+      ...post(21.33, 11.375, DECK),
       animation(
         `${ISLAND} Flag`,
         'Flag',

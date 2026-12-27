@@ -4,8 +4,14 @@ import { AnimatedSprite, Node2D, Sprite, SpriteMash } from '@engine/elements';
 import type { AssetsMap, Texture } from '@engine/loaders';
 import { TickEvent } from '@engine/renderer';
 import { CharacterSelectionManager } from '@game';
-import { LevelProgressionManager } from '@game/progression';
-import { GameMenus, SignScene, type MenuScene } from '@game/scenes';
+import { LevelProgressionManager, type GameMode } from '@game/progression';
+import {
+  GameLevelScene,
+  GameMenus,
+  SignScene,
+  StoryScene,
+  type MenuScene,
+} from '@game/scenes';
 import { AuthStateManager, SettingsService } from '@game/services';
 import { DeviceSettings } from '@game/settings';
 import { Balloon, Ribbon } from '@gui';
@@ -129,6 +135,7 @@ async function start(isLoggedIn = true, extraWidth = 0) {
   const names = () => buttons().map(nameOf);
   return {
     game,
+    menus,
     names,
     get scene() {
       return scene;
@@ -980,6 +987,160 @@ describe('The shelves with treasure', () => {
     const page = await start();
     page.game.step(60, 100);
     expect(shelvesOf(page).parent).toBeUndefined();
+  });
+});
+
+describe('The story of the grey map', () => {
+  const setLevels = (html: number, css: number) => {
+    const next = { html: html + 1, css: css + 1 };
+    const progression = LevelProgressionManager.prototype;
+    vi.spyOn(progression, 'getCurrentLevelForMode').mockImplementation(
+      mode => next[mode]
+    );
+    return next;
+  };
+  const storyOf = (page: Page) =>
+    (page.scene as unknown) instanceof StoryScene
+      ? (page.scene as unknown as StoryScene)
+      : undefined;
+  /** Plays a level from the map, and wins it */
+  async function winLevel(
+    page: Page & { done: Record<GameMode, number> },
+    mode: GameMode,
+    level: number
+  ) {
+    const next = setLevels(
+      mode === 'html' ? level - 1 : page.done.html,
+      mode === 'css' ? level - 1 : page.done.css
+    );
+    await page.menus['openMap'](mode);
+    page.find(`Level ${level}, next`).click();
+    page.game.step(2);
+    const scene = page.scene as unknown as GameLevelScene;
+    vi.spyOn(scene['winChecker']!, 'isCorrect').mockReturnValue(true);
+    page.game.step(2);
+    next[mode] = level + 1;
+    page.find('Show the map').click();
+    await vi.waitFor(() => {
+      page.game.step(2);
+      expect(
+        storyOf(page) ?? page.names().find(name => name === 'Back')
+      ).toBeTruthy();
+    });
+  }
+  const startWith = async (html: number, css: number) =>
+    Object.assign(await start(), { done: { html, css } });
+  /** What the map shows then */
+  const skip = async (page: Page, tab: string) => {
+    page.find('Skip').click();
+    await vi.waitFor(() => {
+      page.game.step(2);
+      expect(page.find(tab)?.getAttribute('aria-pressed')).toBe('true');
+    });
+  };
+
+  it('comes after the last HTML level, and leads to the CSS levels', async () => {
+    const page = await startWith(49, 0);
+    await winLevel(page, 'html', 50);
+    expect(storyOf(page)!['story'].colors).toBe(0);
+    expect(page.island).toBeUndefined();
+    await skip(page, 'CSS 0/50');
+    expect(page.island).toBeDefined();
+  });
+
+  it('knows how much CSS the player has done before it', async () => {
+    const page = await startWith(49, 27);
+    await winLevel(page, 'html', 50);
+    expect(storyOf(page)!['story'].colors).toBe(2);
+  });
+
+  it('goes on after every tenth CSS level, with the whole map', async () => {
+    const page = await startWith(50, 19);
+    await winLevel(page, 'css', 20);
+    const story = storyOf(page)!['story'];
+    expect([story.colors, story.getsColor]).toEqual([1, true]);
+    await skip(page, 'CSS 20/50');
+  });
+
+  it.each([
+    ['html', 30],
+    ['css', 20],
+  ] as const)('is not there before it: %s %i', async (mode, level) => {
+    const page = await startWith(29, 19);
+    await winLevel(page, mode, level);
+    expect(storyOf(page)).toBeUndefined();
+    expect(page.names()).not.toContain('Story');
+  });
+
+  it('is not there in minimal mode', async () => {
+    DeviceSettings.getInstance().playStyle = 'minimal';
+    const page = await startWith(49, 0);
+    await winLevel(page, 'html', 50);
+    expect(storyOf(page)).toBeUndefined();
+    expect(page.names()).not.toContain('Story');
+  });
+
+  it.each(['computer', 'sideways', 'upright'] as const)(
+    'can be seen again from the map: %s',
+    async device => {
+      useDevice(device);
+      setLevels(50, 14);
+      const page = await start();
+      await page.menus['openMap']('css');
+      // The next level gets the focus a moment later, and that can be seen
+      await vi.waitFor(() =>
+        expect(document.activeElement).toBe(page.find('Level 15, next'))
+      );
+      page.arrive();
+      await expectGolden(page.game.canvas, `game/menu-map-story-${device}`);
+      page.find('Story').click();
+      page.game.step(2);
+      expect((page.scene as unknown) instanceof StoryScene).toBe(true);
+      const story = (page.scene as unknown as StoryScene)['story'];
+      expect([story.colors, story.isNew]).toEqual([0, false]);
+    }
+  );
+
+  it('can be seen again from both maps before there is any color', async () => {
+    setLevels(50, 9);
+    const page = await start();
+    await page.menus['openMap']('css');
+    page.find('Story').click();
+    page.game.step(2);
+    const story = (page.scene as unknown as StoryScene)['story'];
+    expect([story.colors, story.isNew]).toEqual([0, true]);
+    page.find('Skip').click();
+    await vi.waitFor(() => {
+      page.game.step(2);
+      expect(page.find('CSS 9/50')?.getAttribute('aria-pressed')).toBe('true');
+    });
+  });
+
+  it('is as grey as the first time when it is seen again', async () => {
+    setLevels(50, 50);
+    const page = await start();
+    await page.menus['openMap']('html');
+    page.find('Story').click();
+    page.game.step(2);
+    const story = (page.scene as unknown as StoryScene)['story'];
+    expect([story.colors, story.isNew]).toEqual([0, true]);
+  });
+});
+
+describe('The colors on the shelves', () => {
+  it('come back with the CSS levels, for pieces that are found', () => {
+    const isGrey = (html: number, css: number) =>
+      Query.childrenByType(Sprite, createShelves({ html, css }))
+        .filter(({ height }) => height === 15 || height === 17)
+        .map(({ texture }) => {
+          const data = readRGBA(texture.toCanvas());
+          return Array.from(data).every(
+            (value, i) => i % 4 === 3 || value === data[i - (i % 4)]
+          );
+        });
+    expect(isGrey(50, 0)).toEqual([true, true, true, true, true]);
+    expect(isGrey(50, 20)).toEqual([false, false, true, true, true]);
+    expect(isGrey(50, 50)).toEqual([false, false, false, false, false]);
   });
 });
 
