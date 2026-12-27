@@ -1,13 +1,7 @@
 import { Vector, type Scene } from '@engine/core';
 import { Node2D } from '@engine/elements';
 import { createPlatformPicture } from '@game/entities';
-import {
-  animation,
-  ISLAND,
-  MERCHANT,
-  piece,
-  TILE,
-} from '../../menu/island/pieces';
+import { animation, MERCHANT, piece, TILE } from '../../menu/island/pieces';
 import type { TileTest } from '../../menu/island/terrain';
 import type { PlatformConfig } from '../LevelData';
 import { makeEdgeWall } from '../walls';
@@ -25,6 +19,7 @@ import {
   SCENERY,
   spot,
 } from './parts';
+import { ToyCannon, ToyFlag, type Shot } from './toys';
 
 /** Everything here is in tiles, unless it says otherwise */
 const DECK = 16;
@@ -101,6 +96,14 @@ function createYards(): Node2D[] {
   });
 }
 
+/** Over the end of the ship, out to the sea */
+const SHOT: Shot = {
+  speed: new Vector(370, -260),
+  gravity: 300,
+  end: { y: 17.6 },
+  effect: 'splash',
+};
+
 function createScenery(): Node2D {
   const deck = DECK * TILE;
   const supports = [3.95, 7.3, 10.65, 14, 17.35, 20.7];
@@ -112,12 +115,9 @@ function createScenery(): Node2D {
     ...layer([
       ...supports.flatMap(x => post(x, 14.875, DECK)),
       ...post(21.33, 11.375, DECK),
-      animation(
-        `${ISLAND} Flag`,
-        'Flag',
-        Math.round(21.6 * TILE) - 24,
-        Math.round(11.4 * TILE) - 109,
-        0.8
+      new ToyFlag(
+        new Vector(Math.round(21.6 * TILE) - 24, Math.round(11.4 * TILE) - 109),
+        DECK
       ),
       ...createWaves(),
     ]),
@@ -129,7 +129,7 @@ function createScenery(): Node2D {
       createHelm(3.7, DECK),
       piece('strongBarrel', Math.round(11.2 * TILE), deck),
       piece('crate', Math.round(13.9 * TILE), deck),
-      piece('cannon', Math.round(20.9 * TILE), deck),
+      new ToyCannon(20.9, DECK, SHOT),
     ]),
   ]);
 }

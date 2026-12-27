@@ -1,8 +1,14 @@
-import { Scene, Event, Vector } from '@engine/core';
+import { Scene, Event, Query, Vector } from '@engine/core';
 import type { Node2D } from '@engine/elements';
 import { CharacterGrabEvent, Character, Player1 } from '@game/entities';
 import { TickEvent } from '@engine/renderer';
-import { KeyboardInputEvent, KeyAction } from '@engine/input';
+import {
+  KeyboardInputEvent,
+  KeyAction,
+  MouseButton,
+  MouseButtonAction,
+  MouseInputEvent,
+} from '@engine/input';
 import { LevelProgressionManager, type GameMode } from '@game/progression';
 import { getScreenKind, startsWithTouch, type Rect } from '@game/screen';
 import { DeviceSettings } from '@game/settings';
@@ -17,6 +23,7 @@ import { GUIDE_DEPTH } from './level/constants';
 import { getGuide, GUIDE_LINES } from './level/guideLines';
 import LevelGuide from './level/LevelGuide';
 import { createPlace, type LevelPlace } from './level/places';
+import { Toy } from './level/places/toys';
 
 export interface LevelOptions {
   /**
@@ -56,6 +63,9 @@ export default class GameLevelScene extends Scene {
   private guide: LevelGuide | undefined;
   private winChecker: WinConditionChecker | undefined;
   private tagInteraction: PlayerTagInteraction | undefined;
+  /** What is there on this kind of screen */
+  private toys: readonly Toy[] = [];
+  private readonly noticedToys = new Set<Toy>();
 
   constructor(
     mode: GameMode,
@@ -93,6 +103,7 @@ export default class GameLevelScene extends Scene {
     if (kind !== this.kind) {
       this.kind = kind;
       this.place.adapt?.(kind);
+      this.findToys();
       this.moveCssSide();
       this.uiManager?.arrange(kind);
       const { guide } = this.place.arrangements[kind];
@@ -123,6 +134,7 @@ export default class GameLevelScene extends Scene {
     this.player1 = players.player1;
     this.player2 = players.player2;
     this.cssSide = players.cssSide;
+    this.findToys();
     this.moveCssSide();
 
     // Set the active player (player1 by default)
@@ -161,6 +173,43 @@ export default class GameLevelScene extends Scene {
     progression.startLevel();
   }
 
+  private findToys(): void {
+    this.toys = Query.childrenByType(Toy, this);
+  }
+
+  /** The nearest one the player can use from there */
+  private get toyInReach(): Toy | undefined {
+    if (!this.activePlayer) return undefined;
+    const { position, dimensions } = this.activePlayer.collider;
+    const { x, y } = position;
+    const { width, height } = dimensions;
+    const getDistance = ({ reach }: Toy) =>
+      Math.abs(reach.x + reach.width / 2 - x - width / 2);
+    return this.toys
+      .filter(toy => toy.isNextTo({ x, y, width, height }))
+      .sort((a, b) => getDistance(a) - getDistance(b))[0];
+  }
+
+  /** Tells once that there is something, but never while tags are in reach */
+  private noticeToy(): void {
+    if (this.tagInteraction?.getGrabbedTag() || this.tagInteraction?.isAtTag) {
+      return;
+    }
+    const toy = this.toyInReach;
+    if (toy && !this.noticedToys.has(toy)) {
+      this.noticedToys.add(toy);
+      this.activePlayer?.showExclamation();
+    }
+  }
+
+  private handleMouseInput({ action, button, point }: MouseInputEvent): void {
+    const isPress =
+      action === MouseButtonAction.DOWN && button === MouseButton.LEFT;
+    if (!isPress || this.paused || this.hasWon) return;
+    this.guide?.noticeInput();
+    this.toys.find(toy => toy.isAt(point))?.play();
+  }
+
   /** Only where there is a place for him, and something to say */
   private addGuide(): void {
     const { guide: spot } = this.place.arrangements[this.kind];
@@ -175,8 +224,13 @@ export default class GameLevelScene extends Scene {
   private setupEventHandlers(): void {
     this.on(KeyboardInputEvent, this.handleKeyboardInput.bind(this));
 
+    this.on(MouseInputEvent, this.handleMouseInput.bind(this));
+
     this.on(CharacterGrabEvent, () => {
-      this.tagInteraction?.handleGrab();
+      // Tags always come first
+      if (!this.tagInteraction?.handleGrab()) {
+        this.toyInReach?.play();
+      }
     });
 
     this.on(TickEvent, () => {
@@ -192,6 +246,8 @@ export default class GameLevelScene extends Scene {
       }
 
       if (!this.hasWon) {
+        this.noticeToy();
+
         // Get current HTML and CSS for preview
         const html = this.winChecker.getCurrentHtml();
         const css = this.winChecker.getCurrentCss();

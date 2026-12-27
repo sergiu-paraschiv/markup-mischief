@@ -29,8 +29,10 @@ export class PlayerTagInteraction {
     this.player = player;
   }
 
-  handleGrab(): void {
-    if (this.grabbedTag) {
+  /** @returns Whether there was a tag to let go or to pick up */
+  handleGrab(): boolean {
+    const wasHolding = this.grabbedTag !== undefined;
+    if (wasHolding) {
       this.releaseTag();
     } else {
       // Try to grab the closest tag among all intersecting tags
@@ -43,6 +45,7 @@ export class PlayerTagInteraction {
 
     // Wake up all tags to ensure physics updates
     Query.childrenByType(Tag, this.scene).forEach(tag => tag.wakeUp());
+    return wasHolding || this.grabbedTag !== undefined;
   }
 
   /**

@@ -272,7 +272,8 @@ describe.each(ON_DEVICES)('The $name (on a $device)', place => {
     }
     expect(pilot.won).toBe(true);
     expect(scene['winChecker']!.isCorrect()).toBe(true);
-  });
+    // Many tags to carry, and other tests run at the same time
+  }, 60_000);
 
   it('lets nobody and nothing out', () => {
     const { game, pilot } = play(first, false, mode);

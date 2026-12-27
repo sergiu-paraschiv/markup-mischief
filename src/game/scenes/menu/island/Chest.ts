@@ -10,13 +10,15 @@ const REACH = { width: 40, height: 34 };
 /** Opens and closes when somebody presses it. That is all it does. */
 export default class Chest extends Node2D {
   private sprite: AnimatedSprite;
-  private _isOpen = false;
 
   /** @param feet The middle of its bottom */
-  constructor(private readonly feet: Vector) {
+  constructor(
+    private readonly feet: Vector,
+    private _isOpen = false
+  ) {
     super(new Vector(feet.x - FEET.x, feet.y - FEET.y));
-    // The way to open it starts with a closed one
-    this.sprite = this.show('Open');
+    // The way to open it starts with a closed one, and the other way round
+    this.sprite = this.show(_isOpen ? 'Close' : 'Open');
     this.sprite.stop();
   }
 

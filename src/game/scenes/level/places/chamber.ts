@@ -1,8 +1,8 @@
 import { Vector, type Scene } from '@engine/core';
-import { Node2D, Sprite } from '@engine/elements';
+import { Node2D } from '@engine/elements';
 import type { StaticBody } from '@engine/physics';
 import { createPlatformPicture } from '@game/entities';
-import { getAsset, ISLAND, piece, TILE } from '../../menu/island/pieces';
+import { piece, TILE } from '../../menu/island/pieces';
 import type { TileTest } from '../../menu/island/terrain';
 import type { PlatformConfig } from '../LevelData';
 import { makeEdgeWall } from '../walls';
@@ -24,6 +24,7 @@ import {
   spot,
   treasure,
 } from './parts';
+import { ToyChest } from './toys';
 
 /** Everything here is in tiles, unless it says otherwise */
 const FLOOR = 16;
@@ -78,10 +79,6 @@ function createBeam(x: number, y: number, width: number): Node2D {
   return beam;
 }
 
-function createChest(x: number, y: number): Sprite {
-  const { frames } = getAsset(`${ISLAND} Chest`).animations['Close'];
-  return new Sprite(frames[0].texture, scaled(x, y).sub(new Vector(32, 51)));
-}
 const createGold = (x: number, y: number) => {
   const at = scaled(x, y);
   return piece('goldChest', at.x, at.y);
@@ -98,19 +95,17 @@ function createWideScenery(): Node2D {
         ...[3.6, 8.4, 20.6, 25.4].flatMap(x => chain(x, 4, 8)),
         ...createBoardChains(PAGE, WIDE_BOARD, 2),
         treasure('Golden Skull', SKULL.x + 0.5, SKULL.y),
-        createChest(7, FLOOR),
+        new ToyChest(7, FLOOR, true, 5),
         createGold(9.6, FLOOR),
         treasure('Red Potion', 11.6, FLOOR),
         treasure('Green Bottle', 17.4, FLOOR),
-        createChest(19.6, FLOOR),
+        new ToyChest(19.6, FLOOR, true, 7),
         createGold(22.3, FLOOR),
         ...candle(10.6, 13.4),
         ...candle(18.4, 13.4),
         createDrip(4.9, 4, FLOOR, 7),
         createDrip(24, 4, FLOOR, 10),
-        createSparkle(7.04, 15.35, 5),
         createSparkle(9.56, 15.75, 8),
-        createSparkle(19.64, 15.35, 7),
         createSparkle(22.26, 15.75, 6),
       ],
       CAVE_COLOR
@@ -132,17 +127,15 @@ function createUprightScenery(): Node2D {
         ...[4.2, 6.8].flatMap(x => chain(x, FLOOR, ledge)),
         ...createBoardChains(PAGE, UPRIGHT_BOARD, UPRIGHT_CEILING),
         treasure('Golden Skull', 5.5, ledge),
-        createChest(7, FLOOR),
+        new ToyChest(7, FLOOR, true, 5),
         createGold(9.6, FLOOR),
         treasure('Red Potion', 11.6, FLOOR),
         treasure('Green Bottle', 5.4, lower),
-        createChest(7.6, lower),
+        new ToyChest(7.6, lower, true, 7),
         createGold(10.3, lower),
         ...candle(11.7, 10.5),
         createDrip(13.6, UPRIGHT_CEILING, FLOOR, 8),
-        createSparkle(7.04, 15.35, 5),
         createSparkle(9.56, 15.75, 8),
-        createSparkle(7.64, lower - 0.65, 7),
         createSparkle(10.26, lower - 0.25, 6),
       ],
       CAVE_COLOR

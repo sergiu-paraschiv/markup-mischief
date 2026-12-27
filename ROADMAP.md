@@ -51,7 +51,7 @@ The choice is in the settings, and a switch on the server decides how the game s
 - A sun that casts shadows and light shafts.
 - Better water than today's looping pixel animation.
 - Different kinds of platforms. The board keeps its size.
-- Objects to play with that don't affect solving the level, like chests that open and close and flags that go up and down. Done so far: a chest next to the main menu.
+- Objects to play with that don't affect solving the level, like chests that open and close and flags that go up and down. Done: a chest next to the main menu, and in the levels chests, flags and cannons (`places/toys.ts`), see [docs/level-layouts.md](docs/level-layouts.md).
 
 This is where GPU rendering and shaders come in. They stay an optional layer: the game must run smoothly without a GPU.
 

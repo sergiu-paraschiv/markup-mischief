@@ -21,6 +21,7 @@ import {
   scaled,
   spot,
 } from './parts';
+import { ToyCannon, type Shot } from './toys';
 
 /** Everything here is in tiles, unless it says otherwise */
 const ROOM = { left: 13, right: 25, ceiling: 4, html: 10, css: 16 };
@@ -66,6 +67,21 @@ function createFloor(left: number): Node2D {
 const stand = (name: Parameters<typeof piece>[0], x: number, y = ROOM.css) =>
   piece(name, Math.round(x * TILE), Math.round(y * TILE));
 
+/** Through the port */
+const SHOT_AT_SEA: Shot = {
+  speed: new Vector(-240, -20),
+  gravity: 420,
+  end: { y: 17.4 },
+  effect: 'splash',
+};
+/** There is no port */
+const SHOT_AT_WALL: Shot = {
+  speed: new Vector(-240, 0),
+  gravity: 0,
+  end: { x: ROOM.left + 0.3 },
+  effect: 'explosion',
+};
+
 function createWideScenery(): Node2D {
   // Each picture is 3 wide, and its surface is 50 pixels down
   const waves = [-14, -11, -8, -5, -2].map(x =>
@@ -89,8 +105,9 @@ function createWideScenery(): Node2D {
         [15, 'Small'],
         [23.6, 'Small']
       ),
-      stand('cannon', 2.7),
-      stand('cannon', 7.9),
+      new ToyCannon(2.7, ROOM.css, SHOT_AT_SEA),
+      // Somebody stands in front of this one, so it is not loaded
+      new ToyCannon(7.9, ROOM.css),
       stand('cannonBall', 4.4, 16.28),
       stand('cannonBall', 4.88, 16.28),
       stand('cannonBall', 4.64, 15.87),
@@ -113,7 +130,7 @@ function createUprightScenery(): Node2D {
       createDust(19.4, 5.6),
       createDust(19.4, 11.6),
       ...createSwingingChains(UPRIGHT_CEILING, [13.6, 'Small'], [24.4, 'Big']),
-      stand('cannon', 14),
+      new ToyCannon(14.3, ROOM.css, SHOT_AT_WALL),
       stand('barrel', 24.2),
     ]),
     createFloor(ROOM.left),

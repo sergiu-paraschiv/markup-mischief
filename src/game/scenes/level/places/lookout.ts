@@ -2,14 +2,7 @@ import { Vector, type Scene } from '@engine/core';
 import { Node2D, Sprite } from '@engine/elements';
 import { createPlatformPicture } from '@game/entities';
 import { crop } from '@gui';
-import {
-  animation,
-  getAsset,
-  ISLAND,
-  palm,
-  piece,
-  TILE,
-} from '../../menu/island/pieces';
+import { getAsset, ISLAND, palm, piece, TILE } from '../../menu/island/pieces';
 import type { TileTest } from '../../menu/island/terrain';
 import type { PlatformConfig } from '../LevelData';
 import { makeEdgeWall } from '../walls';
@@ -27,6 +20,7 @@ import {
   scaled,
   spot,
 } from './parts';
+import { ToyCannon, ToyFlag, type Shot } from './toys';
 
 /** Everything here is in tiles, unless it says otherwise */
 const LOOKOUT = { left: 3, right: 14.25, y: 11 };
@@ -78,6 +72,13 @@ function createRim(): Node2D {
   );
 }
 
+/** Over the whole cliff, down into the sea */
+const SHOT: Shot = {
+  speed: new Vector(-370, -260),
+  gravity: 300,
+  end: { y: SEA_BED },
+};
+
 /** The top of a cliff, with the sea around it and a gorge in it */
 const createAirTest =
   (gorge: number): TileTest =>
@@ -120,9 +121,9 @@ function createScenery(
       ...palm('front', 1, ground, 4, 0.4),
       ...palm('front', 25.2, ground, 3, 0.35),
       piece('strongBarrel', 16.4 * TILE, ground),
-      piece('cannon', 17.9 * TILE, ground),
+      new ToyCannon(17.9, y, SHOT),
       piece('crate', 19.6 * TILE, ground),
-      animation(`${ISLAND} Flag`, 'Flag', MAST.x, mast - MAST.height, 0.8),
+      new ToyFlag(new Vector(Math.floor(MAST.x), mast - MAST.height), y),
     ]),
     bridge,
   ]);

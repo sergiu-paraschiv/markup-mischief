@@ -1,6 +1,6 @@
 import { Vector, type Scene } from '@engine/core';
-import { Node2D, Sprite } from '@engine/elements';
-import { getAsset, ISLAND, palm, TILE } from '../../menu/island/pieces';
+import { Node2D } from '@engine/elements';
+import { palm, TILE } from '../../menu/island/pieces';
 import type { TileTest } from '../../menu/island/terrain';
 import type { PlatformConfig } from '../LevelData';
 import { makeEdgeWall } from '../walls';
@@ -17,6 +17,7 @@ import {
   scaled,
   spot,
 } from './parts';
+import { ToyChest } from './toys';
 
 /** Everything here is in tiles, unless it says otherwise */
 const BEACH = { left: 11, right: 22, y: 16 };
@@ -48,11 +49,6 @@ const isAir: TileTest = (x, y) =>
 
 function createScenery(holder: Node2D): Node2D {
   const ground = BEACH.y * TILE;
-  const [closed] = getAsset(`${ISLAND} Chest`).animations['Close'].frames;
-  const chest = new Sprite(
-    closed.texture,
-    new Vector(5.8 * TILE - 32, ground - 51)
-  );
   return new Node2D(undefined, [
     createSky(BEACH.y + 1),
     ...createGlitter(),
@@ -67,7 +63,7 @@ function createScenery(holder: Node2D): Node2D {
     ...layer([
       ...createGround(isAir),
       ...palm('front', 2.4, ground, 3, 0.4),
-      chest,
+      new ToyChest(5.8, BEACH.y, true),
       createShell(10.4, BEACH.y),
       ...palm('front', 24.6, 10 * TILE, 2, 0.35),
     ]),

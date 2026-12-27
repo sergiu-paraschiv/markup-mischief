@@ -32,7 +32,7 @@ const LEFT = SCENERY.left * TILE;
 const WIDTH = (SCENERY.right - SCENERY.left) * TILE;
 
 /** Something that knows how long it has been there */
-abstract class Living extends Node2D {
+export abstract class Living extends Node2D {
   protected seconds = 0;
 
   constructor(children?: Node2D[]) {

@@ -1,10 +1,8 @@
 import { Vector, type Scene } from '@engine/core';
-import { Node2D, Sprite } from '@engine/elements';
+import { Node2D } from '@engine/elements';
 import { Platform } from '@game/entities';
 import {
   animation,
-  getAsset,
-  ISLAND,
   MERCHANT,
   palm,
   piece,
@@ -26,6 +24,7 @@ import {
   scaled,
   spot,
 } from './parts';
+import { ToyChest } from './toys';
 
 /** Everything here is in tiles, unless it says otherwise */
 const JETTY = { left: 4, right: 15, y: 16 };
@@ -68,11 +67,6 @@ function createWater(): Node2D[] {
 
 function createScenery(holder: Node2D): Node2D {
   const ground = JETTY.y * TILE;
-  const [closed] = getAsset(`${ISLAND} Chest`).animations['Open'].frames;
-  const chest = new Sprite(
-    closed.texture,
-    new Vector(22 * TILE - 32, ground - 51)
-  );
   return new Node2D(undefined, [
     createSky(SEA_BED + 1),
     ...createGlitter(),
@@ -86,7 +80,7 @@ function createScenery(holder: Node2D): Node2D {
     ...createShimmer(WATER, 5.5, 9, 12),
     ...layer([
       ...createGround(isAir),
-      chest,
+      new ToyChest(22, JETTY.y),
       piece('crate', 14.1 * TILE, ground),
       piece('strongBarrel', 17.1 * TILE, ground),
       ...palm('front', 23.9, ground, 4, 0.4),

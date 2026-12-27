@@ -73,6 +73,21 @@ Everything here is behind the tags, and small, slow or rare, so that it doesn't 
 
 It costs less than 0.1 ms per frame, and a WebKit from January 2021 shows as many frames as before.
 
+## Things to play with
+
+Only in story mode, and nothing of it changes anything for the tags. See `places/toys.ts`.
+
+| Thing  | Where                   | What it does                                                                                                      |
+| ------ | ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Chest  | Jetty, beach, chamber   | Opens and closes. A coin jumps when it opens.                                                                     |
+| Flag   | Lookout, deck           | Goes down to the crow's nest and up again                                                                         |
+| Cannon | Lookout, deck, gun deck | Fires a ball into the sea, or at the wall on upright phones. The one that points at the teacher only makes smoke. |
+
+- A click or a tap on it is enough, also where nobody can walk to.
+- Next to it, the key that picks up tags works too, but tags always come first.
+- The first time somebody comes next to one, a "!" appears above the head.
+- Everything is behind the tags, and nothing works while a menu is open.
+
 ## The guide
 
 In story mode somebody guides the player through all levels. In the HTML levels it is the captain:
