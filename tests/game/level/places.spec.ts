@@ -343,11 +343,16 @@ describe.each(EVERYWHERE)('The $name ($kind)', place => {
       ...find(Sign),
       ...find(SolutionBoard),
     ].map(rectOf);
-    expect(controls).toHaveLength(5);
+    // On the jetty there is also the captain
+    expect(controls).toHaveLength(name === 'jetty' ? 6 : 5);
     // The prize at the end of the trail has a lot of air around it
     const trail = rectOf(find(StepTrail)[0]);
     const line = { ...trail, y: trail.y + trail.height / 2 - 4, height: 8 };
-    const everything = [...controls, line];
+    const balloon = scene['place'].arrangements[kind].captain?.balloon;
+    const everything = [...controls, line, ...(balloon ? [balloon] : [])];
+    // On phones one can press his balloon as well, which is as good
+    const areHis = (a: Rect, b: Rect) =>
+      b === balloon && a.width === 44 && a.height === 44;
     // What tags and characters can be on, and with CSS what one can press
     const { sides, ...built } = create();
     const { cssShift = new Vector() } = built.arrangements[kind];
@@ -381,6 +386,7 @@ describe.each(EVERYWHERE)('The $name ($kind)', place => {
       expect(inside(rect, focus), `${i}`).toBe(true);
       everything
         .slice(i + 1)
+        .filter(other => !areHis(rect, other))
         .forEach((other, j) =>
           expect(overlap(rect, other), `${i} and ${i + 1 + j}`).toBe(false)
         );

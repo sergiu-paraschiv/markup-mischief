@@ -73,6 +73,18 @@ Everything here is behind the tags, and small, slow or rare, so that it doesn't 
 
 It costs less than 0.1 ms per frame, and a WebKit from January 2021 shows as many frames as before.
 
+## The captain
+
+In story mode the captain guides the player. So far he is only on the jetty (HTML 1–10): on the land beside it, and on upright phones on top of the board, because there is no land in the picture. All his lines are in `captainLines.ts`, and `LevelCaptain.ts` decides when he says them:
+
+- In level 1 he explains walking, picking up and letting go, each when the player gets there. He says "space" or "GRAB", depending on the device.
+- At the start of the other levels he gives a tip.
+- A press on him repeats the tip, and another press gives the next one. He also gives the next one after 75 seconds without winning, or 25 without a key.
+- When nobody plays he tells up to three jokes, then he is silent until somebody does.
+- He is silent behind menus, and his balloons never cover anything. A test checks that every line fits on every kind of screen.
+
+Another place needs `captain` in its arrangements, and its levels need lines.
+
 ## Building them
 
 - A level reads its place from data: `LevelPlace` has the platforms, the size of the solution page, the scenery, and where everything is on a computer, on a phone on its side and on an upright phone. `createPlace()` chooses the place, `cove.ts` is today's place, the others are the new ones. What they share is in `parts.ts`.

@@ -11,6 +11,21 @@ const CORNER = 5;
 export interface BalloonOptions {
   /** Longer texts get more lines. One long word can still be wider. */
   maxWidth?: number;
+  /** Makes all lines about equally long, so that no word is left alone */
+  isBalanced?: boolean;
+}
+
+/** The narrowest way to have as many lines */
+function balance(lines: string[], measure: (line: string) => number): string[] {
+  const text = lines.join(' ');
+  let best = lines;
+  for (;;) {
+    const width = Math.max(...best.map(measure)) - 1;
+    const narrower = wrapWords(text, width, measure);
+    const isWorse = Math.max(...narrower.map(measure)) > width;
+    if (isWorse || narrower.length > lines.length) return best;
+    best = narrower;
+  }
 }
 
 /** What somebody says, in the style of the small "!" and "?" of the art pack */
@@ -22,13 +37,16 @@ export default class Balloon extends Node2D {
   constructor(
     position: Vector,
     text: string,
-    { maxWidth = Infinity }: BalloonOptions = {}
+    { maxWidth = Infinity, isBalanced = false }: BalloonOptions = {}
   ) {
     super(position);
     this.addChild(this.picture);
 
     const measure = (line: string) => new Text(line).width;
     this.lines = wrapWords(text, maxWidth - 2 * PADDING.x, measure);
+    if (isBalanced) {
+      this.lines = balance(this.lines, measure);
+    }
     const texts = this.lines.map(line => new Text(line));
     const width = Math.max(...texts.map(line => line.width));
     let { y } = PADDING;

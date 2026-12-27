@@ -18,7 +18,7 @@ import {
   LoadingScene,
   SignScene,
 } from '@game/scenes';
-import { fitScreen, getFocus } from '@game/screen';
+import { fitScreen, getFocus, startsWithTouch } from '@game/screen';
 import { TouchControlsComponent } from './touch-controls.component';
 
 import ASSETS from '../assets.json';
@@ -126,10 +126,7 @@ export class AppComponent implements AfterViewInit, OnDestroy {
     // dbgr.enableFlexDebugLines = true;
     // dbgr.enableRenderGraph = true;
 
-    this.usesTouch =
-      DeviceDetection.isMobilePhone() ||
-      DeviceDetection.isTablet() ||
-      window.matchMedia('(pointer: coarse)').matches;
+    this.usesTouch = startsWithTouch();
 
     engine.on(SceneLoadedEvent, event => {
       if (event instanceof SceneLoadedEvent) {

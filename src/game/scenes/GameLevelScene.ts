@@ -4,7 +4,7 @@ import { CharacterGrabEvent, Character, Player1 } from '@game/entities';
 import { TickEvent } from '@engine/renderer';
 import { KeyboardInputEvent, KeyAction } from '@engine/input';
 import { LevelProgressionManager, type GameMode } from '@game/progression';
-import { getScreenKind, type Rect } from '@game/screen';
+import { getScreenKind, startsWithTouch, type Rect } from '@game/screen';
 import { DeviceSettings } from '@game/settings';
 import { CharacterSelectionManager } from '@game';
 import { LevelData, LevelsData } from './level/LevelData';
@@ -13,6 +13,9 @@ import { LevelBuilder } from './level/LevelBuilder';
 import { WinConditionChecker } from './level/WinConditionChecker';
 import { PlayerTagInteraction } from './level/PlayerTagInteraction';
 import { GameUIManager } from './level/GameUIManager';
+import { CAPTAIN_LEVEL_LINES } from './level/captainLines';
+import { CAPTAIN_DEPTH } from './level/constants';
+import LevelCaptain from './level/LevelCaptain';
 import { createPlace, type LevelPlace } from './level/places';
 
 export interface LevelOptions {
@@ -46,6 +49,8 @@ export default class GameLevelScene extends Scene {
   private player2: Character | undefined;
   private activePlayer: Character | undefined;
   private uiManager: GameUIManager | undefined;
+  /** Not in every place */
+  private captain: LevelCaptain | undefined;
   private winChecker: WinConditionChecker | undefined;
   private tagInteraction: PlayerTagInteraction | undefined;
 
@@ -87,6 +92,8 @@ export default class GameLevelScene extends Scene {
       this.place.adapt?.(kind);
       this.moveCssSide();
       this.uiManager?.arrange(kind);
+      const { captain } = this.place.arrangements[kind];
+      if (captain) this.captain?.arrange(captain);
     }
   }
 
@@ -134,6 +141,7 @@ export default class GameLevelScene extends Scene {
       paused => this.setPaused(paused)
     );
     this.uiManager.initialize();
+    this.addCaptain();
 
     this.tagInteraction = new PlayerTagInteraction(this, this.activePlayer);
 
@@ -150,6 +158,16 @@ export default class GameLevelScene extends Scene {
     progression.startLevel();
   }
 
+  /** Only where there is a place for him, and something to say */
+  private addCaptain(): void {
+    const { captain: spot } = this.place.arrangements[this.kind];
+    const lines = CAPTAIN_LEVEL_LINES[this.mode][this.currentLevel.id];
+    if (spot && lines) {
+      this.captain = new LevelCaptain(spot, lines, startsWithTouch());
+      this.addChild(this.captain, CAPTAIN_DEPTH);
+    }
+  }
+
   private setupEventHandlers(): void {
     this.on(KeyboardInputEvent, this.handleKeyboardInput.bind(this));
 
@@ -161,6 +179,13 @@ export default class GameLevelScene extends Scene {
       if (!this.winChecker) return;
 
       this.tagInteraction?.update(this.hasWon);
+      if (this.activePlayer && this.tagInteraction) {
+        this.captain?.watch(
+          this.activePlayer.position.x,
+          this.tagInteraction.isAtTag,
+          this.tagInteraction.getGrabbedTag() !== undefined
+        );
+      }
 
       if (!this.hasWon) {
         // Get current HTML and CSS for preview
@@ -190,6 +215,7 @@ export default class GameLevelScene extends Scene {
             this.activePlayer.enabled = false;
           }
           this.uiManager?.showWinMenu();
+          if (this.captain) this.captain.isQuiet = true;
         }
       }
     });
@@ -200,10 +226,12 @@ export default class GameLevelScene extends Scene {
     if (this.activePlayer) {
       this.activePlayer.enabled = !paused;
     }
+    if (this.captain) this.captain.isQuiet = paused;
   }
 
   private handleKeyboardInput(event: Event): void {
     if (!(event instanceof KeyboardInputEvent)) return;
+    this.captain?.noticeInput();
 
     if (event.action === KeyAction.DOWN && event.key === 'Escape') {
       this.uiManager?.goBack();

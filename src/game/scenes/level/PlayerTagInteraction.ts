@@ -166,6 +166,11 @@ export class PlayerTagInteraction {
     }
   }
 
+  /** Whether there is a tag to pick up right now */
+  get isAtTag(): boolean {
+    return this.highlightedTag !== undefined;
+  }
+
   getGrabbedTag(): Tag | undefined {
     return this.grabbedTag;
   }

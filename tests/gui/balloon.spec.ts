@@ -35,6 +35,22 @@ describe('Balloon', () => {
     expect(balloon.lines.join(' ')).toBe('The coin marks the next one');
   });
 
+  it('leaves no word alone if its lines are balanced', () => {
+    const text = 'Read the board from the left: bold, then a link.';
+    const lines = (maxWidth: number, isBalanced: boolean) =>
+      new Balloon(here(), text, { maxWidth, isBalanced }).lines;
+    expect(lines(238, false)[1]).toBe('link.');
+    expect(lines(238, true)).toEqual([
+      'Read the board from the',
+      'left: bold, then a link.',
+    ]);
+    // It has as many lines as before, and one line stays as it is
+    expect(lines(100, true)).toHaveLength(lines(100, false).length);
+    expect(lines(1000, true)).toEqual([text]);
+    // One word on every line is as narrow as it gets
+    expect(lines(10, true)).toEqual(text.split(' '));
+  });
+
   it('points at who speaks, but never next to the balloon', () => {
     const balloon = new Balloon(here(), 'Where to?');
     const { width } = balloon;

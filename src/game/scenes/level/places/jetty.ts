@@ -99,12 +99,22 @@ const WIDE: Omit<Arrangement, 'controlScale' | 'menuScale'> = {
   focus: WIDE_FOCUS,
   board: scaled(15.1, 8.4),
   tabs: spot(17.73, 11.95, [0.5, 0]),
-  menuButton: spot(20.3, 15.5, [1, 1]),
+  // Both are in the rock, because the captain talks above it
+  menuButton: spot(17.35, 17.8, [1, 1]),
   levelName: spot(20.6, 17.8, [1, 1]),
-  trail: { ...spot(3.6, 17.62, [0, 0.5]), width: 11 * TILE },
+  trail: { ...spot(3.6, 17.62, [0, 0.5]), width: 10.4 * TILE },
   menuArea: WIDE_FOCUS,
 };
+/** On the land, right where the jetty ends */
+const WIDE_CAPTAIN = {
+  x: 16.2 * TILE,
+  y: JETTY.y * TILE,
+  balloon: area(15.1, 13.1, 5.5, 1.92),
+};
 const UPRIGHT_FOCUS = area(3.7, 6.2, 11.7, 13);
+const UPRIGHT_BOARD = scaled(6.6, 7);
+/** There is a lot of space above the board, because upright phones are high */
+const UPRIGHT_SKY = 2.2;
 
 /** The first levels are short, so this place is small and everything is big */
 export function createJetty(): LevelPlace {
@@ -123,18 +133,25 @@ export function createJetty(): LevelPlace {
       );
     },
     arrangements: {
-      computer: { ...WIDE, controlScale: 1.25, menuScale: 1.25 },
+      computer: {
+        ...WIDE,
+        controlScale: 1.25,
+        menuScale: 1.25,
+        captain: { ...WIDE_CAPTAIN, scale: 1.25 },
+      },
       sideways: {
         ...WIDE,
         // They are wider than the board here
         tabs: spot(20.75, 11.95, [1, 0]),
+        menuButton: spot(16.95, 17.8, [1, 1]),
         controlScale: 1.7,
         menuScale: 1.5,
+        captain: { ...WIDE_CAPTAIN, scale: 1.4 },
       },
       upright: {
-        focus: UPRIGHT_FOCUS,
+        focus: area(3.7, 6.2 - UPRIGHT_SKY, 11.7, 13 + UPRIGHT_SKY),
         // Above the platforms
-        board: scaled(6.6, 7),
+        board: UPRIGHT_BOARD,
         tabs: spot(4, 18, [0, 0]),
         menuButton: spot(15.2, 17.7, [1, 0]),
         levelName: spot(15.2, 7, [1, 1]),
@@ -142,6 +159,13 @@ export function createJetty(): LevelPlace {
         controlScale: 1.5,
         menuScale: 1.5,
         menuArea: UPRIGHT_FOCUS,
+        // There is no land for him, so he keeps a lookout from the board
+        captain: {
+          x: 8.2 * TILE,
+          y: UPRIGHT_BOARD.y,
+          balloon: area(4, 4.1, 11.1, 1.93),
+          scale: 1.5,
+        },
       },
     },
   };
