@@ -3,7 +3,7 @@ import type { Node2D } from '@engine/elements';
 import type { StaticBody } from '@engine/physics';
 import type { PlatformLook } from '@game/entities';
 import type { Rect, ScreenKind } from '@game/screen';
-import type { CaptainSpot } from '../LevelCaptain';
+import type { GuideSpot } from '../LevelGuide';
 import type { PlatformConfig } from '../LevelData';
 
 /** Where a control goes. What stays there if its size changes is `anchor`. */
@@ -39,7 +39,7 @@ export interface Arrangement {
   /** The menus are in the middle of this */
   menuArea: Rect;
   /** Without this he is not there */
-  captain?: CaptainSpot;
+  guide?: GuideSpot;
 }
 
 /** The scenery of a level, and how everything in it is arranged */

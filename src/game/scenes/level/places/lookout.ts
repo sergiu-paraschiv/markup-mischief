@@ -137,7 +137,7 @@ const WIDE: Omit<Arrangement, 'controlScale' | 'menuScale' | 'trail'> = {
   levelName: spot(24.1, 12.6, [1, 1]),
   menuArea: WIDE_FOCUS,
 };
-const WIDE_CAPTAIN = {
+const WIDE_GUIDE = {
   x: MAST.x + MAST.center,
   y: NEST,
   balloon: area(3.3, 1.9, 10.9, 3.2),
@@ -179,14 +179,14 @@ export function createLookout(): LevelPlace {
         trail: { ...spot(11.8, 12.15, [0, 0.5]), width: 9 * TILE },
         controlScale: 1.45,
         menuScale: 1.45,
-        captain: { ...WIDE_CAPTAIN, scale: 1.45, cover },
+        guide: { ...WIDE_GUIDE, scale: 1.45, cover },
       },
       sideways: {
         ...WIDE,
         trail: { ...spot(11.8, 12.15, [0, 0.5]), width: 8 * TILE },
         controlScale: 1.9,
         menuScale: 1.7,
-        captain: { ...WIDE_CAPTAIN, scale: 1.7, cover },
+        guide: { ...WIDE_GUIDE, scale: 1.7, cover },
       },
       upright: {
         focus: area(2.65, -2.55 - UPRIGHT_SKY, 11.95, 16.8 + UPRIGHT_SKY),
@@ -199,7 +199,7 @@ export function createLookout(): LevelPlace {
         controlScale: 1.5,
         menuScale: 1.5,
         menuArea: UPRIGHT_FOCUS,
-        captain: {
+        guide: {
           x: 4.6 * TILE,
           y: onTopOf(UPRIGHT_BOARD),
           balloon: area(5.35, -3.65, 5.4, 2.05),

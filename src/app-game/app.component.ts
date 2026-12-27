@@ -18,11 +18,19 @@ import {
   LoadingScene,
   SignScene,
 } from '@game/scenes';
-import { fitScreen, getFocus, startsWithTouch } from '@game/screen';
+import {
+  fitScreen,
+  getFocus,
+  getRoomAbove,
+  startsWithTouch,
+} from '@game/screen';
 import { TouchControlsComponent } from './touch-controls.component';
 
 import ASSETS from '../assets.json';
 import InputDevice from '../engine/input/InputDevice';
+
+/** With two lines, and the space above it */
+const TURN_HINT_HEIGHT = 56;
 
 @Component({
   selector: 'app-root',
@@ -175,16 +183,15 @@ export class AppComponent implements AfterViewInit, OnDestroy {
     if (this.scene instanceof GameLevelScene) {
       this.scene.adaptToScreen();
     }
-    const { canvas, view, zoom, touchButtons } = fitScreen(
-      { width, height },
-      getFocus(this.scene, this.viewport),
-      {
-        touch: isLevel && this.usesTouch,
-        maxZoom: isLevel ? undefined : 3,
-        wholePixels: !isLevel,
-        devicePixelRatio: window.devicePixelRatio,
-      }
-    );
+    const focus = getFocus(this.scene, this.viewport);
+    const fit = fitScreen({ width, height }, focus, {
+      touch: isLevel && this.usesTouch,
+      maxZoom: isLevel ? undefined : 3,
+      wholePixels: !isLevel,
+      devicePixelRatio: window.devicePixelRatio,
+    });
+
+    const { canvas, view, zoom, touchButtons } = fit;
 
     this.renderer.setZoom(zoom);
     this.renderer.setDevicePixelRatio(window.devicePixelRatio);
@@ -199,6 +206,8 @@ export class AppComponent implements AfterViewInit, OnDestroy {
     canvasElement.style.top = `${canvas.y}px`;
 
     const isTooSmall = touchButtons.length > 0 && height > width && zoom < 0.7;
-    this.touchControlsComponent?.show(touchButtons, isTooSmall);
+    // It must not cover the board or a balloon
+    const hasRoom = getRoomAbove(fit, focus) >= TURN_HINT_HEIGHT;
+    this.touchControlsComponent?.show(touchButtons, isTooSmall && hasRoom);
   }
 }

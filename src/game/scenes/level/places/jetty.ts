@@ -107,7 +107,7 @@ const WIDE: Omit<Arrangement, 'controlScale' | 'menuScale'> = {
   menuArea: WIDE_FOCUS,
 };
 /** On the land, right where the jetty ends */
-const WIDE_CAPTAIN = {
+const WIDE_GUIDE = {
   x: 16.2 * TILE,
   y: JETTY.y * TILE,
   balloon: area(15.1, 13.1, 5.5, 1.92),
@@ -138,7 +138,7 @@ export function createJetty(): LevelPlace {
         ...WIDE,
         controlScale: 1.25,
         menuScale: 1.25,
-        captain: { ...WIDE_CAPTAIN, scale: 1.25 },
+        guide: { ...WIDE_GUIDE, scale: 1.25 },
       },
       sideways: {
         ...WIDE,
@@ -147,7 +147,7 @@ export function createJetty(): LevelPlace {
         menuButton: spot(16.95, 17.8, [1, 1]),
         controlScale: 1.7,
         menuScale: 1.5,
-        captain: { ...WIDE_CAPTAIN, scale: 1.4 },
+        guide: { ...WIDE_GUIDE, scale: 1.4 },
       },
       upright: {
         focus: area(3.7, 6.2 - UPRIGHT_SKY, 11.7, 13 + UPRIGHT_SKY),
@@ -161,7 +161,7 @@ export function createJetty(): LevelPlace {
         menuScale: 1.5,
         menuArea: UPRIGHT_FOCUS,
         // There is no land for him, so he keeps a lookout from the board
-        captain: {
+        guide: {
           x: 8.2 * TILE,
           y: onTopOf(UPRIGHT_BOARD),
           balloon: area(4, 4.1, 11.1, 1.93),

@@ -2,17 +2,19 @@ import { GlobalContext, Vector } from '@engine/core';
 import { AnimatedSprite, Node2D, Sprite } from '@engine/elements';
 import type { AssetsMap } from '@engine/loaders';
 import { TickEvent } from '@engine/renderer';
+import { CHARACTER_ASSET_MAP } from '../../entities/characters/Player1';
 import type { Rect } from '@game/screen';
 import { Balloon, createTexture, isPhone, Magnifier, SpriteButton } from '@gui';
 import {
-  CAPTAIN_JOKES,
+  GUIDE_JOKES,
+  type GuideType,
   type Lesson,
   type LevelLines,
   type Words,
-} from './captainLines';
+} from './guideLines';
 
 /** Where he stands in a level, and where his balloons may be */
-export interface CaptainSpot {
+export interface GuideSpot {
   /** The middle of his feet */
   x: number;
   y: number;
@@ -23,15 +25,46 @@ export interface CaptainSpot {
   balloon: Rect;
   /** How much bigger than their art the balloons are */
   scale: number;
+  /** Something about this kind of screen, after all other tips */
+  tip?: string;
   /** What he stands behind. From his feet. */
   cover?: Node2D;
 }
 
-/** The place of the feet in his pictures */
-const FEET = new Vector(48, 64);
-const HEIGHT = 28;
-/** Above his feet */
-const MOUTH = 11;
+interface Look {
+  asset: string;
+  name: string;
+  /** With his hat */
+  height: number;
+  /** Above his feet */
+  mouth: number;
+  /** Where he looks in his pictures */
+  looksLeft?: boolean;
+}
+const LOOKS: Record<GuideType, Look> = {
+  Captain: {
+    asset: 'Captain Clown Nose',
+    name: 'the captain',
+    height: 28,
+    mouth: 11,
+  },
+  Crabby: {
+    asset: CHARACTER_ASSET_MAP.Crabby,
+    name: 'Crabby',
+    height: 28,
+    mouth: 11,
+    looksLeft: true,
+  },
+  PinkStar: {
+    asset: CHARACTER_ASSET_MAP.PinkStar,
+    name: 'Pink Star',
+    height: 30,
+    mouth: 11,
+    looksLeft: true,
+  },
+};
+/** How far down in their pictures all of them stand, in the middle */
+const FEET = 64;
 /** What can be pressed. Fingers need more. */
 const getPressArea = () =>
   isPhone() ? new Vector(44, 44) : new Vector(28, 32);
@@ -60,14 +93,14 @@ const getReadingTime = (text: string) =>
 class AskButton extends SpriteButton {
   private readonly mark: Node2D;
 
-  constructor(onAsk: () => void) {
+  constructor({ name, height: top }: Look, onAsk: () => void) {
     const { width, height } = getPressArea();
     const area = new Vector(-Math.round(width / 2), -height);
     const nothing = createTexture(width, height, () => undefined);
-    const mark = createMark(area);
+    const mark = createMark(area, top);
     super(area, undefined, new Sprite(nothing), new Node2D(undefined, [mark]));
     this.mark = mark;
-    this.label = 'Ask the captain';
+    this.label = `Ask ${name}`;
     this.action = () => {
       // Else space would press this again, and not grab a tag. And after a tap
       // nothing says that this button is left.
@@ -87,8 +120,8 @@ class AskButton extends SpriteButton {
 /** How much air there is below it in its picture */
 const MARK_AIR = 6;
 
-/** Above his hat */
-function createMark(area: Vector): Node2D {
+/** Above his head */
+function createMark(area: Vector, top: number): Node2D {
   const { frames } =
     GlobalContext.get<AssetsMap>('assets')['The Crusty Crew Dialogue']
       .animations['Interrogation'];
@@ -98,20 +131,21 @@ function createMark(area: Vector): Node2D {
     texture,
     new Vector(
       -Math.round(texture.width / 2),
-      MARK_AIR - HEIGHT - texture.height
+      MARK_AIR - top - texture.height
     ).sub(area)
   );
 }
 
 /**
- * The captain, who guides the player. He only stands there and talks, never in
- * the way of anything. He gives the first tip at the start and the next ones to
+ * Who guides the player: the captain, or a teacher when he plays himself. He
+ * only stands there and talks, never in the way of anything. He gives the first tip at the start and the next ones to
  * those who ask him or take long. When nobody plays he tells some jokes.
  */
-export default class LevelCaptain extends Node2D {
-  private readonly body: AnimatedSprite;
-  private readonly button: AskButton;
-  private spot: CaptainSpot;
+export default class LevelGuide extends Node2D {
+  private look: Look;
+  private body!: AnimatedSprite;
+  private button!: AskButton;
+  private spot: GuideSpot;
   private cover: Node2D | undefined;
 
   private line: string | undefined;
@@ -131,25 +165,27 @@ export default class LevelCaptain extends Node2D {
   private tip = -1;
   private jokes = 0;
   /** Decides which joke is first */
-  private readonly firstJoke = Math.floor(Math.random() * CAPTAIN_JOKES.length);
+  private readonly firstJoke = Math.random();
   private lesson: keyof Lesson | 'done';
 
   constructor(
-    spot: CaptainSpot,
+    spot: GuideSpot,
+    private type: GuideType,
     private readonly lines: LevelLines,
     private readonly usesTouch: boolean
   ) {
     super();
-    const { animations } =
-      GlobalContext.get<AssetsMap>('assets')['Captain Clown Nose'];
-    this.body = new AnimatedSprite(animations['Idle'], new Vector().sub(FEET));
-    this.button = new AskButton(() => this.answer());
-    this.addChild(this.body);
-    this.addChild(this.button);
+    this.look = LOOKS[type];
+    this.dress();
     this.lesson = lines.lesson ? 'start' : 'done';
     this.spot = spot;
     this.arrange(spot);
     this.on(TickEvent, ({ currentTime }) => this.update(currentTime));
+  }
+
+  private get tips(): Words[] {
+    const { tip } = this.spot;
+    return tip ? [...this.lines.tips, tip] : this.lines.tips;
   }
 
   /** What he says now */
@@ -157,9 +193,37 @@ export default class LevelCaptain extends Node2D {
     return this.line;
   }
 
+  /** Somebody else takes over, and knows what was said */
+  public become(type: GuideType): void {
+    if (type === this.type) return;
+    const { flipH } = this.body;
+    const looksAway = this.look.looksLeft !== LOOKS[type].looksLeft;
+    this.type = type;
+    this.look = LOOKS[type];
+    this.body.remove();
+    this.button.remove();
+    this.dress();
+    this.body.flipH = flipH !== looksAway;
+    this.button.isVisible = !this._isQuiet;
+    // The cover and the balloon are above him
+    this.arrange(this.spot);
+  }
+
+  private dress(): void {
+    const { animations } =
+      GlobalContext.get<AssetsMap>('assets')[this.look.asset];
+    const idle = animations['Idle'];
+    const { width } = idle.frames[0].texture;
+    this.body = new AnimatedSprite(idle, new Vector(-width / 2, -FEET));
+    this.button = new AskButton(this.look, () => this.answer());
+    this.addChild(this.body);
+    this.addChild(this.button);
+  }
+
   /** Moves him to where he stands on another kind of screen */
-  public arrange(spot: CaptainSpot): void {
+  public arrange(spot: GuideSpot): void {
     this.spot = spot;
+    this.tip = Math.min(this.tip, this.tips.length - 1);
     this.position = new Vector(spot.x, spot.y);
     this.cover?.remove();
     this.cover = spot.cover;
@@ -186,7 +250,7 @@ export default class LevelCaptain extends Node2D {
   public watch(playerX: number, isAtTag: boolean, isHolding: boolean): void {
     const distance = playerX - this.spot.x;
     if (Math.abs(distance) > TURN_DISTANCE) {
-      this.body.flipH = distance < 0;
+      this.body.flipH = distance < 0 !== !!this.look.looksLeft;
     }
     const { lesson } = this.lines;
     if (!lesson || this.lesson === 'done' || this._isQuiet) return;
@@ -227,7 +291,7 @@ export default class LevelCaptain extends Node2D {
     }
     const silence = this.now - this.lastWord;
     const idle = this.now - this.lastInput;
-    const hasTip = this.tip < this.lines.tips.length - 1;
+    const hasTip = this.tip < this.tips.length - 1;
     if (hasTip && silence >= (idle >= IDLE_MS ? IDLE_MS : STUCK_MS)) {
       this.continue();
     } else if (
@@ -235,9 +299,10 @@ export default class LevelCaptain extends Node2D {
       silence >= JOKE_PAUSE_MS &&
       this.jokes < MAX_JOKES
     ) {
-      const joke = this.firstJoke + this.jokes;
+      const jokes = GUIDE_JOKES[this.type];
+      const joke = Math.floor(this.firstJoke * jokes.length) + this.jokes;
       this.jokes += 1;
-      this.say(CAPTAIN_JOKES[joke % CAPTAIN_JOKES.length]);
+      this.say(jokes[joke % jokes.length]);
     }
   }
 
@@ -253,28 +318,30 @@ export default class LevelCaptain extends Node2D {
 
   /** The next one, or the first one again after the last one */
   private giveTip(): void {
-    this.tip = (this.tip + 1) % this.lines.tips.length;
-    this.say(this.lines.tips[this.tip]);
+    this.tip = (this.tip + 1) % this.tips.length;
+    this.say(this.tips[this.tip]);
   }
 
   /** Says the tip again. Who asks while it is there wants to hear another. */
   private answer(): void {
     if (this._isQuiet) return;
     this.noticeInput();
-    const { tips } = this.lines;
+    const { tips } = this;
     const isTipKnown = this.lesson === 'done' && this.tip >= 0;
-    if (isTipKnown && this.line !== tips[this.tip]) {
+    if (isTipKnown && this.line !== this.adapt(tips[this.tip])) {
       this.say(tips[this.tip]);
     } else {
       this.continue();
     }
   }
 
+  private adapt(words: Words): string {
+    if (typeof words === 'string') return words;
+    return words[this.usesTouch ? 'touch' : 'keyboard'];
+  }
+
   private say(words: Words): void {
-    const line =
-      typeof words === 'string'
-        ? words
-        : words[this.usesTouch ? 'touch' : 'keyboard'];
+    const line = this.adapt(words);
     this.line = line;
     this.lineStart = this.now;
     this.lineEnd = this.now + getReadingTime(line);
@@ -311,7 +378,9 @@ export default class LevelCaptain extends Node2D {
     );
     const top = Math.round(area.y + area.height - height);
     magnifier.position = new Vector(left - x, top - y);
-    balloon.pointTo((tail === 'below' ? x - left : y - MOUTH - top) / scale);
+    balloon.pointTo(
+      (tail === 'below' ? x - left : y - this.look.mouth - top) / scale
+    );
     magnifier.isVisible = !this._isQuiet;
     this.addChild(magnifier);
     this.balloon = magnifier;

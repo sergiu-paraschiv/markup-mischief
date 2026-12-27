@@ -17,6 +17,7 @@ import {
   createVariants,
   createWallsOfFloors,
   layer,
+  onTopOf,
   scaled,
   spot,
 } from './parts';
@@ -51,7 +52,7 @@ const isAirWide: TileTest = (x, y) =>
 
 /** The board is above the platforms */
 const UPRIGHT_BOARD = [14.2, -4.4] as const;
-const UPRIGHT_CEILING = -6;
+const UPRIGHT_CEILING = -7;
 const isRoomUpright: TileTest = (x, y) =>
   y >= UPRIGHT_CEILING && y < ROOM.css && x >= ROOM.left && x < ROOM.right;
 
@@ -89,7 +90,7 @@ function createWideScenery(): Node2D {
         [23.6, 'Small']
       ),
       stand('cannon', 2.7),
-      stand('cannon', 7.4),
+      stand('cannon', 7.9),
       stand('cannonBall', 4.4, 16.28),
       stand('cannonBall', 4.88, 16.28),
       stand('cannonBall', 4.64, 15.87),
@@ -123,12 +124,20 @@ const WIDE_FOCUS = area(0.3, 3.7, 25, 14);
 const WIDE: Omit<Arrangement, 'controlScale' | 'menuScale' | 'trail'> = {
   focus: WIDE_FOCUS,
   board: scaled(...WIDE_BOARD),
-  tabs: spot(2.6, 12.65, [0, 0]),
+  tabs: spot(12, 17.05, [0, 0.5]),
   menuButton: spot(12.15, 12.65, [1, 0]),
   levelName: spot(24.9, 17.5, [1, 1]),
   menuArea: WIDE_FOCUS,
 };
+/** Among the guns */
+const WIDE_GUIDE = {
+  x: 6.6 * TILE,
+  y: ROOM.css * TILE,
+  balloon: area(2.6, 12.6, 6.3, 2.35),
+};
 const UPRIGHT_FOCUS = area(12.4, -5.7, 13.2, 25.2);
+/** For the teacher on the board */
+const UPRIGHT_SKY = 1.1;
 
 /** The last fight before the treasure: two floors with four rows each */
 export function createGunDeck(): LevelPlace {
@@ -156,18 +165,20 @@ export function createGunDeck(): LevelPlace {
     arrangements: {
       computer: {
         ...WIDE,
-        trail: { ...spot(2.6, 17.3, [0, 0.5]), width: 13 * TILE },
+        trail: { ...spot(2.6, 17.3, [0, 0.5]), width: 8.7 * TILE },
         controlScale: 1.6,
         menuScale: 1.6,
+        guide: { ...WIDE_GUIDE, scale: 1.6 },
       },
       sideways: {
         ...WIDE,
-        trail: { ...spot(2.6, 17.3, [0, 0.5]), width: 13 * TILE },
+        trail: { ...spot(2.6, 17.3, [0, 0.5]), width: 8.7 * TILE },
         controlScale: 1.9,
         menuScale: 1.9,
+        guide: { ...WIDE_GUIDE, scale: 1.7 },
       },
       upright: {
-        focus: UPRIGHT_FOCUS,
+        focus: area(12.4, -5.7 - UPRIGHT_SKY, 13.2, 25.2 + UPRIGHT_SKY),
         board: scaled(...UPRIGHT_BOARD),
         tabs: spot(12.9, 18.1, [0, 0]),
         menuButton: spot(25.1, 17.9, [1, 0]),
@@ -176,6 +187,12 @@ export function createGunDeck(): LevelPlace {
         controlScale: 1.6,
         menuScale: 1.6,
         menuArea: UPRIGHT_FOCUS,
+        guide: {
+          x: 15 * TILE,
+          y: onTopOf(scaled(...UPRIGHT_BOARD)),
+          balloon: area(15.95, -6.5, 5.9, 2.05),
+          scale: 1.6,
+        },
       },
     },
   };

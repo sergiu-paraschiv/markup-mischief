@@ -86,7 +86,7 @@ const WIDE: Omit<Arrangement, 'controlScale' | 'menuScale'> = {
   menuArea: WIDE_FOCUS,
 };
 /** On the sand, below the board */
-const WIDE_CAPTAIN = {
+const WIDE_GUIDE = {
   x: 8.1 * TILE,
   y: BEACH.y * TILE,
   balloon: area(4, 12.75, 6.8, 2.25),
@@ -116,13 +116,13 @@ export function createBeach(): LevelPlace {
         ...WIDE,
         controlScale: 1.35,
         menuScale: 1.35,
-        captain: { ...WIDE_CAPTAIN, scale: 1.35 },
+        guide: { ...WIDE_GUIDE, scale: 1.35 },
       },
       sideways: {
         ...WIDE,
         controlScale: 1.8,
         menuScale: 1.6,
-        captain: { ...WIDE_CAPTAIN, scale: 1.5 },
+        guide: { ...WIDE_GUIDE, scale: 1.5 },
       },
       upright: {
         focus: area(10.65, 3.7 - UPRIGHT_SKY, 11.7, 15.5 + UPRIGHT_SKY),
@@ -136,7 +136,7 @@ export function createBeach(): LevelPlace {
         menuScale: 1.5,
         menuArea: UPRIGHT_FOCUS,
         // The sand is full of platforms there
-        captain: {
+        guide: {
           x: 14.6 * TILE,
           y: onTopOf(UPRIGHT_BOARD),
           balloon: area(10.95, 1.7, 11.1, 1.93),

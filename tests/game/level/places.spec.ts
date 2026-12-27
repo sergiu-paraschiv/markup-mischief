@@ -343,17 +343,17 @@ describe.each(EVERYWHERE)('The $name ($kind)', place => {
       ...find(SpriteButton).filter(button => !isSwitch(button)),
       ...find(Sign),
     ].map(rectOf);
-    // Its picture has an empty edge, and the captain can stand on it
+    // Its picture has an empty edge, and the guide can stand on it
     const board = rectOf(find(SolutionBoard)[0]);
     board.height -= onTopOf(board) - board.y;
     board.y = onTopOf(board);
     controls.push(board);
-    // One can ask the captain, who is only in the levels without CSS
-    expect(controls).toHaveLength(mode === 'html' ? 6 : 5);
+    // One can ask the guide
+    expect(controls).toHaveLength(6);
     // The prize at the end of the trail has a lot of air around it
     const trail = rectOf(find(StepTrail)[0]);
     const line = { ...trail, y: trail.y + trail.height / 2 - 4, height: 8 };
-    const balloon = scene['place'].arrangements[kind].captain?.balloon;
+    const balloon = scene['place'].arrangements[kind].guide?.balloon;
     const everything = [...controls, line, ...(balloon ? [balloon] : [])];
     // On phones one can press his balloon as well, which is as good
     const areHis = (a: Rect, b: Rect) =>
@@ -552,7 +552,7 @@ describe.each(PLACES.filter(({ mode }) => mode === 'css'))(
 );
 
 describe.each([
-  { name: 'hold', ceiling: 6, kind: 'computer' },
+  { name: 'hold', ceiling: 4, kind: 'computer' },
   { name: 'gun-deck', ceiling: 4, kind: 'computer' },
   // The board is up there. Nothing stops one, but nobody gets that high.
   { name: 'chamber', ceiling: 5, kind: 'upright' },

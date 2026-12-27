@@ -1,5 +1,6 @@
 import { Vector, type Scene } from '@engine/core';
 import { Node2D } from '@engine/elements';
+import { createPlatformPicture } from '@game/entities';
 import {
   animation,
   ISLAND,
@@ -18,7 +19,9 @@ import {
   createEdges,
   createGround,
   createSky,
+  createVariants,
   layer,
+  onTopOf,
   post,
   scaled,
   spot,
@@ -69,17 +72,34 @@ const isAir: TileTest = (x, y) => {
   return y < (x < 1 ? 13 : x > 24 ? 12 : GROUND);
 };
 
-function createScenery(): Node2D {
+/** Where the teacher stands on wide screens, higher than anybody can jump */
+const DESK = { x: 3.4, y: 11.7, width: 3 };
+
+/** Not on upright phones, where he is on the board */
+function createDesk(): Node2D {
+  const { x, y, width } = DESK;
+  const board = createPlatformPicture(width * TILE, 'planks');
+  board.position = scaled(x, y);
+  return new Node2D(undefined, [
+    ...layer(post(x + width / 2 - 0.5, y, GROUND)),
+    board,
+  ]);
+}
+
+function createScenery(isWide: boolean): Node2D {
   const ground = GROUND * TILE;
   return new Node2D(undefined, [
     createSky(SEA_BED + 1),
     ...createGlitter(),
     createGulls(6.8),
     ...layer([
-      ...palm('back', 2.4, ground, 6, 0.3),
+      ...(isWide
+        ? palm('back', 8, ground, 3, 0.3)
+        : palm('back', 2.4, ground, 6, 0.3)),
       ...palm('back', 21, ground, 6, 0.25),
       ...post(ROCK.x + 0.3, 8, ROCK.y),
     ]),
+    ...(isWide ? [createDesk()] : []),
     // Its surface is 50 pixels down in the picture
     animation(
       MERCHANT,
@@ -110,10 +130,21 @@ const WIDE: Omit<Arrangement, 'controlScale' | 'menuScale'> = {
   trail: { ...spot(3.1, 17.1, [0, 0.5]), width: 7.6 * TILE },
   menuArea: WIDE_FOCUS,
 };
+const WIDE_GUIDE = {
+  x: Math.round((DESK.x + DESK.width / 2) * TILE),
+  y: Math.round(DESK.y * TILE),
+  balloon: area(2.95, 6.5, 4.6, 4.1),
+};
 const UPRIGHT_FOCUS = area(2.7, 5.3, 19.6, 14.8);
+/** For the teacher on the board */
+const UPRIGHT_SKY = 2.8;
 
 /** The first place for two: everybody has a side, and the board is between */
 export function createSandbanks(): LevelPlace {
+  const { scenery, adapt } = createVariants(
+    () => createScenery(true),
+    () => createScenery(false)
+  );
   return {
     html: HTML_PLATFORMS,
     css: CSS_PLATFORMS,
@@ -125,8 +156,9 @@ export function createSandbanks(): LevelPlace {
       },
     ],
     page: PAGE,
+    adapt,
     build: (scene: Scene) => {
-      scene.addChild(createScenery());
+      scene.addChild(scenery);
       for (const { left, right } of [HTML, CSS]) {
         createEdges(left, right, GROUND).forEach(edge => scene.addChild(edge));
       }
@@ -138,11 +170,21 @@ export function createSandbanks(): LevelPlace {
       );
     },
     arrangements: {
-      computer: { ...WIDE, controlScale: 1.35, menuScale: 1.35 },
-      sideways: { ...WIDE, controlScale: 1.7, menuScale: 1.6 },
+      computer: {
+        ...WIDE,
+        controlScale: 1.35,
+        menuScale: 1.35,
+        guide: { ...WIDE_GUIDE, scale: 1.35 },
+      },
+      sideways: {
+        ...WIDE,
+        controlScale: 1.7,
+        menuScale: 1.6,
+        guide: { ...WIDE_GUIDE, scale: 1.5 },
+      },
       // Both sides have to be on the screen, so everything is small there
       upright: {
-        focus: UPRIGHT_FOCUS,
+        focus: area(2.7, 5.3 - UPRIGHT_SKY, 19.6, 14.8 + UPRIGHT_SKY),
         board: BOARD,
         tabs: spot(3, 18.1, [0, 0]),
         menuButton: spot(22, 18.2, [1, 0]),
@@ -151,6 +193,12 @@ export function createSandbanks(): LevelPlace {
         controlScale: 2.4,
         menuScale: 2.4,
         menuArea: UPRIGHT_FOCUS,
+        guide: {
+          x: 9 * TILE,
+          y: onTopOf(BOARD),
+          balloon: area(4, 2.6, 12.6, 3.1),
+          scale: 2.4,
+        },
       },
     },
   };

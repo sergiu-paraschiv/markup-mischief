@@ -160,6 +160,10 @@ export function fitScreen(
   };
 }
 
+/** How much of the screen above the focus is free for something else */
+export const getRoomAbove = ({ canvas, view, zoom }: ScreenFit, focus: Rect) =>
+  canvas.y + (focus.y - view.y) * zoom;
+
 /** The part of a scene that must be visible: all of it if it doesn't say */
 export function getFocus(scene: object | undefined, all: Screen): Rect {
   return (

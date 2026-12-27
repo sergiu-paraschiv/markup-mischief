@@ -73,9 +73,9 @@ Everything here is behind the tags, and small, slow or rare, so that it doesn't 
 
 It costs less than 0.1 ms per frame, and a WebKit from January 2021 shows as many frames as before.
 
-## The captain
+## The guide
 
-In story mode the captain guides the player through all HTML levels:
+In story mode somebody guides the player through all levels. In the HTML levels it is the captain:
 
 | Place   | On a computer or a phone on its side | On an upright phone               |
 | ------- | ------------------------------------ | --------------------------------- |
@@ -85,15 +85,25 @@ In story mode the captain guides the player through all HTML levels:
 | Lookout | In the crow's nest below the flag    | On top of the board               |
 | Temple  | On the right pillar                  | On top of the board               |
 
-The player has to find the solution: he says what a new tag does, asks a question or reminds of a general rule, but never which tag goes where. Only level 1 is a lesson. All his lines are in `captainLines.ts`, and `LevelCaptain.ts` decides when he says them:
+In the CSS levels the captain is the second character, so somebody else has to guide. The story is that the captain goes to school: Crabby teaches CSS to him and to the player, or Pink Star if the player is Crabby. When the player becomes the teacher in the settings of a level, the two swap. The captain is clumsy on the sandbanks, gets better on the ship, and in the treasure chamber the teacher calls him "Captain" again.
 
-- In level 1 he explains walking, picking up and letting go, each when the player gets there. He says "space" or "GRAB", depending on the device.
+| Place            | On a computer or a phone on its side | On an upright phone |
+| ---------------- | ------------------------------------ | ------------------- |
+| Sandbanks        | On a high plank beside the board     | On top of the board |
+| Deck             | On the lower yard, beside the sail   | On the upper yard   |
+| Hold             | On the floor below the board         | On top of the board |
+| Gun deck         | Among the guns below the board       | On top of the board |
+| Treasure chamber | On a ledge above the short rows      | On top of the board |
+
+The player has to find the solution: the guide says what a new tag does, asks a question or reminds of a general rule, but never which tag goes where, or who gets which style. Only HTML level 1 is a lesson. All lines are in `guideLines.ts`, and `LevelGuide.ts` decides when he says them:
+
+- In HTML level 1 he explains walking, picking up and letting go, each when the player gets there. He says "space" or "GRAB", depending on the device.
 - At the start of the other levels he gives a tip.
 - A press on him repeats the tip, and another press gives the next one. He also gives the next one after 75 seconds without winning, or 25 without a key.
 - When nobody plays he tells up to three jokes, then he is silent until somebody does.
 - He is silent behind menus, and his balloons never cover anything. A test checks that every line fits on every kind of screen.
 
-Another place needs `captain` in its arrangements, and its levels need lines. If there is no room above him, his balloon can be beside him: then its tail is at that side. The CSS levels have no captain as a guide yet, because there he is the second character.
+Another place needs `guide` in its arrangements, and its levels need lines. If there is no room above him, his balloon can be beside him: then its tail is at that side.
 
 ## Several right orders
 

@@ -13,9 +13,9 @@ import { LevelBuilder } from './level/LevelBuilder';
 import { WinConditionChecker } from './level/WinConditionChecker';
 import { PlayerTagInteraction } from './level/PlayerTagInteraction';
 import { GameUIManager } from './level/GameUIManager';
-import { CAPTAIN_LEVEL_LINES } from './level/captainLines';
-import { CAPTAIN_DEPTH } from './level/constants';
-import LevelCaptain from './level/LevelCaptain';
+import { GUIDE_DEPTH } from './level/constants';
+import { getGuide, GUIDE_LINES } from './level/guideLines';
+import LevelGuide from './level/LevelGuide';
 import { createPlace, type LevelPlace } from './level/places';
 
 export interface LevelOptions {
@@ -30,6 +30,9 @@ export interface LevelOptions {
   onNext?: () => void;
   onMap?: () => void;
 }
+
+const getSelectedCharacter = () =>
+  CharacterSelectionManager.getInstance().getSelectedCharacterType();
 
 /**
  * Base class for game level scenes
@@ -50,7 +53,7 @@ export default class GameLevelScene extends Scene {
   private activePlayer: Character | undefined;
   private uiManager: GameUIManager | undefined;
   /** Not in every place */
-  private captain: LevelCaptain | undefined;
+  private guide: LevelGuide | undefined;
   private winChecker: WinConditionChecker | undefined;
   private tagInteraction: PlayerTagInteraction | undefined;
 
@@ -92,8 +95,8 @@ export default class GameLevelScene extends Scene {
       this.place.adapt?.(kind);
       this.moveCssSide();
       this.uiManager?.arrange(kind);
-      const { captain } = this.place.arrangements[kind];
-      if (captain) this.captain?.arrange(captain);
+      const { guide } = this.place.arrangements[kind];
+      if (guide) this.guide?.arrange(guide);
     }
   }
 
@@ -141,7 +144,7 @@ export default class GameLevelScene extends Scene {
       paused => this.setPaused(paused)
     );
     this.uiManager.initialize();
-    this.addCaptain();
+    this.addGuide();
 
     this.tagInteraction = new PlayerTagInteraction(this, this.activePlayer);
 
@@ -159,12 +162,13 @@ export default class GameLevelScene extends Scene {
   }
 
   /** Only where there is a place for him, and something to say */
-  private addCaptain(): void {
-    const { captain: spot } = this.place.arrangements[this.kind];
-    const lines = CAPTAIN_LEVEL_LINES[this.mode][this.currentLevel.id];
+  private addGuide(): void {
+    const { guide: spot } = this.place.arrangements[this.kind];
+    const lines = GUIDE_LINES[this.mode][this.currentLevel.id];
     if (spot && lines) {
-      this.captain = new LevelCaptain(spot, lines, startsWithTouch());
-      this.addChild(this.captain, CAPTAIN_DEPTH);
+      const type = getGuide(this.mode, getSelectedCharacter());
+      this.guide = new LevelGuide(spot, type, lines, startsWithTouch());
+      this.addChild(this.guide, GUIDE_DEPTH);
     }
   }
 
@@ -180,7 +184,7 @@ export default class GameLevelScene extends Scene {
 
       this.tagInteraction?.update(this.hasWon);
       if (this.activePlayer && this.tagInteraction) {
-        this.captain?.watch(
+        this.guide?.watch(
           this.activePlayer.position.x,
           this.tagInteraction.isAtTag,
           this.tagInteraction.getGrabbedTag() !== undefined
@@ -215,7 +219,7 @@ export default class GameLevelScene extends Scene {
             this.activePlayer.enabled = false;
           }
           this.uiManager?.showWinMenu();
-          if (this.captain) this.captain.isQuiet = true;
+          if (this.guide) this.guide.isQuiet = true;
         }
       }
     });
@@ -226,12 +230,12 @@ export default class GameLevelScene extends Scene {
     if (this.activePlayer) {
       this.activePlayer.enabled = !paused;
     }
-    if (this.captain) this.captain.isQuiet = paused;
+    if (this.guide) this.guide.isQuiet = paused;
   }
 
   private handleKeyboardInput(event: Event): void {
     if (!(event instanceof KeyboardInputEvent)) return;
-    this.captain?.noticeInput();
+    this.guide?.noticeInput();
 
     if (event.action === KeyAction.DOWN && event.key === 'Escape') {
       this.uiManager?.goBack();
@@ -282,8 +286,8 @@ export default class GameLevelScene extends Scene {
     if (!this.player1 || !(this.player1 instanceof Player1)) return;
 
     // Get the selected character type and update the player's asset
-    const characterManager = CharacterSelectionManager.getInstance();
-    const selectedType = characterManager.getSelectedCharacterType();
+    const selectedType = getSelectedCharacter();
     this.player1.setCharacterType(selectedType);
+    this.guide?.become(getGuide(this.mode, selectedType));
   }
 }

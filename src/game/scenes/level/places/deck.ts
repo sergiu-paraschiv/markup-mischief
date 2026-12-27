@@ -83,11 +83,20 @@ function createWaves(): Node2D[] {
   );
 }
 
-/** The solution board is the sail, between these two */
+/**
+ * The solution board is the sail, between these two. The teacher can stand on
+ * each of them: the lower one is longer, and there he is beside the sail.
+ */
+const YARDS = [
+  { y: BOARD.y - 9, longer: 3 },
+  { y: BOARD.y + BOARD_HEIGHT, longer: 3.2 * TILE },
+];
+
 function createYards(): Node2D[] {
-  return [BOARD.y - 9, BOARD.y + BOARD_HEIGHT].map(y => {
-    const yard = createPlatformPicture(BOARD_WIDTH + 6, 'beam');
-    yard.position = new Vector(BOARD.x - 3, y);
+  return YARDS.map(({ y, longer }) => {
+    const width = Math.round(BOARD_WIDTH + 2 * longer);
+    const yard = createPlatformPicture(width, 'beam');
+    yard.position = new Vector(Math.round(BOARD.x - longer), y);
     return yard;
   });
 }
@@ -134,7 +143,14 @@ const WIDE: Omit<Arrangement, 'controlScale' | 'menuScale' | 'trail'> = {
   levelName: spot(22, 17.5, [1, 1]),
   menuArea: WIDE_FOCUS,
 };
+const WIDE_GUIDE = {
+  x: 6 * TILE,
+  y: YARDS[1].y,
+  balloon: area(2.5, 6.95, 5, 3),
+};
 const UPRIGHT_FOCUS = area(2.5, 4.1, 20, 16);
+/** For the teacher on the upper yard */
+const UPRIGHT_SKY = 3;
 
 /** On the way to the treasure: a side of the mast for each of the two */
 export function createDeck(): LevelPlace {
@@ -167,16 +183,18 @@ export function createDeck(): LevelPlace {
         trail: { ...spot(3.2, 17.25, [0, 0.5]), width: 13 * TILE },
         controlScale: 1.45,
         menuScale: 1.45,
+        guide: { ...WIDE_GUIDE, scale: 1.45 },
       },
       sideways: {
         ...WIDE,
         trail: { ...spot(3.2, 17.25, [0, 0.5]), width: 12 * TILE },
         controlScale: 1.55,
         menuScale: 1.7,
+        guide: { ...WIDE_GUIDE, scale: 1.5 },
       },
       // Both sides have to be on the screen, so everything is small there
       upright: {
-        focus: UPRIGHT_FOCUS,
+        focus: area(2.5, 4.1 - UPRIGHT_SKY, 20, 16 + UPRIGHT_SKY),
         board: BOARD,
         tabs: spot(3, 18.1, [0, 0]),
         menuButton: spot(22, 18.2, [1, 0]),
@@ -185,6 +203,12 @@ export function createDeck(): LevelPlace {
         controlScale: 2.4,
         menuScale: 2.4,
         menuArea: UPRIGHT_FOCUS,
+        guide: {
+          x: 9 * TILE,
+          y: YARDS[0].y,
+          balloon: area(4, 1.2, 12.6, 3.1),
+          scale: 2.4,
+        },
       },
     },
   };

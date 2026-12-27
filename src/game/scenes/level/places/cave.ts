@@ -132,7 +132,7 @@ const WIDE: Omit<Arrangement, 'controlScale' | 'menuScale'> = {
   menuArea: WIDE_FOCUS,
 };
 /** On the ground beside the platforms. The board is too low to talk above him. */
-const WIDE_CAPTAIN = {
+const WIDE_GUIDE = {
   x: 15.1 * TILE,
   y: CAVE.y * TILE,
   balloon: area(15.85, 13.85, 5.85, 2.05),
@@ -163,13 +163,13 @@ export function createCave(): LevelPlace {
         ...WIDE,
         controlScale: 1.4,
         menuScale: 1.4,
-        captain: { ...WIDE_CAPTAIN, scale: 1.4 },
+        guide: { ...WIDE_GUIDE, scale: 1.4 },
       },
       sideways: {
         ...WIDE,
         controlScale: 1.7,
         menuScale: 1.6,
-        captain: { ...WIDE_CAPTAIN, scale: 1.5 },
+        guide: { ...WIDE_GUIDE, scale: 1.5 },
       },
       upright: {
         focus: UPRIGHT_FOCUS,
@@ -182,7 +182,7 @@ export function createCave(): LevelPlace {
         controlScale: 1.5,
         menuScale: 1.5,
         menuArea: UPRIGHT_FOCUS,
-        captain: {
+        guide: {
           x: 13.1 * TILE,
           y: LEDGE.y * TILE,
           balloon: area(9.95, 3, 4.15, 3),

@@ -24,8 +24,8 @@ The choice is in the settings, and a switch on the server decides how the game s
 - Can assume full-screen.
 - A map of levels shows progress, instead of jumping straight into a level.
 - The menus are signs on an island, and the captain runs from one to the next. The island switches itself off on computers that are too slow for it.
-- The captain is the guide, on the map and in the levels. He has speech balloons, lines that guide the player in each level, and idle messages and jokes. Done so far: the menus, and all HTML levels, see [docs/level-layouts.md](docs/level-layouts.md).
-- In HTML levels the captain only guides. In CSS levels he is also the second playable character, and the story explains why.
+- The captain is the guide, on the map and in the levels. He has speech balloons, lines that guide the player in each level, and idle messages and jokes. Done: the menus and all levels, see [docs/level-layouts.md](docs/level-layouts.md).
+- In HTML levels the captain only guides. In CSS levels he is the second playable character and goes to school: Crabby or Pink Star teaches him CSS. Done, but nothing between the two modes explains yet why he joins.
 
 ## Menus and settings
 

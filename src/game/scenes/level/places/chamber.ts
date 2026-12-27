@@ -19,6 +19,7 @@ import {
   createVariants,
   FLOOR_HEIGHT,
   layer,
+  onTopOf,
   scaled,
   spot,
   treasure,
@@ -53,7 +54,7 @@ const createPlatforms = (long: number, short: number): PlatformConfig => ({
 
 const PAGE = new Vector(300, 260);
 const WIDE_BOARD = [9.65, 4] as const;
-const UPRIGHT_BOARD = [3.7, -2.6] as const;
+const UPRIGHT_BOARD = [3.7, -1.6] as const;
 
 /** One chamber for both, with the golden skull on a rock between them */
 const SKULL = { x: 14, y: 13 };
@@ -63,7 +64,7 @@ const isAirWide: TileTest = (x, y) =>
   x < CSS.right &&
   y >= (x >= 9 && x < 20 ? 2 : 4) &&
   !(x === SKULL.x && y >= SKULL.y);
-const UPRIGHT_CEILING = -4;
+const UPRIGHT_CEILING = -6;
 /** Two floors, with the board above them */
 const isAirUpright: TileTest = (x, y) =>
   y < FLOOR + SHIFT.y &&
@@ -86,10 +87,12 @@ const createGold = (x: number, y: number) => {
   return piece('goldChest', at.x, at.y);
 };
 
+/** For the teacher, high above the platforms. The chains hold it. */
+const LEDGE = { x: 3, y: 6.6, width: 2.1 };
+
 function createWideScenery(): Node2D {
-  return new Node2D(
-    undefined,
-    layer(
+  return new Node2D(undefined, [
+    ...layer(
       [
         ...createCaveRock(isAirWide, 12),
         ...[3.6, 8.4, 20.6, 25.4].flatMap(x => chain(x, 4, 8)),
@@ -111,8 +114,9 @@ function createWideScenery(): Node2D {
         createSparkle(22.26, 15.75, 6),
       ],
       CAVE_COLOR
-    )
-  );
+    ),
+    createBeam(LEDGE.x, LEDGE.y, LEDGE.width),
+  ]);
 }
 
 function createUprightScenery(): Node2D {
@@ -164,13 +168,20 @@ const WIDE_FOCUS = area(2.4, 3.6, 24.2, 13.8);
 const WIDE: Omit<Arrangement, 'controlScale' | 'menuScale'> = {
   focus: WIDE_FOCUS,
   board: scaled(...WIDE_BOARD),
-  tabs: spot(3.2, 4.3, [0, 0]),
+  tabs: spot(12.7, 16.75, [0, 0.5]),
   menuButton: spot(25.6, 4.3, [1, 0]),
   levelName: spot(25.9, 17.3, [1, 1]),
-  trail: { ...spot(3.4, 17.1, [0, 0.5]), width: 13 * TILE },
+  trail: { ...spot(3.4, 17.1, [0, 0.5]), width: 8.7 * TILE },
   menuArea: WIDE_FOCUS,
 };
+const WIDE_GUIDE = {
+  x: 4 * TILE,
+  y: Math.round(LEDGE.y * TILE) - 1,
+  balloon: area(4.95, 4.1, 4.5, 2.75),
+};
 const UPRIGHT_FOCUS = area(0.4, -2.9, 16.2, 32);
+/** For the teacher on the board */
+const UPRIGHT_SKY = 1.4;
 
 /** The end of the journey: the longest levels, and the golden skull */
 export function createChamber(): LevelPlace {
@@ -204,20 +215,38 @@ export function createChamber(): LevelPlace {
     },
     cssWalls: createWalls(CSS, TILE),
     arrangements: {
-      computer: { ...WIDE, controlScale: 1.55, menuScale: 1.55 },
-      sideways: { ...WIDE, controlScale: 1.85, menuScale: 1.85 },
+      computer: {
+        ...WIDE,
+        controlScale: 1.55,
+        menuScale: 1.55,
+        guide: { ...WIDE_GUIDE, scale: 1.45 },
+      },
+      sideways: {
+        ...WIDE,
+        controlScale: 1.85,
+        menuScale: 1.85,
+        guide: { ...WIDE_GUIDE, scale: 1.5 },
+      },
       upright: {
-        focus: UPRIGHT_FOCUS,
+        focus: area(0.4, -2.9 - UPRIGHT_SKY, 16.2, 32 + UPRIGHT_SKY),
         cssShift: scaled(SHIFT.x, SHIFT.y),
         board: scaled(...UPRIGHT_BOARD),
         tabs: spot(3.1, 27.65, [0, 0]),
         menuButton: spot(13.95, 27.65, [1, 0]),
         // Beside the short rows, where nobody can be
-        levelName: spot(13.9, 7.1, [1, 1]),
+        levelName: spot(13.9, 8.1, [1, 1]),
         trail: { ...spot(3.2, 27, [0, 0.5]), width: 10.7 * TILE },
         controlScale: 2,
         menuScale: 2,
         menuArea: UPRIGHT_FOCUS,
+        guide: {
+          x: 4.7 * TILE,
+          y: onTopOf(scaled(...UPRIGHT_BOARD)),
+          balloon: area(5.7, -4.2, 8.1, 2.5),
+          // There is no room for the note of the app, which says the same
+          tip: 'Turn the phone sideways, and we all grow!',
+          scale: 2,
+        },
       },
     },
   };

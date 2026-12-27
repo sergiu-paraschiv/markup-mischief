@@ -99,7 +99,7 @@ const WIDE: Omit<Arrangement, 'controlScale' | 'menuScale'> = {
   menuArea: WIDE_FOCUS,
 };
 /** On the right pillar */
-const WIDE_CAPTAIN = {
+const WIDE_GUIDE = {
   x: 13.69 * TILE,
   y: PILLARS * TILE,
   balloon: area(2.2, 6.7, 12.1, 2.32),
@@ -134,13 +134,13 @@ export function createTemple(): LevelPlace {
         ...WIDE,
         controlScale: 1.5,
         menuScale: 1.5,
-        captain: { ...WIDE_CAPTAIN, scale: 1.5 },
+        guide: { ...WIDE_GUIDE, scale: 1.5 },
       },
       sideways: {
         ...WIDE,
         controlScale: 1.9,
         menuScale: 1.8,
-        captain: { ...WIDE_CAPTAIN, scale: 1.7 },
+        guide: { ...WIDE_GUIDE, scale: 1.7 },
       },
       upright: {
         focus: area(1.9, -0.55 - UPRIGHT_SKY, 12.2, 19.5 + UPRIGHT_SKY),
@@ -153,7 +153,7 @@ export function createTemple(): LevelPlace {
         controlScale: 1.5,
         menuScale: 1.5,
         menuArea: UPRIGHT_FOCUS,
-        captain: {
+        guide: {
           x: 4 * TILE,
           y: onTopOf(UPRIGHT_BOARD),
           balloon: area(4.75, -1.6, 5.4, 1.95),

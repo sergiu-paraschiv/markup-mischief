@@ -13,6 +13,7 @@ import {
   fitScreen,
   focusOnCenter,
   getFocus,
+  getRoomAbove,
   TOUCH_KEYS,
   type Rect,
 } from '@game/screen';
@@ -155,6 +156,20 @@ describe('fitScreen', () => {
     const { view } = fitScreen({ width: 1000, height: 300 }, LEVEL);
     expect(Object.values(view).every(Number.isInteger)).toBe(true);
     expect(Math.abs(view.x + view.width / 2 - 384)).toBeLessThanOrEqual(1);
+  });
+});
+
+describe('The room above the focus', () => {
+  const focus: Rect = { x: 10, y: -50, width: 400, height: 400 };
+
+  it('is what the focus leaves free', () => {
+    const fit = fitScreen({ width: 400, height: 900 }, focus);
+    expect(getRoomAbove(fit, focus)).toBeCloseTo(250, 0);
+  });
+
+  it('is nothing when the focus is as high as the screen', () => {
+    const fit = fitScreen({ width: 900, height: 400 }, focus);
+    expect(getRoomAbove(fit, focus)).toBeCloseTo(0, 0);
   });
 });
 

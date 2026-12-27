@@ -16,12 +16,13 @@ import {
   createVariants,
   createWallsOfFloors,
   layer,
+  onTopOf,
   scaled,
   spot,
 } from './parts';
 
 /** Everything here is in tiles, unless it says otherwise */
-const ROOM = { left: 3, right: 15, ceiling: 6, html: 11, css: 16 };
+const ROOM = { left: 3, right: 15, ceiling: 4, html: 11, css: 16 };
 
 /** Three rows on each floor. The first one is the lowest. */
 const createPlatforms = (floor: number): PlatformConfig => ({
@@ -43,13 +44,13 @@ const createPlatforms = (floor: number): PlatformConfig => ({
 
 const PAGE = new Vector(300, 256);
 
-/** The board is next to the platforms */
-const WIDE_BOARD = [15.7, 6.5] as const;
+/** The board is next to the platforms, with the teacher below it */
+const WIDE_BOARD = [15.7, 4.5] as const;
 const isRoomWide: TileTest = (x, y) =>
   y >= ROOM.ceiling && y < ROOM.css && x >= ROOM.left && x < 26;
 /** The board is above the platforms */
 const UPRIGHT_BOARD = [4.2, -3] as const;
-const UPRIGHT_CEILING = -5;
+const UPRIGHT_CEILING = -6;
 const isRoomUpright: TileTest = (x, y) =>
   y >= UPRIGHT_CEILING && y < ROOM.css && x >= ROOM.left && x < ROOM.right;
 
@@ -79,17 +80,25 @@ function createScenery(
   ]);
 }
 
-const WIDE_FOCUS = area(2.4, 5.6, 23.4, 12.1);
+const WIDE_FOCUS = area(2.4, 3.8, 23.4, 13.9);
 const WIDE: Omit<Arrangement, 'controlScale' | 'menuScale'> = {
   focus: WIDE_FOCUS,
   board: scaled(...WIDE_BOARD),
-  tabs: spot(15.7, 14.95, [0, 0]),
-  menuButton: spot(25.35, 14.95, [1, 0]),
+  // Both are above the platforms
+  tabs: spot(3.4, 4.7, [0, 0]),
+  menuButton: spot(14.7, 4.6, [1, 0]),
   levelName: spot(25.35, 17.5, [1, 1]),
   trail: { ...spot(3.4, 17.3, [0, 0.5]), width: 13 * TILE },
   menuArea: WIDE_FOCUS,
 };
+const WIDE_GUIDE = {
+  x: 16.7 * TILE,
+  y: ROOM.css * TILE,
+  balloon: area(17.7, 13.05, 7.6, 2.8),
+};
 const UPRIGHT_FOCUS = area(2.4, -4.4, 13.2, 24);
+/** For the teacher on the board */
+const UPRIGHT_SKY = 1.1;
 
 /** Below deck: the two are on different floors, and nobody can leave theirs */
 export function createHold(): LevelPlace {
@@ -124,10 +133,20 @@ export function createHold(): LevelPlace {
       createWallsOfFloors(ROOM).forEach(wall => scene.addChild(wall));
     },
     arrangements: {
-      computer: { ...WIDE, controlScale: 1.5, menuScale: 1.5 },
-      sideways: { ...WIDE, controlScale: 1.8, menuScale: 1.8 },
+      computer: {
+        ...WIDE,
+        controlScale: 1.5,
+        menuScale: 1.5,
+        guide: { ...WIDE_GUIDE, scale: 1.5 },
+      },
+      sideways: {
+        ...WIDE,
+        controlScale: 1.9,
+        menuScale: 1.9,
+        guide: { ...WIDE_GUIDE, scale: 1.7 },
+      },
       upright: {
-        focus: UPRIGHT_FOCUS,
+        focus: area(2.4, -4.4 - UPRIGHT_SKY, 13.2, 24 + UPRIGHT_SKY),
         // Above the platforms
         board: scaled(...UPRIGHT_BOARD),
         tabs: spot(2.9, 18.1, [0, 0]),
@@ -137,6 +156,12 @@ export function createHold(): LevelPlace {
         controlScale: 1.6,
         menuScale: 1.6,
         menuArea: UPRIGHT_FOCUS,
+        guide: {
+          x: 5 * TILE,
+          y: onTopOf(scaled(...UPRIGHT_BOARD)),
+          balloon: area(5.95, -5.1, 5.9, 2.05),
+          scale: 1.6,
+        },
       },
     },
   };
