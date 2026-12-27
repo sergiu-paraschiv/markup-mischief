@@ -85,7 +85,7 @@ In story mode the captain guides the player through all HTML levels:
 | Lookout | In the crow's nest below the flag    | On top of the board               |
 | Temple  | On the right pillar                  | On top of the board               |
 
-All his lines are in `captainLines.ts`, and `LevelCaptain.ts` decides when he says them:
+The player has to find the solution: he says what a new tag does, asks a question or reminds of a general rule, but never which tag goes where. Only level 1 is a lesson. All his lines are in `captainLines.ts`, and `LevelCaptain.ts` decides when he says them:
 
 - In level 1 he explains walking, picking up and letting go, each when the player gets there. He says "space" or "GRAB", depending on the device.
 - At the start of the other levels he gives a tip.

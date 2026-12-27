@@ -187,6 +187,7 @@ export class AppComponent implements AfterViewInit, OnDestroy {
     );
 
     this.renderer.setZoom(zoom);
+    this.renderer.setDevicePixelRatio(window.devicePixelRatio);
     this.renderer.setViewport(
       new Vector(view.width, view.height),
       new Vector(view.x, view.y)

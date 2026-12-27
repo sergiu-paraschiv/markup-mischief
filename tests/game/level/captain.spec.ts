@@ -196,6 +196,18 @@ describe('What the captain says', () => {
     }
   });
 
+  it('never says which tag goes where, except in the first level', () => {
+    const order =
+      /\b(inside|outside|before|after|then|goes?|opens?|close[sd]?)\b/i;
+    for (const [level, { tips }] of Object.entries(LINES)) {
+      if (level === '1') continue;
+      for (const tip of tips) {
+        const isAboutOrder = tip.includes('<') && order.test(tip);
+        expect(isAboutOrder, `${level}: ${tip}`).toBe(false);
+      }
+    }
+  });
+
   it('never is the whole solution', () => {
     for (const [level, { tips }] of Object.entries(LINES)) {
       const { html } = new GameLevelScene('html', Number(level))[

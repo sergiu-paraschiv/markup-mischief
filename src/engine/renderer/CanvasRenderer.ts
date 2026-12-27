@@ -34,6 +34,29 @@ interface PlacedItem {
   cacheKey: string | undefined;
 }
 
+/** A page element with its place on the page */
+interface PlacedElement {
+  element: HTMLElement;
+  left: number;
+  top: number;
+  zoom: number;
+  /** In its own pixels, for masks */
+  width: number;
+  height: number;
+}
+
+/** A picture of an item that is shown over the canvas */
+interface SharpPicture {
+  canvas: HTMLCanvasElement;
+  cacheKey: string;
+}
+
+/** How much bigger than its place a sharp picture may be */
+const SHARP_GROWTH = 1.08;
+const EPSILON = 0.001;
+const isWhole = (value: number) =>
+  Math.abs(value - Math.round(value)) < EPSILON;
+
 interface Rect {
   left: number;
   top: number;
@@ -62,6 +85,8 @@ export default class CanvasRenderer {
   private attachedDOMElements = new Set<HTMLElement>();
   private maskElements = new Set<HTMLElement>();
   private zooms = new WeakMap<HTMLElement, number>();
+  private sharpPictures = new WeakMap<CanvasItem, SharpPicture>();
+  private devicePixelRatio: number | undefined;
   private clipPaths = new WeakMap<HTMLElement, string>();
   private tintedTextures = new WeakMap<
     CanvasImageSource,
@@ -104,6 +129,14 @@ export default class CanvasRenderer {
 
   setZoom(zoom: number): void {
     this.zoom = zoom;
+  }
+
+  /**
+   * From then on, things with a `sharpMiddle` are shown with whole pixels of
+   * the screen. Without it everything is drawn on the canvas.
+   */
+  setDevicePixelRatio(devicePixelRatio: number): void {
+    this.devicePixelRatio = devicePixelRatio;
   }
 
   getElement(): HTMLElement {
@@ -255,7 +288,7 @@ export default class CanvasRenderer {
 
   private drawCachedItem(
     context: AnyContext2D,
-    { item, x, y, opacity }: PlacedItem,
+    { item, x, y, space, opacity }: PlacedItem,
     cacheKey: string
   ): void {
     let image = globalRenderCache.get(cacheKey);
@@ -287,10 +320,68 @@ export default class CanvasRenderer {
     }
 
     if (image) {
+      const { width, height } = image;
       context.globalAlpha = opacity;
-      context.drawImage(image, Math.floor(x), Math.floor(y));
+      drawSnapped(context, image, x, y, width, height, space.scale);
       context.globalAlpha = 1;
     }
+  }
+
+  /** The size of its pixels on the screen, if it can't be drawn as it is */
+  private getSharpSize({ item, space, cacheKey }: PlacedItem) {
+    const { devicePixelRatio } = this;
+    if (
+      !devicePixelRatio ||
+      !cacheKey ||
+      !(item instanceof Node2D) ||
+      item.sharpMiddle === undefined
+    ) {
+      return undefined;
+    }
+    const canvasPixel = this.zoom * devicePixelRatio;
+    const size = canvasPixel * space.scale;
+    // Below that there is no whole size that shows all of it
+    if (size < 1 || (isWhole(canvasPixel) && isWhole(space.scale))) {
+      return undefined;
+    }
+    const bigger = Math.ceil(size - EPSILON);
+    return bigger <= size * SHARP_GROWTH ? bigger : Math.floor(size);
+  }
+
+  private findSharp(placed: PlacedItem[]): Map<PlacedItem, number> {
+    const sharp = new Map<PlacedItem, number>();
+    if (this.devicePixelRatio) {
+      for (const item of placed) {
+        const size = item.cacheKey && this.getSharpSize(item);
+        if (size) sharp.set(item, size);
+      }
+    }
+    return sharp;
+  }
+
+  private getSharpPicture({ item }: PlacedItem, cacheKey: string) {
+    let picture = this.sharpPictures.get(item);
+    if (!picture) {
+      const canvas = document.createElement('canvas');
+      canvas.setAttribute('aria-hidden', 'true');
+      canvas.style.pointerEvents = 'none';
+      canvas.style.imageRendering = 'pixelated';
+      picture = { canvas, cacheKey: '' };
+      this.sharpPictures.set(item, picture);
+    }
+    if (picture.cacheKey !== cacheKey) {
+      picture.cacheKey = cacheKey;
+      const { width, height } = item as Node2D;
+      // This also empties it
+      picture.canvas.width = Math.ceil(width);
+      picture.canvas.height = Math.ceil(height);
+      const context = picture.canvas.getContext('2d');
+      if (context) {
+        const place = { depth: 0, x: 0, y: 0, space: SCENE, opacity: 1 };
+        this.drawCachedItem(context, { item, ...place, cacheKey }, cacheKey);
+      }
+    }
+    return picture.canvas;
   }
 
   private drawTexture(
@@ -313,7 +404,15 @@ export default class CanvasRenderer {
 
     if (!clipRegion && flipX === 1 && flipY === 1) {
       context.globalAlpha = placed.opacity;
-      context.drawImage(image, x, y, width * scale.x, height * scale.y);
+      drawSnapped(
+        context,
+        image,
+        x,
+        y,
+        width * scale.x,
+        height * scale.y,
+        placed.space.scale
+      );
       context.globalAlpha = 1;
       return;
     }
@@ -457,19 +556,33 @@ export default class CanvasRenderer {
     if (!this.rootElement.isHidden) {
       this.placeChildren(this.rootElement, 0, 0, 0, SCENE, 1, placed);
     }
+    const sharp = this.findSharp(placed);
     this.context.save();
     this.context.translate(-this.origin.x, -this.origin.y);
-    this.drawAll(this.context, placed);
+    this.drawAll(
+      this.context,
+      sharp.size > 0 ? placed.filter(item => !sharp.has(item)) : placed
+    );
     this.context.restore();
 
-    this.updateDOMElements(placed);
+    if (sharp.size > 0) {
+      // Else drawing has done it
+      placed.sort((a, b) => a.depth - b.depth);
+    }
+    this.updateDOMElements(placed, sharp);
 
     // Release all temp canvases after rendering is complete
     globalCanvasPool.releaseAll();
   }
 
-  private updateDOMElements(placed: PlacedItem[]): void {
-    const withDOM = placed.filter(({ item }) => item.attachedDOM);
+  private updateDOMElements(
+    placed: PlacedItem[],
+    sharp: Map<PlacedItem, number>
+  ): void {
+    const withDOM = placed.filter(
+      item => item.item.attachedDOM ?? sharp.has(item)
+    );
+    const elements: HTMLElement[] = [];
 
     if (withDOM.length > 0) {
       // Measured once, before anything is changed: measuring after a change
@@ -481,27 +594,85 @@ export default class CanvasRenderer {
         canvasRect.top - rootRect.top - this.origin.y * this.zoom
       );
       for (const item of withDOM) {
-        this.updateDOMElementPosition(item, origin);
+        const size = sharp.get(item);
+        if (size && item.cacheKey) {
+          const picture = this.getSharpPicture(item, item.cacheKey);
+          const place = this.placeSharp(item, size, origin, rootRect);
+          setStyle(picture, 'opacity', `${item.opacity}`);
+          this.updateDOMElement({ element: picture, ...place });
+          elements.push(picture);
+        }
+        const element = item.item.attachedDOM;
+        if (element) {
+          const place = this.placeOnPage(item, origin);
+          this.updateDOMElement({ element, ...place });
+          elements.push(element);
+        }
       }
     }
 
     // Clean up DOM elements that are no longer visible
-    const elements = withDOM.map(({ item }) => item.attachedDOM!);
     this.cleanupDetachedDOMElements(new Set(elements));
 
     // Apply masking to hide elements behind masks
     this.applyMasking(elements);
   }
 
-  private updateDOMElementPosition(
-    { item, x, y, space }: PlacedItem,
-    origin: Vector
-  ): void {
-    if (!item.attachedDOM) {
-      return;
-    }
+  /** Converts canvas coordinates to screen coordinates */
+  private placeOnPage({ item, x, y, space }: PlacedItem, origin: Vector) {
+    const { attachedDOMOffset: offset } = item;
+    const zoom = this.zoom * space.scale;
+    const { width, height } =
+      item instanceof Node2D ? item : { width: 0, height: 0 };
+    return {
+      left: (x + offset.x) * zoom + space.x * this.zoom + origin.x,
+      top: (y + offset.y) * zoom + space.y * this.zoom + origin.y,
+      zoom,
+      width,
+      height,
+    };
+  }
 
-    const domElement = item.attachedDOM;
+  /** In the middle of its place, exactly on the pixels of the screen */
+  private placeSharp(
+    { item, x, y, space }: PlacedItem,
+    size: number,
+    origin: Vector,
+    root: DOMRect
+  ) {
+    const { width, height, sharpMiddle = 0 } = item as Node2D;
+    const { devicePixelRatio = 1 } = this;
+    const zoom = size / devicePixelRatio;
+    const spare = this.zoom * space.scale - zoom;
+    const snap = (value: number, start: number) =>
+      Math.round((start + value) * devicePixelRatio) / devicePixelRatio - start;
+    return {
+      left: snap(
+        (x * space.scale + space.x) * this.zoom +
+          origin.x +
+          (width / 2) * spare,
+        root.left
+      ),
+      top: snap(
+        (y * space.scale + space.y) * this.zoom +
+          origin.y +
+          sharpMiddle * spare,
+        root.top
+      ),
+      zoom,
+      width,
+      height,
+    };
+  }
+
+  private updateDOMElement({
+    element: domElement,
+    left,
+    top,
+    zoom,
+    width,
+    height,
+  }: PlacedElement): void {
     const isMaskElement = domElement.hasAttribute('data-mask');
     const noAutoPosition = domElement.hasAttribute('data-no-auto-position');
 
@@ -529,21 +700,14 @@ export default class CanvasRenderer {
       return;
     }
 
-    // Convert canvas coordinates to screen coordinates
-    const { attachedDOMOffset: offset } = item;
-    const zoom = this.zoom * space.scale;
-    const screenX = (x + offset.x) * zoom + space.x * this.zoom + origin.x;
-    const screenY = (y + offset.y) * zoom + space.y * this.zoom + origin.y;
-
     // Apply the position to the DOM element
-    setStyle(domElement, 'left', `${screenX}px`);
-    setStyle(domElement, 'top', `${screenY}px`);
+    setStyle(domElement, 'left', `${left}px`);
+    setStyle(domElement, 'top', `${top}px`);
 
     // Store dimensions as data attributes for clip-path calculation
-    if (isMaskElement && item instanceof Node2D) {
-      const { width, height } = item;
-      domElement.dataset['maskX'] = screenX.toString();
-      domElement.dataset['maskY'] = screenY.toString();
+    if (isMaskElement) {
+      domElement.dataset['maskX'] = left.toString();
+      domElement.dataset['maskY'] = top.toString();
       domElement.dataset['maskWidth'] = (width * zoom).toString();
       domElement.dataset['maskHeight'] = (height * zoom).toString();
     }
@@ -644,9 +808,46 @@ export default class CanvasRenderer {
   }
 }
 
+/**
+ * Draws with all edges on whole pixels of the canvas. Where everything is, say,
+ * 1.25 times as big, they would be between two pixels and look blurred.
+ */
+function drawSnapped(
+  context: AnyContext2D,
+  image: CanvasImageSource,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  scale: number
+): void {
+  const left = Math.floor(x);
+  const top = Math.floor(y);
+  if (Number.isInteger(scale)) {
+    context.drawImage(image, left, top, width, height);
+    return;
+  }
+  const snap = (value: number) => Math.round(value * scale) / scale;
+  const snappedLeft = snap(left);
+  const snappedTop = snap(top);
+  context.drawImage(
+    image,
+    snappedLeft,
+    snappedTop,
+    snap(left + width) - snappedLeft,
+    snap(top + height) - snappedTop
+  );
+}
+
 function setStyle(
   element: HTMLElement,
-  property: 'left' | 'top' | 'transform' | 'transformOrigin' | 'display',
+  property:
+    | 'left'
+    | 'top'
+    | 'transform'
+    | 'transformOrigin'
+    | 'display'
+    | 'opacity',
   value: string
 ) {
   if (element.style[property] !== value) {

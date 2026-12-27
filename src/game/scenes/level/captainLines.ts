@@ -3,14 +3,18 @@ import type { GameMode } from '@game/progression';
 /**
  * Everything the captain says in the levels. Keep it short: a balloon has room
  * for two or three lines of about 20 letters, which a test checks on all kinds
- * of screens. Never give the whole solution away.
+ * of screens.
+ *
+ * The player has to find the solution. So he says what a new tag does, asks a
+ * question, or reminds of a general rule, but never which tag goes where. Only
+ * the first level is a lesson.
  */
 export interface LevelLines {
   /** Said one after the other the first time that somebody needs it */
   lesson?: Lesson;
   /**
    * The first one is said at the start. The others are for those who ask him,
-   * or who take long, so each may give away a bit more.
+   * or who take long, so each may point a bit more clearly.
    */
   tips: string[];
 }
@@ -54,56 +58,57 @@ export const CAPTAIN_LEVEL_LINES: Record<
     2: {
       tips: [
         'See how the word leans? <em> does that.',
-        'First <em>, then the word, then </em>.',
+        'Every tag has a partner. You know how that works.',
         'Press RESULT to see what you have built.',
       ],
     },
     3: {
       tips: [
         'Bold as a pirate! That is <strong>.',
-        'The tag with the slash always goes last.',
+        'A slash says: this is where it ends.',
       ],
     },
     4: {
       tips: [
-        'A box in a box! The link goes inside <em>.',
+        'A link that leans! One word can have two tags.',
+        'Tags are like boxes. One can sit in another.',
         'What you open last, you close first.',
       ],
     },
     5: {
       tips: [
-        'Another box in a box. <strong> is the big one.',
-        'Open <strong> first and close it last.',
+        'A bold link. Does that look familiar?',
+        'Boxes never cross. One sits in the other.',
       ],
     },
     6: {
       tips: [
-        'Bold and leaning! Put <strong> outside.',
-        '<em> opens second, so it closes first.',
+        'Bold and leaning, like my ship in a storm!',
+        'Does it matter which box is the big one? Try it!',
       ],
     },
     7: {
       tips: [
-        'Two boxes, side by side. Shut one, open the next.',
-        'The link comes first. Look at the board!',
+        'Two words, and each one is different.',
+        'Shut one box, then open the next.',
       ],
     },
     8: {
       tips: [
-        'Read the board from the left: bold, then a link.',
-        'No box in a box here. Close <strong> early.',
+        'Read the board from the left, like a map.',
+        'Is there a word with two tags here?',
       ],
     },
     9: {
       tips: [
-        'It all leans, but only the end is a link.',
-        'Both words go inside <em>.',
+        'What do both words have in common?',
+        'And what does only one of them have?',
       ],
     },
     10: {
       tips: [
-        'I smell treasure! It all leans, the end is bold.',
-        'Open <em> at the start, close it at the very end.',
+        'I smell treasure! What is the same, what is not?',
+        'One box can hold more than one word.',
       ],
     },
 
@@ -117,57 +122,57 @@ export const CAPTAIN_LEVEL_LINES: Record<
     12: {
       tips: [
         'Three lines, like three waves on the beach.',
-        'One <br/> after each line, but not after the last.',
+        'Do not count the lines. Count the breaks!',
       ],
     },
     13: {
       tips: [
-        'The link has the first line for itself.',
-        'Close the link before you break the line.',
+        'Only one of the lines leads somewhere.',
+        'Where does the link end? Look closely.',
       ],
     },
     14: {
       tips: [
-        'Only the second line leans, like a palm in the wind.',
-        'Break the line first, then open <em>.',
+        'Something leans, like a palm in the wind.',
+        'Build it as you read it, line by line.',
       ],
     },
     15: {
       tips: [
-        'Two bold lines. One <strong> is enough!',
-        'The <br/> can go inside <strong>.',
+        'Two bold lines! How many <strong> do you have?',
+        'A box can be taller than one line.',
       ],
     },
     16: {
       tips: [
         '<p> is a paragraph. It likes some room around it.',
-        'The first word stays outside <p>.',
+        'Not every word needs a box.',
       ],
     },
     17: {
       tips: [
-        'A paragraph with a word above and a word below.',
-        'Only the middle word goes inside <p>.',
+        'See the gaps? Somebody likes some room.',
+        'Which word has room above and below?',
       ],
     },
     18: {
       tips: [
-        'It leans on top. Below it, two words share a <p>.',
-        'Close <em> before you open <p>.',
+        'Two words sit close together. Why is that?',
+        'A paragraph starts a new line all by itself.',
       ],
     },
     19: {
       tips: [
-        'A bold paragraph! Two boxes and three words.',
-        'The first word is in no box at all.',
-        'Put <p> outside and <strong> inside.',
+        'A bold paragraph! Who is in, and who is out?',
+        'Count the bold words.',
+        'What you open last, you close first.',
       ],
     },
     20: {
       tips: [
-        'More treasure ahead! This paragraph has two lines.',
-        'The first word stays outside <p>.',
-        'One <p> can hold a <br/>, too.',
+        'More treasure ahead! Find the big gap.',
+        'A gap and a new line are not the same.',
+        'A paragraph can have more than one line.',
       ],
     },
 
@@ -176,38 +181,37 @@ export const CAPTAIN_LEVEL_LINES: Record<
       tips: [
         'Dark in here! <img/> hangs up a picture.',
         '<img/> needs no partner, just like <br/>.',
-        'The picture comes first, then the paragraph.',
+        'Two words are close together. You know why.',
       ],
     },
     22: {
       tips: [
         'A picture, and two lines below it.',
-        'Both words are in the same <p>.',
+        'Is that a gap, or only a new line?',
       ],
     },
     23: {
       tips: [
-        'A link on top, a picture below. Mind your head!',
-        'The picture is no link, so close <a> early.',
+        'Mind your head! And what can you click here?',
+        'A picture gets a blue frame when it is a link.',
       ],
     },
     24: {
       tips: [
-        'See the blue frame? This picture is a link!',
-        'Picture, break and word all go inside <a>.',
+        'See the blue frame? What does it tell you?',
+        'A link can hold more than words.',
       ],
     },
     25: {
       tips: [
         'Two pictures! Or is that an echo... echo...',
-        'Each picture has a word right behind it.',
-        'The first two stay outside <p>.',
+        'Not a real echo: one of them has more room.',
       ],
     },
     26: {
       tips: [
         '<h1> is a heading, as big as my hat!',
-        'The small word needs no tags at all.',
+        'Small words need no hat.',
       ],
     },
     27: {
@@ -218,22 +222,22 @@ export const CAPTAIN_LEVEL_LINES: Record<
     },
     28: {
       tips: [
-        'A big heading that leans, and a picture below.',
-        '<h1> goes outside, <em> inside.',
+        'A heading that leans, like my ship.',
+        'One word, two tags. You did that before.',
       ],
     },
     29: {
       tips: [
-        'Heading, picture, paragraph. That is a story!',
-        'Close the heading before you hang the picture.',
-        'Only the last word goes inside <p>.',
+        'A picture in the middle of a story!',
+        'A heading starts a new line all by itself.',
+        'Which word has some room around it?',
       ],
     },
     30: {
       tips: [
-        'I see gold in the dark! This heading is a link.',
-        '<h2> goes outside, <a> inside.',
-        'Close the heading before you open <strong>.',
+        'I see gold in the dark! And a very big link.',
+        'A heading can hold other tags.',
+        'Does the bold word belong to the heading?',
       ],
     },
 
@@ -241,65 +245,61 @@ export const CAPTAIN_LEVEL_LINES: Record<
     31: {
       tips: [
         'What a view! <hr/> draws a line, like the horizon.',
-        '<hr/> stands alone. It has nothing to close.',
+        '<hr/> stands alone, just like my lookout.',
       ],
     },
     32: {
       tips: [
+        'Two ways to part words. One you can see.',
         '<hr/> draws a line. <br/> only starts a new one.',
-        'The horizon comes first, the break later.',
       ],
     },
     33: {
       tips: [
-        'A picture in a paragraph? Why not!',
-        'Only the picture goes inside <p>.',
+        'A picture with room around it. How fancy!',
+        'Which tag likes some room? You know it.',
       ],
     },
     34: {
       tips: [
         'A picture between two horizons. I feel dizzy.',
-        'Line, picture, line. The words come after.',
-        'Only the last word goes inside <p>.',
+        'Go from the top to the bottom, piece by piece.',
+        'Why is there a gap between the words?',
       ],
     },
     35: {
       tips: [
         'A blue frame again! What does that tell you?',
-        'The picture is a link, the words are not.',
-        'Close the link before you break the line.',
+        'What can you click here, and what not?',
       ],
     },
     36: {
       tips: [
         'A <button>! Do not press it. Well... maybe once.',
-        'The picture is below the button, not in it.',
+        'What is on the button, and what is not?',
       ],
     },
     37: {
-      tips: [
-        'A bold button for a bold crew!',
-        '<button> goes outside, <strong> inside.',
-      ],
+      tips: ['A bold button for a bold crew!', 'Which one holds the other?'],
     },
     38: {
       tips: [
         'Two buttons, and one is as tall as a mast!',
-        'The tall one has a paragraph inside.',
-        'Its first word stays outside <p>.',
+        'What could make a button so tall?',
+        'You know a tag that likes some room.',
       ],
     },
     39: {
       tips: [
         'A picture on a button? Now I must press it!',
-        'Everything here goes inside <button>.',
-        'Only the word leans, so <em> comes late.',
+        'A button can hold a whole crew.',
+        'Who leans here, and who does not?',
       ],
     },
     40: {
       tips: [
         'A list for my loot! <ul> is the list, <li> an item.',
-        'The word goes in the item, the item in the list.',
+        'Which one is the chest, which one the loot?',
       ],
     },
 
@@ -307,7 +307,7 @@ export const CAPTAIN_LEVEL_LINES: Record<
     41: {
       tips: [
         'Two items, one list. This temple likes order.',
-        'Close the first <li> before you open the next.',
+        'Every item has a box of its own.',
       ],
     },
     42: {
@@ -319,53 +319,53 @@ export const CAPTAIN_LEVEL_LINES: Record<
     43: {
       tips: [
         'One, two! You add the items, <ol> counts them.',
-        'Every item needs an <li> of its own.',
+        'You did this with dots. Numbers are as easy.',
       ],
     },
     44: {
       tips: [
-        'Item two is a link. Does it lead to treasure?',
-        '<li> goes outside, <a> inside.',
+        'One item is a link. Does it lead to treasure?',
+        'An item can hold more than a word.',
       ],
     },
     45: {
       tips: [
-        'Dots again! And the first item is a bold one.',
-        '<li> goes outside, <strong> inside.',
+        'Dots again! And one item is showing off.',
+        'Build the plain list in your head, then add to it.',
       ],
     },
     46: {
       tips: [
         'Three items! I need more fingers for this.',
-        'Open, word, close. Do that three times.',
+        'The same again and again, like waves.',
       ],
     },
     47: {
       tips: [
-        'So many tags! Start at the top, with the picture.',
-        'Close the list before you open <p>.',
-        'The very last word needs no tags.',
+        'So many tags! Take it piece by piece.',
+        'Find the list. What is above it, what is below?',
+        'Not every word needs a tag.',
       ],
     },
     48: {
       tips: [
-        'A heading, a leaning list, a line and a word.',
-        '<em> goes around the list, and nothing else.',
-        'Close the list first, then <em>.',
+        'A whole list that leans! Is it a storm?',
+        'One tag can lean everything it holds.',
+        'The heading stands straight. What else does?',
       ],
     },
     49: {
       tips: [
         'A big one! Take it item by item.',
-        'In the bold link, <a> goes outside <strong>.',
-        'Item two leans in the middle, over two lines.',
+        'One word here has two tags. You did that before.',
+        'Where does the leaning start? Where does it end?',
       ],
     },
     50: {
       tips: [
         'The last one, then we set sail! A list in a list.',
-        'The dots are inside item two. Close it after them.',
-        'The button goes inside item three.',
+        'Which item do the dots belong to?',
+        'A box shuts when everything is in it.',
       ],
     },
   },

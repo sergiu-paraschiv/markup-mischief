@@ -89,6 +89,11 @@ export default class Text extends Node2D {
     return `text:${content}:${this.style}:${this.letterSpacing}:${this.scale.x}:${this.scale.y}:${this._padding.x}:${this._padding.y}:${color}`;
   }
 
+  /** Words in a picture are drawn into it, with everything else */
+  override get sharpMiddle(): number | undefined {
+    return this._isAlwaysPixels ? undefined : this.middle;
+  }
+
   override get fillColor(): string | undefined {
     return super.fillColor;
   }

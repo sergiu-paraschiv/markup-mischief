@@ -49,6 +49,16 @@ export default class Node2D extends CanvasItem {
     return undefined;
   }
 
+  /**
+   * Things with this never get pixels of different sizes, which makes letters
+   * hard to read. Where the screen would need that, the renderer shows them on
+   * their own, with the nearest whole size. It is the height around which they
+   * stay in their place then. Only for nodes with a `cacheKey`.
+   */
+  get sharpMiddle(): number | undefined {
+    return undefined;
+  }
+
   get opacity(): number {
     let accumulatedOpacity = this._opacity;
     const parent = Query.parentByType(Node2D, this);
