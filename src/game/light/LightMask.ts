@@ -8,15 +8,13 @@ import type { PlaceLight } from '../scenes/level/places';
 import SolutionBoard from '../scenes/level/SolutionBoard';
 import Sky from '../scenes/menu/island/Sky';
 
-/** How much light each kind of thing stops is red. The others are marks. */
+/** The shader tells by them what is where. Only clouds stop light. */
 const COLORS = {
   cloud: '#730000',
   thing: '#ff0000',
-  /** Its shadow would only be a thin stripe */
-  thin: '#cc0000',
-  /** Has a text on it, so no shadow falls on it */
+  /** Has a text on it, so it stays as it is, except for its edge */
   tag: '#ffff00',
-  /** Not in the world at all: the board, buttons, balloons and menus */
+  /** Gets no light: the board, buttons, balloons, menus, and dust */
   control: '#0000ff',
 };
 /** How often the clouds and the controls are drawn again, in seconds */
@@ -29,7 +27,14 @@ export interface View {
   origin: Vector;
 }
 
-const LAYERS = ['all', 'still', 'thin', 'clouds', 'controls'] as const;
+const LAYERS = [
+  'all',
+  'still',
+  'clouds',
+  'tags',
+  'effects',
+  'controls',
+] as const;
 type LayerName = (typeof LAYERS)[number];
 
 function createLayer() {
@@ -37,7 +42,7 @@ function createLayer() {
   return { canvas, context: canvas.getContext('2d')! };
 }
 
-/** A small picture of what is in the way of the light, in a few colours */
+/** A small picture of what is where, in a few colours */
 export default class LightMask {
   private readonly layers = Object.fromEntries(
     LAYERS.map(name => [name, createLayer()])
@@ -58,11 +63,11 @@ export default class LightMask {
     const isNew = this.resize(scene, view);
     const { origin } = view;
     if (isNew) {
+      const pictures = light.solid.filter(node => node instanceof Sprite);
       this.paint('still', origin, COLORS.thing, [
-        ...light.solid.filter(node => node instanceof Sprite),
+        ...pictures,
         ...Query.childrenByType(Platform, scene),
       ]);
-      this.paint('thin', origin, COLORS.thin, light.thin);
     }
 
     const controls: Node2D[] = [
@@ -87,12 +92,22 @@ export default class LightMask {
       );
     }
 
+    const characters = Query.childrenByType(Character, scene);
+    this.paint(
+      'effects',
+      origin,
+      COLORS.control,
+      characters.flatMap(({ effects }) => effects)
+    );
     this.paint('all', origin, COLORS.thing, [
       ...light.solid.filter(node => !(node instanceof Sprite)),
-      ...Query.childrenByType(Character, scene),
+      ...characters.map(({ figure }) => figure),
       ...Query.childrenByType(LevelGuide, scene).map(({ figure }) => figure),
     ]);
-    this.combine(scene, origin);
+    this.paint('tags', origin, COLORS.tag, [
+      ...Query.childrenByType(Tag, scene),
+    ]);
+    this.combine();
   }
 
   /** @returns Whether everything has to be drawn again */
@@ -140,24 +155,15 @@ export default class LightMask {
   }
 
   /** From the clouds in the back to the controls in front */
-  private combine(scene: Scene, origin: Vector): void {
-    const { all, still, thin, clouds, controls } = this.layers;
+  private combine(): void {
+    const { all, still, clouds, tags, effects, controls } = this.layers;
     const { context } = all;
     context.drawImage(still.canvas, 0, 0);
     context.globalCompositeOperation = 'destination-over';
-    context.drawImage(thin.canvas, 0, 0);
     context.drawImage(clouds.canvas, 0, 0);
     context.globalCompositeOperation = 'source-over';
-    context.fillStyle = COLORS.tag;
-    for (const tag of Query.childrenByType(Tag, scene)) {
-      const { x, y } = tag.position;
-      context.fillRect(
-        Math.floor(x - origin.x),
-        Math.floor(y - origin.y),
-        tag.width,
-        tag.height
-      );
-    }
+    context.drawImage(tags.canvas, 0, 0);
+    context.drawImage(effects.canvas, 0, 0);
     context.drawImage(controls.canvas, 0, 0);
   }
 }

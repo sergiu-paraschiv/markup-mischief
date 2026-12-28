@@ -1,6 +1,6 @@
 # Light prototype
 
-One level with its light and shadows, without the menus and the server. It is for judging the look and measuring the speed. The light itself is part of the game, in `src/game/light`: see [Light and shadows](../../docs/level-layouts.md#light-and-shadows).
+One level with its light, without the menus and the server. It is for judging the look and measuring the speed. The light itself is part of the game, in `src/game/light`: see [Light](../../docs/level-layouts.md#light).
 
 Start it from the root of the project:
 

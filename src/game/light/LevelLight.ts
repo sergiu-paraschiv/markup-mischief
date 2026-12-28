@@ -17,7 +17,7 @@ const SLOWEST_FPS = 45;
 const FADE = 0.4;
 
 /**
- * Light and shadows over the levels that have some. The game itself is drawn
+ * Light over the levels that have some. The game itself is drawn
  * as always, so without a graphics card, or where it is too slow, the levels
  * only have less of a show.
  */

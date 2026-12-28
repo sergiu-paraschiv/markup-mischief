@@ -116,7 +116,7 @@ function openSettings({ game, scene }: Started) {
   game.step();
 }
 
-describe('What is in the way of the light', () => {
+describe('What the light falls on', () => {
   const THING = '255,0,0';
   const CONTROL = '0,0,255';
   const NOTHING = '0,0,0';
@@ -143,7 +143,7 @@ describe('What is in the way of the light', () => {
     const near = Array.from({ length: 32 }, (_, x) =>
       read({ x: board.position.x + x, y: 412 })
     );
-    expect(near).toContain('204,0,0');
+    expect(near).toContain(THING);
   });
 
   it('is a tag also while it moves', () => {
@@ -197,31 +197,101 @@ describe('The light', () => {
     await expectGolden(picture, 'game/level-jetty-light');
   });
 
-  it('is brightest around the sun, and dark below the platforms', () => {
+  it('is brightest around the sun', () => {
     const started = start();
     const read = readLight(started);
     const { x, y } = started.scene.light!.sun;
     expect(average(read, x + 24, y, RED)).toBeGreaterThan(
       average(read, x + 250, y - 40, RED) + 20
     );
-    // Both on the sea: below all platforms, and left of them
-    const shadow = average(read, 300, 450, ALPHA);
-    const open = average(read, 130, 450, ALPHA);
-    expect(shadow).toBeGreaterThan(open + 30);
   });
 
-  it('has shadows that follow what moves', () => {
+  it('has no shadows', () => {
     const started = start();
-    const { scene } = started;
-    const [tag] = Query.childrenByType(Tag, scene);
-    // In front of the sea, in the sun, with its shadow away from it
-    const at = new Vector(125, 435);
-    const beside = { x: at.x - 14, y: at.y + 30 };
-    const before = average(readLight(started), beside.x, beside.y, ALPHA);
+    const { scene, game } = started;
+    // Without the glitter, on the right of the sea
+    const at = new Vector(420, 440);
+    const around = [
+      [-14, 0],
+      [70, 0],
+      [70, 30],
+      [30, 34],
+    ].map(([x, y]) => at.add(new Vector(x, y)));
+    const look = () => {
+      const read = readLight(started);
+      return around.map(({ x, y }) => average(read, x, y, ALPHA));
+    };
+    for (const node of [...Query.childrenByType(Platform, scene)]) {
+      node.remove();
+    }
+    const [tag, ...others] = [...Query.childrenByType(Tag, scene)];
+    others.forEach(other => other.remove());
+    game.physics.pause = true;
+    tag.position = new Vector(0, 0);
+    const before = look();
     tag.position = at;
-    started.game.physics.pause = true;
-    const after = average(readLight(started), beside.x, beside.y, ALPHA);
-    expect(after).toBeGreaterThan(before + 15);
+    expect(look()).toEqual(before);
+  });
+
+  it('leaves dust and bubbles alone', () => {
+    const started = start();
+    const { game, scene } = started;
+    const player = scene['player1']!;
+    game.press('ArrowRight');
+    game.step(12);
+    const [dust] = player.effects;
+    expect(dust.children).toHaveLength(1);
+    player.showExclamation();
+    expect(player.effects).toHaveLength(2);
+    const effects = vi.spyOn(game.renderer, 'drawInPlace');
+    game.step();
+    const drawn = effects.mock.calls.map(([, item]) => item);
+    expect(drawn).toContain(player.figure);
+    expect(drawn).not.toContain(player);
+    // What is drawn as an effect gets no light at all
+    const { effects: layer } = started.light['mask']['layers'];
+    const { data } = layer.context.getImageData(
+      0,
+      0,
+      layer.canvas.width,
+      layer.canvas.height
+    );
+    const colors = new Set<string>();
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] > 0) colors.add(data.slice(i, i + 3).join());
+    }
+    expect([...colors]).toEqual(['0,0,255']);
+  });
+
+  it('has only a few slow glints on the sea away from the sun', () => {
+    const started = start();
+    // His balloon would cover them
+    started.scene['guide']!.isQuiet = true;
+    started.game.step();
+    const WIDTH = 65;
+    const HEIGHT = 80;
+    const look = () => {
+      const read = readLight(started);
+      const lights: number[] = [];
+      for (let y = 0; y < HEIGHT; y += 1) {
+        for (let x = 0; x < WIDTH; x += 1) {
+          lights.push(read({ x: 545 + x, y: HORIZON + 4 + y })[RED]);
+        }
+      }
+      return lights;
+    };
+    let before = look();
+    let changed = 0;
+    // Six seconds, five looks in each
+    for (let i = 0; i < 30; i += 1) {
+      started.game.step(12);
+      const now = look();
+      const jumps = now.filter((light, k) => Math.abs(light - before[k]) > 60);
+      expect(jumps.length / now.length).toBeLessThan(0.005);
+      if (now.some((light, k) => light !== before[k])) changed += 1;
+      before = now;
+    }
+    expect(changed).toBeGreaterThan(0);
   });
 
   it('is not on the board and the controls', () => {

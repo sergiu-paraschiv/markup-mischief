@@ -99,7 +99,7 @@ export class DeviceSettings {
     this.change({ slowSceneryAt: isTooSlow ? Date.now() : undefined });
   }
 
-  /** Light and shadows in the levels: on, unless it was too slow here */
+  /** Light in the levels: on, unless it was too slow here */
   get hasLight(): boolean {
     const { light, slowLightAt } = this.settings;
     return light ? light === 'on' : !isRecent(slowLightAt);

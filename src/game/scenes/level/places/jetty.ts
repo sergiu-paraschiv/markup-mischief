@@ -31,7 +31,7 @@ const JETTY = { left: 4, right: 15, y: 16 };
 const SEA_BED = 17;
 /** The surface */
 const WATER = 16.5;
-/** Left of the platforms, so that they have a shadow that can be seen */
+/** Left of the board, with its glitter in front of the platforms' ends */
 const SUN = { x: 214, y: 316 };
 
 /** Like stairs. The first one is the lowest. */
@@ -97,8 +97,7 @@ function createScenery(holder: Node2D): {
   const light = {
     sun: SUN,
     pool: area(1, WATER, 14, SEA_BED + 1 - WATER),
-    solid: [...back, ...front],
-    thin: [holder],
+    solid: [...back, holder, ...front],
   };
   return { scenery, light };
 }

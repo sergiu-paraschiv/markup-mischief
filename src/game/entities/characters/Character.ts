@@ -49,6 +49,17 @@ export default class Character extends CharacterController {
     this._pointing = Pointing.RIGHT;
   }
 
+  /** Only the character, without dust and bubbles */
+  get figure(): Node2D {
+    return this.gfx;
+  }
+
+  /** What comes and goes around the character */
+  get effects(): Node2D[] {
+    const { dustGfx, dialogueAnimation: bubble } = this;
+    return bubble?.parent ? [dustGfx, bubble] : [dustGfx];
+  }
+
   get pointing() {
     return this._pointing;
   }
