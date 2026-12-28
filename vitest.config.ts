@@ -104,7 +104,12 @@ export default defineConfig(({ mode }) => ({
           // Uses the Chrome already installed; TEST_BROWSER_CHANNEL=msedge works too.
           channel: process.env['TEST_BROWSER_CHANNEL'] ?? 'chrome',
           // Software canvas and a fixed colour profile: same pixels on any machine.
-          args: ['--disable-gpu', '--force-color-profile=srgb'],
+          // WebGL is drawn by the processor, and counts as slow.
+          args: [
+            '--disable-gpu',
+            '--enable-unsafe-swiftshader',
+            '--force-color-profile=srgb',
+          ],
         },
         contextOptions: { deviceScaleFactor: 1 },
       }),

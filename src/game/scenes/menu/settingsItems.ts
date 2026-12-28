@@ -19,6 +19,11 @@ const PLAY_STYLES: Option<PlayStyle>[] = [
   { value: 'minimal', label: 'Minimal' },
 ];
 
+const LIGHT: Option<boolean>[] = [
+  { value: true, label: 'On' },
+  { value: false, label: 'Off' },
+];
+
 const PICTURE_BUTTON = new Vector(64, 42);
 const PICTURE_BUTTON_ON_PHONES = new Vector(64, 38);
 /** As wide as the longest name needs */
@@ -51,6 +56,8 @@ export function createCharacterPicture(type: CharacterType): Node2D {
 export interface SettingsOptions {
   /** In a level, for what cannot change there */
   isInLevel?: boolean;
+  /** There is light that can be switched */
+  hasLight?: boolean;
   /** Below each other, for upright phones */
   isNarrow?: boolean;
   onCharacterChange?: () => void;
@@ -62,6 +69,7 @@ export interface SettingsOptions {
 /** The settings of this device, for the main menu and for levels */
 export function createSettings({
   isInLevel = false,
+  hasLight = false,
   isNarrow = false,
   onCharacterChange,
   onPlayStyleChange,
@@ -110,6 +118,12 @@ export function createSettings({
   const choices: [string, SingleItem][] = [
     ['Font', { type: 'custom', element: fontPicker }],
   ];
+  if (hasLight) {
+    const lightPicker = new OptionPicker(LIGHT, settings.hasLight, isOn => {
+      settings.hasLight = isOn;
+    });
+    choices.push(['Light', { type: 'custom', element: lightPicker }]);
+  }
   if (!isInLevel) {
     const stylePicker = new OptionPicker(
       PLAY_STYLES,

@@ -42,6 +42,18 @@ export interface Arrangement {
   guide?: GuideSpot;
 }
 
+/** Where the light comes from, and what is in its way besides who plays */
+export interface PlaceLight {
+  /** Its middle, in pixels of the scene */
+  sun: { x: number; y: number };
+  /** Water that is so near that one can see into it */
+  pool: Rect;
+  /** Pictures that stand still, and things that move */
+  solid: Node2D[];
+  /** Too thin for a shadow. They must not move. */
+  thin: Node2D[];
+}
+
 /** The scenery of a level, and how everything in it is arranged */
 export interface LevelPlace {
   html: PlatformConfig;
@@ -66,6 +78,8 @@ export interface LevelPlace {
   /** What holds the board. It moves with it, and is behind the ground. */
   holder?: Node2D;
   arrangements: Record<ScreenKind, Arrangement>;
+  /** Without it there is no light and no shadow, see LevelLight */
+  light?: PlaceLight;
 }
 
 export const anchored = (

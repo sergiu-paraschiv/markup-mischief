@@ -22,7 +22,7 @@ import { GameUIManager } from './level/GameUIManager';
 import { GUIDE_DEPTH } from './level/constants';
 import { getGuide, GUIDE_LINES } from './level/guideLines';
 import LevelGuide from './level/LevelGuide';
-import { createPlace, type LevelPlace } from './level/places';
+import { createPlace, type LevelPlace, type PlaceLight } from './level/places';
 import { Toy } from './level/places/toys';
 
 export interface LevelOptions {
@@ -95,6 +95,16 @@ export default class GameLevelScene extends Scene {
   /** What must be visible */
   get focus(): Rect {
     return this.place.arrangements[this.kind].focus;
+  }
+
+  /** Not in every place */
+  get light(): PlaceLight | undefined {
+    return this.place.light;
+  }
+
+  /** Somebody can draw it here, so there is a setting for it */
+  public offerLight(): void {
+    if (this.uiManager) this.uiManager.hasLightSetting = true;
   }
 
   /** To be called when the screen changes: a phone can be turned */

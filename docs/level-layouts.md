@@ -73,6 +73,22 @@ Everything here is behind the tags, and small, slow or rare, so that it doesn't 
 
 It costs less than 0.1 ms per frame, and a WebKit from January 2021 shows as many frames as before.
 
+## Light and shadows
+
+So far only on the jetty: a sun behind the clouds, shadows of the platforms, tags and characters on the sea and on each other, bright edges, a path of glitter below the sun and livelier near water. It is all in `src/game/light`.
+
+![The jetty with its light](level-layouts/jetty-light.png)
+
+- The game draws itself as always. `LevelLight` puts a see-through canvas over it, which the graphics card draws (`ShaderOverlay`). One of its pixels is one pixel of the art. It is WebGL 1, because Safari 14 has no other.
+- `LightMask` makes a small picture of what is in the way of the light, and only that goes to the graphics card. `shader.ts` draws what the light adds and what the shadows take away.
+- No light or shadow falls on the solution board, the buttons, balloons and menus, and no shadow on the tags, so everything is as easy to read as before.
+- Without a graphics card the level only has the sun, which is part of `Sky`.
+- Where most frames take longer than 1/45 of a second for four seconds, the light goes off by itself. The game remembers that for a week.
+- "Light" in the settings of a level switches it. Who turns it on keeps it, however slow it is. The setting is only there where it does something.
+- Another place gets light with `light` in its `LevelPlace`: where the sun is, what is in the way, and where the near water is. The shader only knows places with a sun and a sea so far.
+
+How fast it is, and a page to try it without the menus: see the [prototype](../prototypes/light/README.md).
+
 ## Things to play with
 
 Only in story mode, and nothing of it changes anything for the tags. See `places/toys.ts`, and `places/totems.ts` for the heads in the temple.

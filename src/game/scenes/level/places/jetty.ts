@@ -10,7 +10,7 @@ import {
 } from '../../menu/island/pieces';
 import type { TileTest } from '../../menu/island/terrain';
 import type { PlatformConfig } from '../LevelData';
-import type { Arrangement, LevelPlace } from './LevelPlace';
+import type { Arrangement, LevelPlace, PlaceLight } from './LevelPlace';
 import { createGlitter, createGulls, createShimmer } from './life';
 import {
   area,
@@ -31,6 +31,8 @@ const JETTY = { left: 4, right: 15, y: 16 };
 const SEA_BED = 17;
 /** The surface */
 const WATER = 16.5;
+/** Left of the platforms, so that they have a shadow that can be seen */
+const SUN = { x: 214, y: 316 };
 
 /** Like stairs. The first one is the lowest. */
 const PLATFORMS: PlatformConfig = {
@@ -65,28 +67,40 @@ function createWater(): Node2D[] {
   return water;
 }
 
-function createScenery(holder: Node2D): Node2D {
+function createScenery(holder: Node2D): {
+  scenery: Node2D;
+  light: PlaceLight;
+} {
   const ground = JETTY.y * TILE;
-  return new Node2D(undefined, [
-    createSky(SEA_BED + 1),
+  const back = layer([
+    ...palm('back', 22.4, ground, 5, 0.25),
+    ...[4.6, 8.4, 12.2].flatMap(x => post(x, JETTY.y, SEA_BED + 1)),
+  ]);
+  const front = layer([
+    ...createGround(isAir),
+    new ToyChest(22, JETTY.y),
+    piece('crate', 14.1 * TILE, ground),
+    piece('strongBarrel', 17.1 * TILE, ground),
+    ...palm('front', 23.9, ground, 4, 0.4),
+    ...palm('front', -3, 14 * TILE, 3, 0.35),
+  ]);
+  const scenery = new Node2D(undefined, [
+    createSky(SEA_BED + 1, SUN),
     ...createGlitter(),
     createGulls(8.4),
-    ...layer([
-      ...palm('back', 22.4, ground, 5, 0.25),
-      ...[4.6, 8.4, 12.2].flatMap(x => post(x, JETTY.y, SEA_BED + 1)),
-    ]),
+    ...back,
     holder,
     ...createWater(),
     ...createShimmer(WATER, 5.5, 9, 12),
-    ...layer([
-      ...createGround(isAir),
-      new ToyChest(22, JETTY.y),
-      piece('crate', 14.1 * TILE, ground),
-      piece('strongBarrel', 17.1 * TILE, ground),
-      ...palm('front', 23.9, ground, 4, 0.4),
-      ...palm('front', -3, 14 * TILE, 3, 0.35),
-    ]),
+    ...front,
   ]);
+  const light = {
+    sun: SUN,
+    pool: area(1, WATER, 14, SEA_BED + 1 - WATER),
+    solid: [...back, ...front],
+    thin: [holder],
+  };
+  return { scenery, light };
 }
 
 const WIDE_FOCUS = area(3.2, 7.9, 17.6, 10.1);
@@ -114,12 +128,14 @@ const UPRIGHT_SKY = 2.2;
 /** The first levels are short, so this place is small and everything is big */
 export function createJetty(): LevelPlace {
   const holder = createHolder(PAGE, 10);
+  const { scenery, light } = createScenery(holder);
   return {
+    light,
     html: PLATFORMS,
     page: PAGE,
     holder,
     build: (scene: Scene) => {
-      scene.addChild(createScenery(holder));
+      scene.addChild(scenery);
       const { left, right, y } = JETTY;
       // Nobody leaves the jetty, and nothing falls into the water
       createEdges(left, right, y).forEach(edge => scene.addChild(edge));

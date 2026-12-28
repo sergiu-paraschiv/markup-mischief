@@ -48,8 +48,7 @@ The choice is in the settings, and a switch on the server decides how the game s
 ## Livelier levels
 
 - Done: ships on the far sea and moving clouds (`Sky.ts`), and in the levels also gulls, light on the water, dripping water, fireflies and more (`places/life.ts`), see [docs/level-layouts.md](docs/level-layouts.md).
-- A sun that casts shadows and light shafts.
-- Better water than today's looping pixel animation.
+- Started: a sun that casts shadows and light shafts, and better water than the looping pixel animation. The jetty has both (`src/game/light`), the other nine places don't yet, see [docs/level-layouts.md](docs/level-layouts.md).
 - Different kinds of platforms. The board keeps its size.
 - Objects to play with that don't affect solving the level, like chests that open and close and flags that go up and down. Done: a chest next to the main menu, and in the levels chests, flags, cannons, shells, a ship's wheel, doors and totem heads (`places/toys.ts`, `places/totems.ts`), see [docs/level-layouts.md](docs/level-layouts.md).
 

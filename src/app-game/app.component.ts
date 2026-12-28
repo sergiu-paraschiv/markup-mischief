@@ -12,6 +12,7 @@ import { CanvasRenderer } from '@engine/renderer';
 import { PhysicsSimulation } from '@engine/physics';
 import { DeviceDetection } from '@engine/utils';
 // import { Debugger } from '@debugger';
+import { LevelLight } from '@game/light';
 import {
   GameLevelScene,
   GameMenus,
@@ -137,10 +138,12 @@ export class AppComponent implements AfterViewInit, OnDestroy {
 
     this.usesTouch = startsWithTouch();
 
+    const light = new LevelLight(this.renderer);
     engine.on(SceneLoadedEvent, event => {
       if (event instanceof SceneLoadedEvent) {
         this.scene = event.scene;
         this.fitToScreen();
+        light.enter(event.scene);
       }
     });
     window.addEventListener('resize', this.onResize);

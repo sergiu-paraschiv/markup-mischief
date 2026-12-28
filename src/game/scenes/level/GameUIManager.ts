@@ -122,6 +122,8 @@ export class GameUIManager {
   private readonly isReplay: boolean;
   /** At the end of the trail. Only in story mode. */
   private readonly treasure: Treasure | undefined;
+  /** Only where there is light and this device can draw it */
+  public hasLightSetting = false;
 
   // Callbacks
   private onCharacterChange?: () => void;
@@ -431,6 +433,7 @@ export class GameUIManager {
     this.isInSettings = true;
     const { items, second } = createSettings({
       isInLevel: true,
+      hasLight: this.hasLightSetting,
       onCharacterChange: () => this.onCharacterChange?.(),
     });
     this.replacePauseMenu(items, {

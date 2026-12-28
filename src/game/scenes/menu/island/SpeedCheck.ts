@@ -16,7 +16,7 @@ const getMedian = (values: number[]) =>
   [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 
 /**
- * Finds out once whether this computer can draw the scenery fast enough. A
+ * Finds out once whether this computer can draw something fast enough. A
  * single slow frame does not count, only how long most of them take.
  */
 export default class SpeedCheck {
@@ -27,9 +27,13 @@ export default class SpeedCheck {
   private slowRounds = 0;
   private isDone = false;
 
-  constructor(private readonly onSlow: () => void) {}
+  /** @param slowestFps What is slower than this is too slow */
+  constructor(
+    private readonly onSlow: () => void,
+    private readonly slowestFps = SLOWEST_FPS
+  ) {}
 
-  /** To be called for every frame that shows the scenery */
+  /** To be called for every frame that shows it */
   public onFrame(now: number): void {
     const { previous } = this;
     this.previous = now;
@@ -51,14 +55,14 @@ export default class SpeedCheck {
     }
   }
 
-  /** The scenery is not shown for a while. What was measured still counts. */
+  /** It is not shown for a while. What was measured still counts. */
   public pause(): void {
     this.previous = undefined;
     this.warmUpLeft = WARM_UP_MS;
   }
 
   private finishRound(): void {
-    const isSlow = getMedian(this.frames) > 1000 / SLOWEST_FPS;
+    const isSlow = getMedian(this.frames) > 1000 / this.slowestFps;
     this.frames = [];
     this.measured = 0;
     this.slowRounds += 1;

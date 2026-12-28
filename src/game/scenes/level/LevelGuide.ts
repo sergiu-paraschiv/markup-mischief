@@ -188,6 +188,11 @@ export default class LevelGuide extends Node2D {
     return tip ? [...this.lines.tips, tip] : this.lines.tips;
   }
 
+  /** Only himself, without his button and balloon */
+  get figure(): Node2D {
+    return this.body;
+  }
+
   /** What he says now */
   get words(): string | undefined {
     return this.line;

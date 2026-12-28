@@ -18,7 +18,7 @@ import {
 import Sky, { type FarShip } from '../../menu/island/Sky';
 import { getFittingTile, type TileTest } from '../../menu/island/terrain';
 import { makeEdgeWall } from '../walls';
-import type { LevelPlace, Spot } from './LevelPlace';
+import type { LevelPlace, PlaceLight, Spot } from './LevelPlace';
 
 /** How far the scenery goes on, for screens of all shapes, in tiles */
 export const SCENERY = { left: -20, right: 44, top: -24, bottom: 21 };
@@ -281,10 +281,14 @@ const SHIPS: FarShip[] = [
   { size: 'small', x: 1120 },
 ];
 
-/** @param bottom Where it ends, in tiles. Something must cover its end. */
-export function createSky(bottom: number): Sky {
+/**
+ * @param bottom Where it ends, in tiles. Something must cover its end.
+ * @param sun In pixels. Without it, it is somewhere else.
+ */
+export function createSky(bottom: number, sun?: PlaceLight['sun']): Sky {
   const { left, right, top } = SCENERY;
-  return new Sky(area(left, top, right - left, bottom - top), true, SHIPS);
+  const place = area(left, top, right - left, bottom - top);
+  return new Sky(place, true, SHIPS, sun);
 }
 
 /** One see-through colour over everything behind it, for the time of day */

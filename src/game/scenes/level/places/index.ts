@@ -25,7 +25,7 @@ export { createLookout } from './lookout';
 export { createSandbanks } from './sandbanks';
 export { createTemple } from './temple';
 export { anchored } from './LevelPlace';
-export type { Arrangement, LevelPlace, Spot } from './LevelPlace';
+export type { Arrangement, LevelPlace, PlaceLight, Spot } from './LevelPlace';
 
 /** A new one every ten levels */
 const STORY_PLACES: Record<GameMode, (() => LevelPlace)[]> = {

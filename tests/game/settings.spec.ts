@@ -45,6 +45,29 @@ describe('DeviceSettings', () => {
     vi.useRealTimers();
   });
 
+  it('has light until it is too slow or not wanted', () => {
+    vi.useFakeTimers({ now: new Date('2026-05-01') });
+    expect(DeviceSettings.getInstance().hasLight).toBe(true);
+    DeviceSettings.getInstance().noteSlowLight();
+    forget();
+    expect(DeviceSettings.getInstance().hasLight).toBe(false);
+    expect(DeviceSettings.getInstance().isLightChosen).toBe(false);
+    vi.setSystemTime(new Date('2026-05-09'));
+    expect(DeviceSettings.getInstance().hasLight).toBe(true);
+
+    // Whatever the player chose counts more
+    DeviceSettings.getInstance().noteSlowLight();
+    DeviceSettings.getInstance().hasLight = true;
+    forget();
+    expect(DeviceSettings.getInstance().hasLight).toBe(true);
+    DeviceSettings.getInstance().hasLight = false;
+    forget();
+    vi.setSystemTime(new Date('2026-06-09'));
+    expect(DeviceSettings.getInstance().hasLight).toBe(false);
+    expect(DeviceSettings.getInstance().isLightChosen).toBe(true);
+    vi.useRealTimers();
+  });
+
   it('works without storage', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('blocked');

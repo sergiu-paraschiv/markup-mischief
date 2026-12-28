@@ -10,6 +10,7 @@ import { drawFarShip } from './farShips';
 const TILE = 32;
 /** The line between the sky and the sea */
 export const HORIZON = 12 * TILE + 22;
+export const SUN_RADIUS = 17;
 
 /** Where each colour starts. The same as the tiles of "Sky and Water". */
 export const COLORS: readonly (readonly [y: number, color: string])[] = [
@@ -94,6 +95,21 @@ function drawClouds({ tiles, strays = [] }: Clouds): Texture {
   });
 }
 
+function drawSun(): Texture {
+  return createTexture(2 * SUN_RADIUS, 2 * SUN_RADIUS, context => {
+    for (const [radius, color] of [
+      [SUN_RADIUS, '#ffe9b0'],
+      [SUN_RADIUS - 3, '#fff8dc'],
+    ] as const) {
+      context.fillStyle = color;
+      for (let y = -radius; y < radius; y += 1) {
+        const half = Math.round(Math.sqrt(radius ** 2 - (y + 0.5) ** 2));
+        context.fillRect(SUN_RADIUS - half, SUN_RADIUS + y, 2 * half, 1);
+      }
+    }
+  });
+}
+
 /** Something that goes along, and starts again on the other side */
 interface Traveller {
   picture: Texture;
@@ -119,17 +135,20 @@ export default class Sky extends Node2D {
   private readonly clouds: Traveller[];
   private readonly ships: Traveller[];
   private readonly bank = drawClouds(CLOUD_BANK);
+  private readonly sunPicture: Texture | undefined;
   private start: number | undefined;
   private seconds = 0;
 
   /**
    * @param area What can be seen of it, or is behind the edges of the rock
    * @param isMoving Clouds and ships go along
+   * @param sun Where its middle is. It is behind the clouds.
    */
   constructor(
     private readonly area: Rect,
     isMoving: boolean,
-    ships = SHIPS
+    ships = SHIPS,
+    private readonly sun?: Pick<Vector, 'x' | 'y'>
   ) {
     super(new Vector(area.x, area.y));
     this.clouds = (
@@ -151,6 +170,7 @@ export default class Sky extends Node2D {
         speed: SPEED[size],
       }))
       .filter(({ y, picture }) => y + picture.height > area.y);
+    this.sunPicture = sun && drawSun();
     this.ships = ships.map(({ size, x, isGoingLeft = false }) => {
       const picture = drawFarShip(size, isGoingLeft);
       return {
@@ -184,6 +204,25 @@ export default class Sky extends Node2D {
     return start + wrap(Math.floor(x - start + speed * this.seconds), way);
   }
 
+  /** Only the clouds, where they are now */
+  public drawClouds(context: AnyContext2D): void {
+    this.clouds.forEach(cloud => this.drawTraveller(context, cloud));
+    const { x, width } = this.area;
+    const moved = Math.floor(this.seconds * SPEED.bank) % this.bank.width;
+    for (
+      let left = x + moved - this.bank.width;
+      left < x + width;
+      left += this.bank.width
+    ) {
+      context.drawImage(this.bank.data, left, HORIZON - this.bank.height);
+    }
+  }
+
+  private drawTraveller(context: AnyContext2D, traveller: Traveller): void {
+    const { picture, y } = traveller;
+    context.drawImage(picture.data, this.getX(traveller), y);
+  }
+
   override draw(context: AnyContext2D): void {
     const { x, y, width, height } = this.area;
     const bottom = y + height;
@@ -201,22 +240,15 @@ export default class Sky extends Node2D {
       context.fillRect(x, from, width, to - from);
     });
 
-    const draw = (traveller: Traveller) =>
+    if (this.sun && this.sunPicture) {
       context.drawImage(
-        traveller.picture.data,
-        this.getX(traveller),
-        traveller.y
+        this.sunPicture.data,
+        this.sun.x - SUN_RADIUS,
+        this.sun.y - SUN_RADIUS
       );
-    this.clouds.forEach(draw);
-    const moved = Math.floor(this.seconds * SPEED.bank) % this.bank.width;
-    for (
-      let left = x + moved - this.bank.width;
-      left < x + width;
-      left += this.bank.width
-    ) {
-      context.drawImage(this.bank.data, left, HORIZON - this.bank.height);
     }
-    this.ships.forEach(draw);
+    this.drawClouds(context);
+    this.ships.forEach(ship => this.drawTraveller(context, ship));
     context.restore();
   }
 }

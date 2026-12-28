@@ -64,7 +64,18 @@ interface Rect {
   bottom: number;
 }
 
+/** What was just drawn, for those who draw something over it */
+export interface RenderedFrame {
+  canvas: HTMLCanvasElement;
+  /** The point of the scene in the top left */
+  origin: Vector;
+  currentTime: number;
+}
+
 export default class CanvasRenderer {
+  /** Called after each frame */
+  onRendered: ((frame: RenderedFrame) => void) | undefined;
+
   private rootDOM: HTMLElement;
   private canvas: HTMLCanvasElement;
   private context: CanvasRenderingContext2D;
@@ -494,7 +505,7 @@ export default class CanvasRenderer {
   }
 
   /** Draws an item with its content where it is in the scene */
-  private drawInPlace(context: AnyContext2D, item: CanvasItem): void {
+  drawInPlace(context: AnyContext2D, item: CanvasItem): void {
     if (!item.isVisible) {
       return;
     }
@@ -570,6 +581,8 @@ export default class CanvasRenderer {
       placed.sort((a, b) => a.depth - b.depth);
     }
     this.updateDOMElements(placed, sharp);
+    const { canvas, origin } = this;
+    this.onRendered?.({ canvas, origin, currentTime });
 
     // Release all temp canvases after rendering is complete
     globalCanvasPool.releaseAll();
