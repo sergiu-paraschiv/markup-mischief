@@ -1,6 +1,6 @@
 import { Vector, type Scene } from '@engine/core';
 import { Node2D } from '@engine/elements';
-import { animation, palm, PIECE, TILE, TRAPS } from '../../menu/island/pieces';
+import { palm, TILE } from '../../menu/island/pieces';
 import type { TileTest } from '../../menu/island/terrain';
 import type { PlatformConfig } from '../LevelData';
 import { makeEdgeWall } from '../walls';
@@ -20,6 +20,7 @@ import {
   scaled,
   spot,
 } from './parts';
+import { ToyEagle, ToyFace, ToyTube } from './totems';
 
 /** Everything here is in tiles, unless it says otherwise */
 const TEMPLE = { left: 3, right: 13, y: 16 };
@@ -56,19 +57,11 @@ const isAir: TileTest = (x, y) => {
   return y < (x < 1 ? 14 : x === 1 ? 12 : TEMPLE.y);
 };
 
-const head = (id: 1 | 2 | 3, x: number, y: number) =>
-  animation(
-    TRAPS,
-    `Head ${id}`,
-    x * TILE - PIECE.center,
-    Math.round(y * TILE) - PIECE.feet,
-    0.3
-  );
-
 /** @param board The upper left corner of the board */
 function createScenery(board: Vector, isWide: boolean): Node2D {
   const top = Math.ceil(board.y / TILE) + 1;
   const left = board.x / TILE;
+  const face = new ToyFace(2.5, PILLARS);
   return new Node2D(undefined, [
     createSky(TEMPLE.y + 1),
     ...createGlitter(),
@@ -76,13 +69,15 @@ function createScenery(board: Vector, isWide: boolean): Node2D {
     ...layer([
       ...palm('back', 0.4, 14 * TILE, 3, 0.3),
       ...palm('back', 24.6, TEMPLE.y * TILE, 4, 0.25),
-      ...(isWide ? [createMast(8, 8.7, TEMPLE.y), head(1, 8, 8.8)] : []),
+      ...(isWide
+        ? [createMast(8, 8.7, TEMPLE.y), new ToyEagle(8, 8.8, PILLARS)]
+        : []),
       ...post(left + 0.5, top, TEMPLE.y),
       ...post(left + BOARD_WIDTH - 1.1, top, TEMPLE.y),
       ...createGround(isAir),
-      head(2, 2.5, PILLARS),
+      face,
       // On wide screens the captain stands there
-      ...(isWide ? [] : [head(3, 13.5, PILLARS)]),
+      ...(isWide ? [] : [new ToyTube(13.5, PILLARS, face)]),
       createFireflies(-2, 28, TEMPLE.y),
     ]),
   ]);

@@ -14,6 +14,11 @@ import {
   ToyHelm,
   ToyShell,
 } from '@src/game/scenes/level/places/toys';
+import {
+  ToyEagle,
+  ToyFace,
+  ToyTube,
+} from '@src/game/scenes/level/places/totems';
 import { Passing } from '@src/game/scenes/level/places/life';
 import { Autopilot } from '@tests/helpers/autopilot';
 import { Game } from '@tests/helpers/game';
@@ -33,6 +38,9 @@ const TYPES = {
   ToyFlag,
   ToyHelm,
   ToyShell,
+  ToyEagle,
+  ToyFace,
+  ToyTube,
 };
 const SCREENS = {
   computer: [1366, 768, false],
@@ -133,6 +141,9 @@ describe('What there is to play with', () => {
     ['html', 21, 'upright', ['ToyShell']],
     ['html', 31, 'computer', ['ToyCannon', 'ToyFlag']],
     ['html', 31, 'upright', ['ToyCannon', 'ToyFlag']],
+    ['html', 41, 'computer', ['ToyEagle', 'ToyFace']],
+    ['html', 41, 'sideways', ['ToyEagle', 'ToyFace']],
+    ['html', 41, 'upright', ['ToyFace', 'ToyTube']],
     ['css', 1, 'computer', ['ToyShell', 'ToyShell']],
     ['css', 1, 'upright', ['ToyShell', 'ToyShell']],
     ['css', 11, 'computer', ['ToyCannon', 'ToyFlag', 'ToyHelm']],
@@ -415,6 +426,117 @@ describe('The door', () => {
     pilot.walkTo(middle);
     game.tap(' ');
     expect([upper.isOpen, lower.isOpen]).toEqual([true, true]);
+  });
+});
+
+describe('The totem heads', () => {
+  it('are calm, and only blink, as long as nobody presses them', async () => {
+    const { game, get } = play('html', 41, { screen: 'upright', draw: true });
+    const [face] = get(ToyFace);
+    await expectGolden(
+      film(game, [1.6, 8.8, 1.8, 1.4], [1, 134, 142]),
+      'game/toy-face-idle'
+    );
+    expect(face.isBreathing).toBe(false);
+  });
+
+  it('are an eagle that takes off, and lands again', async () => {
+    const { game, get } = play('html', 41, { draw: true });
+    const [eagle] = get(ToyEagle);
+    // It would be behind what the captain says
+    game.step(20 * 60);
+    eagle.play();
+    await expectGolden(
+      film(
+        game,
+        [6.7, 6.6, 2.6, 2.4],
+        [1, 6, 16, 23, 40, 66, 90, 110, 126, 140]
+      ),
+      'game/toy-eagle'
+    );
+    expect(eagle.isHome).toBe(true);
+  });
+
+  it('are a face that breathes fireflies', async () => {
+    const { game, get } = play('html', 41, { screen: 'upright', draw: true });
+    const [face] = get(ToyFace);
+    face.play();
+    await expectGolden(
+      film(game, [1.8, 7.6, 6, 2.6], [1, 10, 24, 50, 80, 130, 230]),
+      'game/toy-face'
+    );
+    expect(face['breaths']).toHaveLength(0);
+  });
+
+  it('are a tube that feeds the face', async () => {
+    const { game, get } = play('html', 41, { screen: 'upright', draw: true });
+    const [tube] = get(ToyTube);
+    tube.play();
+    await expectGolden(
+      film(
+        game,
+        [1.8, 8.6, 12.4, 1.6],
+        [1, 10, 20, 30, 45, 66, 76, 84, 92, 140]
+      ),
+      'game/toy-tube'
+    );
+    expect(tube.isLoaded).toBe(true);
+  });
+
+  it('finish what they do before they do it again', () => {
+    const { game, get } = play('html', 41);
+    const [eagle] = get(ToyEagle);
+    const [face] = get(ToyFace);
+    for (let i = 0; i < 2; i += 1) {
+      expect([eagle.isHome, face.isBreathing]).toEqual([true, false]);
+      eagle.play();
+      face.play();
+      game.step(60);
+      const { leftAt } = eagle as unknown as { leftAt: number };
+      eagle.play();
+      face.play();
+      expect(eagle['leftAt']).toBe(leftAt);
+      expect(face['breaths']).toHaveLength(i + 1);
+      game.step(80);
+    }
+  });
+
+  it('can do both at once: breathe and eat', () => {
+    const { game, get } = play('html', 41, { screen: 'upright' });
+    const [face] = get(ToyFace);
+    const [tube] = get(ToyTube);
+    tube.play();
+    game.step(50);
+    face.play();
+    game.step(50);
+    expect(tube.isLoaded).toBe(true);
+    expect(face['swallowedAt']).toBeDefined();
+    expect(face.isBreathing).toBe(true);
+    game.step(260);
+    expect(face['breaths']).toHaveLength(0);
+    expect(face['look']).toBeUndefined();
+  });
+
+  it('can be used from the platforms next to them', () => {
+    const { game, get, pilot } = play('html', 41);
+    const [eagle] = get(ToyEagle);
+    const [face] = get(ToyFace);
+    pilot.climbTo(5);
+    pilot.walkTo(3.4 * TILE);
+    game.tap(' ');
+    expect([eagle.isHome, face.isBreathing]).toEqual([true, true]);
+    pilot.walkTo(8 * TILE);
+    game.tap(' ');
+    expect(eagle.isHome).toBe(false);
+  });
+
+  it('can be used from there on upright phones too', () => {
+    const { game, get, pilot } = play('html', 41, { screen: 'upright' });
+    const [tube] = get(ToyTube);
+    pilot.climbTo(5);
+    pilot.walkTo(12.6 * TILE);
+    game.tap(' ');
+    expect(tube.isLoaded).toBe(false);
   });
 });
 
