@@ -2,7 +2,7 @@ import { Scene, Vector } from '@engine/core';
 import { Node2D } from '@engine/elements';
 import { HtmlPreview, FixedSizeLayoutFlex } from '@game/entities';
 import { getScreenKind, isUprightPhone, type ScreenKind } from '@game/screen';
-import { DeviceSettings } from '@game/settings';
+import { DeviceSettings, type PlayStyle } from '@game/settings';
 import {
   getTreasure,
   LEVELS_PER_TREASURE,
@@ -120,6 +120,8 @@ export class GameUIManager {
   private isCssMode: boolean;
   /** Finished before, and now played again */
   private readonly isReplay: boolean;
+  /** Of this scene, even after the player has chosen another one */
+  private readonly playStyle: PlayStyle;
   /** At the end of the trail. Only in story mode. */
   private readonly treasure: Treasure | undefined;
   /** Only where there is light and this device can draw it */
@@ -138,7 +140,8 @@ export class GameUIManager {
     onCharacterChange?: () => void,
     isCssMode = false,
     onPlayerSwitch?: () => void,
-    onPauseChange?: (paused: boolean) => void
+    onPauseChange?: (paused: boolean) => void,
+    private readonly onPlayStyleChange?: () => void
   ) {
     this.scene = scene;
     this.levelData = levelData;
@@ -148,7 +151,8 @@ export class GameUIManager {
     this.onPauseChange = onPauseChange;
     this.arrangement = place.arrangements[getScreenKind()];
     this.isReplay = levelData.id <= this.finished;
-    if (DeviceSettings.getInstance().playStyle === 'story') {
+    this.playStyle = DeviceSettings.getInstance().playStyle;
+    if (this.playStyle === 'story') {
       this.treasure = getTreasure(isCssMode ? 'css' : 'html', levelData.id);
     }
   }
@@ -429,12 +433,24 @@ export class GameUIManager {
     layout.layout();
   }
 
-  private openSettings(): void {
+  /** After choosing another style, to choose again */
+  reopenSettings(): void {
+    this.showPauseMenu();
+    this.openSettings(true);
+  }
+
+  private openSettings(isPlayStyleFocused = false): void {
     this.isInSettings = true;
     const { items, second } = createSettings({
-      isInLevel: true,
       hasLight: this.hasLightSetting,
+      isPlayStyleFocused,
       onCharacterChange: () => this.onCharacterChange?.(),
+      onPlayStyleChange:
+        this.options.onPlayStyleChange &&
+        (() => {
+          const { playStyle } = DeviceSettings.getInstance();
+          if (playStyle !== this.playStyle) this.onPlayStyleChange?.();
+        }),
     });
     this.replacePauseMenu(items, {
       title: 'Settings',

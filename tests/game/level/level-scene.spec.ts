@@ -62,6 +62,14 @@ function play(
   const pilot = new Autopilot(game, scene);
   return { game, scene, onExit, onNext, onMap, pilot };
 }
+/** Only what the app shows of the level, but all of it */
+function drawFocus(mode: GameMode, level: number) {
+  const { game, scene } = play(mode, level, true, true);
+  const { x, y, width, height } = scene.focus;
+  game.renderer.setViewport(new Vector(width, height), new Vector(x, y));
+  game.step();
+  return game.canvas;
+}
 const ui = (scene: GameLevelScene) => scene['uiManager']!;
 const tags = (scene: GameLevelScene) => Query.childrenByType(Tag, scene);
 const click = (
@@ -96,14 +104,14 @@ describe('Playing with the keyboard only', () => {
     expect(onNext).not.toHaveBeenCalled();
   });
 
-  it('minimal mode can be won in the old place', () => {
+  it('minimal mode can be won in the plain room', () => {
     DeviceSettings.getInstance().playStyle = 'minimal';
     const { pilot } = play();
-    pilot.solve(['<a>', 'text', '</a>'], 'html', [4, 2, 0], 320);
+    pilot.solve(['<a>', 'text', '</a>'], 'html', [4, 2, 0], 368);
     expect(pilot.won).toBe(true);
   });
 
-  it('CSS level 1 needs both characters in the old place, too', () => {
+  it('CSS level 1 needs both characters in the plain room, too', () => {
     DeviceSettings.getInstance().playStyle = 'minimal';
     const { scene, pilot, game } = play('css');
     pilot.solve(['<a>', 'text', '</a>'], 'html', [4, 2, 0], 190);
@@ -358,7 +366,7 @@ describe('Two characters', () => {
     expect(scene['activePlayer']).toBe(one);
   });
 
-  it('clicking the other half of the old place does the same', () => {
+  it('clicking the other half of the plain room does the same', () => {
     DeviceSettings.getInstance().playStyle = 'minimal';
     const { scene } = play('css');
     const [area] = ui(scene)['playerSwitchButtons'];
@@ -366,7 +374,7 @@ describe('Two characters', () => {
     expect(area.position.x).toBe(384);
     click(area);
     expect(scene['activePlayer']).toBe(scene['player2']);
-    expect(area.position.x).toBe(34);
+    expect(area.position.x).toBe(32);
   });
 
   it('Shift does nothing in HTML mode', () => {
@@ -701,26 +709,17 @@ describe('GameLevelScene', () => {
 
   it('draws the longest HTML level in minimal mode, exactly', async () => {
     DeviceSettings.getInstance().playStyle = 'minimal';
-    await expectGolden(
-      play('html', 50, true, true).game.canvas,
-      'game/level-html'
-    );
+    await expectGolden(drawFocus('html', 50), 'game/level-html');
   });
 
   it('draws a level without decoration in minimal mode, exactly', async () => {
     DeviceSettings.getInstance().playStyle = 'minimal';
-    await expectGolden(
-      play('html', 1, true, true).game.canvas,
-      'game/level-minimal'
-    );
+    await expectGolden(drawFocus('html', 1), 'game/level-minimal');
   });
 
   it('draws a whole CSS level in minimal mode, exactly', async () => {
     DeviceSettings.getInstance().playStyle = 'minimal';
-    await expectGolden(
-      play('css', 45, true, true).game.canvas,
-      'game/level-css'
-    );
+    await expectGolden(drawFocus('css', 45), 'game/level-css');
   });
 
   it('draws the pause menu over it', async () => {

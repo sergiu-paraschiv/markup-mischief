@@ -40,7 +40,7 @@ Every place is one step from the main menu, and Back always leads there. If you 
 | Mode menu: New Game, which asks first                          | "Reset HTML" / "Reset CSS" in Profile, which ask first. To play an old level again, use the map     |
 | Mode menu: "All Levels Complete!"                              | The finished mode loses its button on the main menu. With both finished: "All 100 levels finished!" |
 | Login and Register forms, their errors, their Back buttons     | The same forms on the jetty. No Back, because nothing is behind them                                |
-| Settings: character, font, Profile                             | Settings has character, font and story/minimal. Profile has its own place                           |
+| Settings: character, font, Profile                             | Settings has character, font and story/minimal, also in a level. Profile has its own place          |
 | Profile: email, progress, reset, log out, and their messages   | Profile. Log out is also on the main menu                                                           |
 | "Could not reset", "Could not log out"                         | A line on the sign where it happened                                                                |
 | Level: pause menu with Continue, Settings, Exit                | Stays in the level. Exit returns to where the level was started: map or main menu                   |

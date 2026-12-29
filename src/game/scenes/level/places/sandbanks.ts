@@ -16,6 +16,7 @@ import type { Arrangement, LevelPlace } from './LevelPlace';
 import { createGlitter, createGulls, createShimmer } from './life';
 import {
   area,
+  belowBoard,
   createEdges,
   createGround,
   createSky,
@@ -205,7 +206,8 @@ export function createSandbanks(): LevelPlace {
       upright: {
         focus: area(2.7, 5.3 - UPRIGHT_SKY, 19.6, 14.8 + UPRIGHT_SKY),
         board: BOARD,
-        tabs: spot(3, 18.1, [0, 0]),
+        // There is just enough room above the platforms
+        tabs: belowBoard(BOARD, PAGE, 0),
         menuButton: spot(22, 18.2, [1, 0]),
         levelName: spot(22, 6.45, [1, 1]),
         trail: { ...spot(3, 17.55, [0, 0.5]), width: 12 * TILE },

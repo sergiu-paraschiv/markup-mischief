@@ -16,7 +16,7 @@ import { DeviceSettings } from '@game/settings';
 import { CharacterSelectionManager } from '@game';
 import { LevelData, LevelsData } from './level/LevelData';
 import LEVELS_DATA from './level/levels.json';
-import { LevelBuilder } from './level/LevelBuilder';
+import { LevelBuilder, type StartRows } from './level/LevelBuilder';
 import { WinConditionChecker } from './level/WinConditionChecker';
 import { PlayerTagInteraction } from './level/PlayerTagInteraction';
 import { GameUIManager } from './level/GameUIManager';
@@ -25,6 +25,13 @@ import { getGuide, GUIDE_LINES } from './level/guideLines';
 import LevelGuide from './level/LevelGuide';
 import { createPlace, type LevelPlace } from './level/places';
 import { Toy } from './level/places/toys';
+
+/** How far the player is in a level, to go on in another place */
+export interface LevelState {
+  rows: StartRows;
+  /** With CSS, the one of the two they play right now */
+  activePlayer: 'player1' | 'player2';
+}
 
 export interface LevelOptions {
   /**
@@ -37,6 +44,13 @@ export interface LevelOptions {
   /** Only if there is another level */
   onNext?: () => void;
   onMap?: () => void;
+  /**
+   * The player wants story mode or minimal mode instead. The platforms are not
+   * the same there, so it needs a new scene. Without it there is no such choice.
+   */
+  onPlayStyleChange?: (state: LevelState) => void;
+  /** Goes on from there, instead of from the start */
+  state?: LevelState;
 }
 
 const getSelectedCharacter = () =>
@@ -103,6 +117,11 @@ export default class GameLevelScene extends Scene {
     return this.place.light;
   }
 
+  /** After choosing another style there, to choose again */
+  public openSettings(): void {
+    this.uiManager?.reopenSettings();
+  }
+
   /** Somebody can draw it here, so there is a setting for it */
   public offerLight(): void {
     if (this.uiManager) this.uiManager.hasLightSetting = true;
@@ -139,7 +158,8 @@ export default class GameLevelScene extends Scene {
       this,
       this.currentLevel,
       this.mode,
-      this.place
+      this.place,
+      this.options.state?.rows
     );
     const players = levelBuilder.build();
     this.player1 = players.player1;
@@ -164,7 +184,8 @@ export default class GameLevelScene extends Scene {
       () => this.changePlayer1Character(),
       this.mode === 'css',
       () => this.switchActivePlayer(),
-      paused => this.setPaused(paused)
+      paused => this.setPaused(paused),
+      () => this.options.onPlayStyleChange?.(this.getState())
     );
     this.uiManager.initialize();
     this.addGuide();
@@ -179,9 +200,26 @@ export default class GameLevelScene extends Scene {
 
     this.setupEventHandlers();
 
-    // Start tracking level time
-    const progression = LevelProgressionManager.getInstance();
-    progression.startLevel();
+    const { state } = this.options;
+    if (state) {
+      if (state.activePlayer === 'player2') this.switchActivePlayer();
+    } else {
+      // Start tracking level time
+      LevelProgressionManager.getInstance().startLevel();
+    }
+  }
+
+  private getState(): LevelState {
+    return {
+      rows: {
+        html: this.winChecker?.getRows('html'),
+        css: this.winChecker?.getRows('css'),
+      },
+      activePlayer:
+        this.player2 && this.activePlayer === this.player2
+          ? 'player2'
+          : 'player1',
+    };
   }
 
   private findToys(): void {

@@ -46,6 +46,22 @@ export function spot(x: number, y: number, anchor: Spot['anchor']): Spot {
   return { x: at.x, y: at.y, anchor };
 }
 
+/** Around the page */
+const FRAME = 4;
+
+/**
+ * Where the tabs of a solution board are: right below it, in its middle. They
+ * always have to be there, so that one finds them.
+ *
+ * @param board Its upper left corner, in pixels
+ * @param gap For what is between them, in pixels
+ */
+export const belowBoard = (board: Vector, page: Vector, gap = 2): Spot => ({
+  x: board.x + FRAME + page.width / 2,
+  y: board.y + page.height + 2 * FRAME + gap,
+  anchor: [0.5, 0],
+});
+
 /**
  * One picture of everything that stands still, as big as it has to be
  *

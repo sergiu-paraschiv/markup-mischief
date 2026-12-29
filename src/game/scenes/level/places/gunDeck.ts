@@ -10,6 +10,7 @@ import { createDust, createSwingingChains } from './life';
 import {
   area,
   type At,
+  belowBoard,
   candle,
   candleLamp,
   createBoardChains,
@@ -51,7 +52,7 @@ const createPlatforms = (floor: number, xs: number[]): PlatformConfig => ({
 const PAGE = new Vector(300, 245);
 
 /** The guns are below the board, next to the platforms */
-const WIDE_BOARD = [2.6, 4.5] as const;
+const WIDE_BOARD = [2.6, 4.1] as const;
 const isRoomWide: TileTest = (x, y) =>
   y >= ROOM.ceiling && y < ROOM.css && x >= 2 && x < ROOM.right;
 /** The sea is behind the wall on the left, and a cannon looks at it */
@@ -198,8 +199,8 @@ const WIDE_FOCUS = area(0.3, 3.7, 25, 14);
 const WIDE: Omit<Arrangement, 'controlScale' | 'menuScale' | 'trail'> = {
   focus: WIDE_FOCUS,
   board: scaled(...WIDE_BOARD),
-  tabs: spot(12, 17.05, [0, 0.5]),
-  menuButton: spot(12.15, 12.65, [1, 0]),
+  tabs: belowBoard(scaled(...WIDE_BOARD), PAGE),
+  menuButton: spot(14, 17.05, [0, 0.5]),
   levelName: spot(24.9, 17.5, [1, 1]),
   menuArea: WIDE_FOCUS,
 };
@@ -207,7 +208,7 @@ const WIDE: Omit<Arrangement, 'controlScale' | 'menuScale' | 'trail'> = {
 const WIDE_GUIDE = {
   x: 6.6 * TILE,
   y: ROOM.css * TILE,
-  balloon: area(2.6, 12.6, 6.3, 2.35),
+  balloon: area(2.6, 13.15, 9.6, 1.8),
 };
 const UPRIGHT_FOCUS = area(12.4, -5.7, 13.2, 25.2);
 /** For the teacher on the board */
@@ -226,9 +227,9 @@ export function createGunDeck(): LevelPlace {
     platformLook: 'beam',
     sides: [
       {
-        size: scaled(ROOM.right - ROOM.left, 5.6),
-        html: scaled(ROOM.left, ROOM.html - 5.6),
-        css: scaled(ROOM.left, ROOM.css - 5.6),
+        size: scaled(ROOM.right - ROOM.left, 5.5),
+        html: scaled(ROOM.left, ROOM.html - 5.5),
+        css: scaled(ROOM.left, ROOM.css - 5.5),
       },
     ],
     page: PAGE,
@@ -255,7 +256,7 @@ export function createGunDeck(): LevelPlace {
       upright: {
         focus: area(12.4, -5.7 - UPRIGHT_SKY, 13.2, 25.2 + UPRIGHT_SKY),
         board: scaled(...UPRIGHT_BOARD),
-        tabs: spot(12.9, 18.1, [0, 0]),
+        tabs: belowBoard(scaled(...UPRIGHT_BOARD), PAGE),
         menuButton: spot(25.1, 17.9, [1, 0]),
         levelName: spot(25.1, -4.5, [1, 1]),
         trail: { ...spot(12.9, 17.6, [0, 0.5]), width: 8 * TILE },

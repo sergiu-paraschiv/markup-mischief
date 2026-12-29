@@ -9,6 +9,7 @@ import type { Arrangement, LevelPlace } from './LevelPlace';
 import { createDrip } from './life';
 import {
   area,
+  belowBoard,
   candle,
   candleLamp,
   CAVE_COLOR,
@@ -75,8 +76,8 @@ const isAirUpright: TileTest = (x, y) =>
 const diamond = (color: 'Blue' | 'Green' | 'Red', x: number, y: number) =>
   treasure(`${color} Diamond`, x, y);
 
-const WIDE_BOARD = [14.7, 6.9] as const;
-const UPRIGHT_BOARD = [3.15, 2.9] as const;
+const WIDE_BOARD = [14.7, 6.15] as const;
+const UPRIGHT_BOARD = [3.15, 2.25] as const;
 
 /** In a cave there is only a little wind */
 const SWING = 0.4;
@@ -156,12 +157,11 @@ function createUprightScenery(): LitRoom {
   return createRoom(scenery, things, lanterns, candles, -1);
 }
 
-const WIDE_FOCUS = area(2.9, 6.3, 18.9, 11.4);
+const WIDE_FOCUS = area(2.9, 5.9, 18.9, 11.8);
 const WIDE: Omit<Arrangement, 'controlScale' | 'menuScale'> = {
   focus: WIDE_FOCUS,
   board: scaled(...WIDE_BOARD),
-  // The captain talks below the board
-  tabs: spot(14.55, 7.2, [1, 0]),
+  tabs: belowBoard(scaled(...WIDE_BOARD), PAGE),
   menuButton: spot(21.4, 17.5, [1, 1]),
   levelName: spot(17.9, 17.5, [1, 1]),
   trail: { ...spot(3.3, 17.1, [0, 0.5]), width: 11 * TILE },
@@ -171,7 +171,7 @@ const WIDE: Omit<Arrangement, 'controlScale' | 'menuScale'> = {
 const WIDE_GUIDE = {
   x: 15.1 * TILE,
   y: CAVE.y * TILE,
-  balloon: area(15.85, 13.85, 5.85, 2.05),
+  balloon: area(15.85, 13.97, 5.85, 1.95),
 };
 const UPRIGHT_FOCUS = area(2.6, 2, 11.8, 17.4);
 
@@ -210,7 +210,7 @@ export function createCave(): LevelPlace {
         focus: UPRIGHT_FOCUS,
         // Above the platforms
         board: scaled(...UPRIGHT_BOARD),
-        tabs: spot(2.9, 18.1, [0, 0]),
+        tabs: belowBoard(scaled(...UPRIGHT_BOARD), PAGE),
         menuButton: spot(14.1, 17.8, [1, 0]),
         levelName: spot(14.1, 2.8, [1, 1]),
         trail: { ...spot(2.9, 17.65, [0, 0.5]), width: 7 * TILE },

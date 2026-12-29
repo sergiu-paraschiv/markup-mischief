@@ -56,6 +56,8 @@ export interface LevelPlace {
   sides?: { size: Vector; html: Vector; css: Vector }[];
   /** What stops the second character, if `cssShift` moves that side */
   cssWalls?: StaticBody[];
+  /** Whoever waits stands still, too */
+  isCalm?: boolean;
   /** By default planks */
   platformLook?: PlatformLook;
   /** The page on the solution board. All solutions must fit. */

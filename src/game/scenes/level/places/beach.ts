@@ -9,6 +9,7 @@ import type { Arrangement, LevelPlace } from './LevelPlace';
 import { createGlitter, createGulls } from './life';
 import {
   area,
+  belowBoard,
   createEdges,
   createGround,
   createHolder,
@@ -86,13 +87,14 @@ function createScenery(holder: Node2D): {
   return { scenery, light };
 }
 
-const WIDE_FOCUS = area(3.4, 7, 18.9, 10.7);
+const WIDE_FOCUS = area(3.4, 6.7, 18.9, 11);
+const WIDE_BOARD = scaled(4, 6.9);
 const WIDE: Omit<Arrangement, 'controlScale' | 'menuScale'> = {
   focus: WIDE_FOCUS,
-  board: scaled(4, 7.5),
-  // Both are in the sky, because the captain talks below the board
-  tabs: spot(10.8, 7.6, [0, 0]),
-  menuButton: spot(22, 7.5, [1, 0]),
+  board: WIDE_BOARD,
+  tabs: belowBoard(WIDE_BOARD, PAGE),
+  // In the sky, because the captain talks below the board
+  menuButton: spot(22, 7.1, [1, 0]),
   levelName: spot(22, 17.5, [1, 1]),
   trail: { ...spot(4, 17.3, [0, 0.5]), width: 13 * TILE },
   menuArea: WIDE_FOCUS,
@@ -101,7 +103,7 @@ const WIDE: Omit<Arrangement, 'controlScale' | 'menuScale'> = {
 const WIDE_GUIDE = {
   x: 8.1 * TILE,
   y: BEACH.y * TILE,
-  balloon: area(4, 12.75, 6.8, 2.25),
+  balloon: area(3.7, 13, 7.2, 2),
 };
 const UPRIGHT_FOCUS = area(10.65, 3.7, 11.7, 15.5);
 const UPRIGHT_BOARD = scaled(13.25, 4.6);
@@ -134,7 +136,7 @@ export function createBeach(): LevelPlace {
       },
       sideways: {
         ...WIDE,
-        controlScale: 1.8,
+        controlScale: 1.75,
         menuScale: 1.6,
         guide: { ...WIDE_GUIDE, scale: 1.5 },
       },
@@ -142,7 +144,7 @@ export function createBeach(): LevelPlace {
         focus: area(10.65, 3.7 - UPRIGHT_SKY, 11.7, 15.5 + UPRIGHT_SKY),
         // Above the platforms
         board: UPRIGHT_BOARD,
-        tabs: spot(10.95, 18, [0, 0]),
+        tabs: belowBoard(UPRIGHT_BOARD, PAGE),
         menuButton: spot(22.15, 17.7, [1, 0]),
         levelName: spot(22.15, 4.6, [1, 1]),
         trail: { ...spot(10.95, 17.6, [0, 0.5]), width: 7 * TILE },

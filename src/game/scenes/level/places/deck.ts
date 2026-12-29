@@ -10,6 +10,7 @@ import type { Arrangement, LevelPlace } from './LevelPlace';
 import { createGulls, createPassingGlitter } from './life';
 import {
   area,
+  belowBoard,
   createEdges,
   createGround,
   createMast,
@@ -155,7 +156,8 @@ const WIDE_FOCUS = area(2.3, 5.1, 20.2, 12.6);
 const WIDE: Omit<Arrangement, 'controlScale' | 'menuScale' | 'trail'> = {
   focus: WIDE_FOCUS,
   board: BOARD,
-  tabs: spot(2.4, 5.9, [0, 0]),
+  // Below the yard that holds the board
+  tabs: belowBoard(BOARD, PAGE, 10),
   menuButton: spot(22, 5.9, [1, 0]),
   levelName: spot(22, 17.5, [1, 1]),
   menuArea: WIDE_FOCUS,
@@ -177,10 +179,16 @@ export function createDeck(): LevelPlace {
     html: HTML_PLATFORMS,
     css: CSS_PLATFORMS,
     sides: [
+      // Beside the tabs of the board, and below them
       {
-        size: scaled(9, 4.7),
+        size: scaled(5.5, 0.9),
         html: scaled(HTML.left, 11.3),
-        css: scaled(CSS.left, 11.3),
+        css: scaled(CSS.right - 5.5, 11.3),
+      },
+      {
+        size: scaled(9, 3.8),
+        html: scaled(HTML.left, 12.2),
+        css: scaled(CSS.left, 12.2),
       },
     ],
     page: PAGE,
@@ -215,11 +223,12 @@ export function createDeck(): LevelPlace {
       upright: {
         focus: area(2.5, 4.1 - UPRIGHT_SKY, 20, 16 + UPRIGHT_SKY),
         board: BOARD,
-        tabs: spot(3, 18.1, [0, 0]),
+        // On the yard, because they are bigger
+        tabs: belowBoard(BOARD, PAGE, 0),
         menuButton: spot(22, 18.2, [1, 0]),
         levelName: spot(22, 5.3, [1, 1]),
         trail: { ...spot(3, 17.55, [0, 0.5]), width: 12 * TILE },
-        controlScale: 2.4,
+        controlScale: 2.2,
         menuScale: 2.4,
         menuArea: UPRIGHT_FOCUS,
         guide: {

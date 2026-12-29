@@ -2,7 +2,8 @@ import { Query, Scene } from '@engine/core';
 import { Tag } from '@game/entities';
 import { getLandedTags } from './landing';
 import { LevelData } from './LevelData';
-import { sortInReadingOrder } from './readingOrder';
+import { groupInRows, sortInReadingOrder } from './readingOrder';
+import type { TagRows } from './tagRows';
 
 /**
  * Handles win condition checking for game levels
@@ -30,6 +31,15 @@ export class WinConditionChecker {
     const cssTags = tags.filter(tag => tag.tagType === 'css');
     const sortedTags = this.sortTags(cssTags);
     return sortedTags.map(tag => tag.text).join(' ');
+  }
+
+  /** What the player has so far, to go on somewhere else */
+  getRows(type: 'html' | 'css'): TagRows {
+    const landed = getLandedTags(this.scene);
+    const tags = [...landed.keys()].filter(tag => tag.tagType === type);
+    return groupInRows(tags, tag => landed.get(tag)!).map(row =>
+      row.map(({ text }) => text)
+    );
   }
 
   isCorrect(): boolean {

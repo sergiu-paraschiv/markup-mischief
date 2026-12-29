@@ -110,10 +110,10 @@ describe('Level list', () => {
 describe('gridToPixel', () => {
   it('counts rows from the bottom platform up, just above its surface', () => {
     expect(gridToPixel({ x: 0, y: 0 }, HTML_PLATFORM_CONFIG)).toEqual(
-      new Vector(160, 428)
+      new Vector(208, 428)
     );
     expect(gridToPixel({ x: 9, y: 5 }, HTML_PLATFORM_CONFIG)).toEqual(
-      new Vector(448, 268)
+      new Vector(496, 268)
     );
     expect(gridToPixel({ x: 1, y: 2 }, CSS_RIGHT_PLATFORM_CONFIG)).toEqual(
       new Vector(416, 364)

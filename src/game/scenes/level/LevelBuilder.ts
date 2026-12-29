@@ -17,11 +17,14 @@ import {
   PositionData,
 } from './LevelData';
 import { sortInReadingOrder } from './readingOrder';
-import { createCove, type LevelPlace } from './places';
+import { ABOVE_PLATFORM, placeTagRows, type TagRows } from './tagRows';
+import { createPlainRoom, type LevelPlace } from './places';
 import { PLAYER_DEPTH, TAG_DEPTH, PLAYER_OUTLINE_DEPTH } from './constants';
 import CharacterSelectionManager from '../../CharacterSelectionManager';
 
 type LevelMode = 'html' | 'css';
+/** How the tags of each side start, instead of in a random order */
+export type StartRows = Partial<Record<LevelMode, TagRows>>;
 
 /**
  * Builds and populates a level from level data.
@@ -41,7 +44,8 @@ export class LevelBuilder {
     scene: Scene,
     levelData: LevelData,
     mode: LevelMode,
-    private readonly place: LevelPlace = createCove(mode)
+    private readonly place: LevelPlace = createPlainRoom(mode),
+    private readonly startRows: StartRows = {}
   ) {
     this.scene = scene;
     this.levelData = levelData;
@@ -101,6 +105,8 @@ export class LevelBuilder {
         this.htmlPlatformConfig
       )
     );
+    const { isCalm = false } = this.place;
+    player1.isCalm = isCalm;
     this.scene.addChild(player1, PLAYER_DEPTH);
     // Add ghost at a higher depth so it renders on top of tags
     this.scene.addChild(player1.ghost, PLAYER_OUTLINE_DEPTH);
@@ -113,6 +119,7 @@ export class LevelBuilder {
           this.cssPlatformConfig
         )
       );
+      player2.isCalm = isCalm;
       this.addToCssSide(player2, PLAYER_DEPTH);
       this.scene.addChild(player2.ghost, PLAYER_OUTLINE_DEPTH);
 
@@ -123,44 +130,42 @@ export class LevelBuilder {
   }
 
   private buildTags(): void {
-    // Generate HTML tags with positions that don't match the solution
-    const { tags: htmlTags, positions: htmlPositions } =
-      this.generateNonWinningTagLayout(
-        this.levelData.html,
-        this.htmlPlatformConfig
-      );
-
-    // Add HTML tags at the generated positions
-    htmlTags.forEach((tagText, index) => {
-      this.scene.addChild(
-        makeTagTile(
-          getTagStart(htmlPositions[index], this.htmlPlatformConfig, tagText),
-          tagText,
-          'html'
-        ),
-        TAG_DEPTH
-      );
-    });
+    this.placeTags(
+      this.levelData.html,
+      this.htmlPlatformConfig,
+      this.startRows.html
+    ).forEach(({ text, position }) =>
+      this.scene.addChild(makeTagTile(position, text, 'html'), TAG_DEPTH)
+    );
 
     // Add CSS tags (only in CSS mode)
     if (this.cssPlatformConfig && this.levelData.css) {
-      const { tags: cssTags, positions: cssPositions } =
-        this.generateNonWinningTagLayout(
-          this.levelData.css,
-          this.cssPlatformConfig
-        );
-
-      cssTags.forEach((tagText, index) => {
-        this.addToCssSide(
-          makeTagTile(
-            getTagStart(cssPositions[index], this.cssPlatformConfig!, tagText),
-            tagText,
-            'css'
-          ),
-          TAG_DEPTH
-        );
-      });
+      this.placeTags(
+        this.levelData.css,
+        this.cssPlatformConfig,
+        this.startRows.css
+      ).forEach(({ text, position }) =>
+        this.addToCssSide(makeTagTile(position, text, 'css'), TAG_DEPTH)
+      );
     }
+  }
+
+  /** @param rows By default they are at random places, never solved */
+  private placeTags(
+    section: CodeSection,
+    config: PlatformConfig,
+    rows?: TagRows
+  ): { text: string; position: Vector }[] {
+    const placed = rows && placeTagRows(rows, config);
+    if (placed) return placed;
+    const { tags, positions } = this.generateNonWinningTagLayout(
+      section,
+      config
+    );
+    return tags.map((text, i) => ({
+      text,
+      position: getTagStart(positions[i], config, text),
+    }));
   }
 
   /**
@@ -286,12 +291,12 @@ export function makePlatformWall(
   return platform;
 }
 
-/** A tag has to be above its platform, or it falls through */
 const getTagStart = (
   position: PositionData,
   config: PlatformConfig,
   text: string
-): Vector => gridToPixel(position, config, getTagSize(text).height + 4);
+): Vector =>
+  gridToPixel(position, config, getTagSize(text).height + ABOVE_PLATFORM);
 
 /**
  * Factory function to create tag blocks

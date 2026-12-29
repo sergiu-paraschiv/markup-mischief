@@ -19,13 +19,13 @@ import {
   createBeach,
   createCave,
   createChamber,
-  createCove,
   createDeck,
   createGunDeck,
   createHold,
   createJetty,
   createLookout,
   createPlace,
+  createPlainRoom,
   createSandbanks,
   createTemple,
   type LevelPlace,
@@ -39,6 +39,7 @@ import { Game } from '@tests/helpers/game';
 import { loadGameAssets } from '@tests/helpers/gameAssets';
 import { expectGolden } from '@tests/helpers/golden';
 import { seedRandom } from '@tests/helpers/random';
+import { expectTabsBelowBoard } from '@tests/helpers/tabs';
 
 vi.mock('rasterizehtml', () => ({
   drawHTML: vi.fn(async () => ({ image: new Image(), errors: [] })),
@@ -146,7 +147,11 @@ afterEach(() => useScreen('computer'));
 function play(level = 9, draw = false, mode: GameMode = 'html') {
   const game = draw ? new Game() : new Game().withoutDrawing();
   const scene = game.load(
-    new GameLevelScene(mode, level, { onNext: noop, onMap: noop }),
+    new GameLevelScene(mode, level, {
+      onNext: noop,
+      onMap: noop,
+      onPlayStyleChange: noop,
+    }),
     true
   );
   const look = () => {
@@ -180,7 +185,7 @@ describe('The place of a level', () => {
     const platformsOf = (...options: Parameters<typeof createPlace>) =>
       createPlace(...options).html.platforms;
     for (const mode of ['html', 'css'] as const) {
-      const cove = createCove(mode).html.platforms;
+      const plain = createPlainRoom(mode).html.platforms;
       for (let level = 1; level <= 50; level += 1) {
         const place = PLACES.find(
           ({ first, ...other }) =>
@@ -188,7 +193,7 @@ describe('The place of a level', () => {
         );
         const { platforms } = place!.create().html;
         expect(platformsOf(mode, level, 'story')).toEqual(platforms);
-        expect(platformsOf(mode, level, 'minimal')).toEqual(cove);
+        expect(platformsOf(mode, level, 'minimal')).toEqual(plain);
       }
     }
     expect(PLACES).toHaveLength(10);
@@ -402,10 +407,17 @@ describe.each(EVERYWHERE)('The $name ($kind)', place => {
     });
   });
 
+  it('has the tabs right below the solution board', () => {
+    const { scene } = play(first + 9, false, mode);
+    expectTabsBelowBoard(scene);
+  });
+
   it('has menus that fit', () => {
     for (const open of ['pause', 'settings', 'win']) {
       const { scene } = play(first + 9, false, mode);
       const ui = scene['uiManager']!;
+      // With all there can be in the settings
+      ui.hasLightSetting = true;
       const before = Query.childrenByType(SpriteButton, scene);
       if (open === 'win') {
         ui.showWinMenu();

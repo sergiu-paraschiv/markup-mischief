@@ -17,7 +17,7 @@ import CharacterSelectionManager from '../../CharacterSelectionManager';
 import { SETTING_KEYS } from '../../services/appwrite/SettingsService';
 import LoginScene from '../auth/LoginScene';
 import RegisterScene from '../auth/RegisterScene';
-import GameLevelScene from '../GameLevelScene';
+import GameLevelScene, { type LevelState } from '../GameLevelScene';
 import LEVELS from '../level/levels.json';
 import MenuScene from '../MenuScene';
 import type SignScene from '../SignScene';
@@ -495,7 +495,13 @@ export class GameMenus {
     this.tellStory(mode, this.countTreasure('css'), nextMode);
   }
 
-  private play(mode: GameMode, levelId: number, origin: Origin): void {
+  /** @param state Only to go on with the same level in another style */
+  private play(
+    mode: GameMode,
+    levelId: number,
+    origin: Origin,
+    state?: LevelState
+  ): void {
     this.progression.setMode(mode);
     const levels = LEVELS_OF[mode];
     const next = levels[levels.findIndex(({ id }) => id === levelId) + 1];
@@ -503,17 +509,27 @@ export class GameMenus {
     const isFound = levelId > finished && levelId % LEVELS_PER_TREASURE === 0;
     this.leaveIsland();
     this.page += 1;
-    this.load(
-      new GameLevelScene(mode, levelId, {
-        finished,
-        onExit: () =>
-          void (origin === 'map' ? this.openMap(mode) : this.openMain()),
-        onNext: next && (() => this.play(mode, next.id, origin)),
-        // The sign of a level that is won leads there
-        onMap: () => this.leaveForMap(mode, isFound),
-      }),
-      true
-    );
+    const scene = new GameLevelScene(mode, levelId, {
+      state,
+      finished,
+      onExit: () =>
+        void (origin === 'map' ? this.openMap(mode) : this.openMain()),
+      onNext: next && (() => this.play(mode, next.id, origin)),
+      // The sign of a level that is won leads there
+      onMap: () => this.leaveForMap(mode, isFound),
+      onPlayStyleChange: now => {
+        this.noticePlayStyle();
+        this.play(mode, levelId, origin, now);
+      },
+    });
+    this.load(scene, true);
+    if (state) scene.openSettings();
+  }
+
+  /** Whoever asks for the island gets it, even if it was slow before */
+  private noticePlayStyle(): void {
+    DeviceSettings.getInstance().isSceneryTooSlow = false;
+    this.speedCheck = this.createSpeedCheck();
   }
 
   /** @param isPlayStyleFocused After choosing another style, to choose again */
@@ -523,9 +539,7 @@ export class GameMenus {
       isPlayStyleFocused,
       hasLight: this.hasScenery && this.canHaveLight(),
       onPlayStyleChange: () => {
-        // Whoever asks for the island gets it, even if it was slow before
-        DeviceSettings.getInstance().isSceneryTooSlow = false;
-        this.speedCheck = this.createSpeedCheck();
+        this.noticePlayStyle();
         this.openSettings(onBack, true);
       },
     });

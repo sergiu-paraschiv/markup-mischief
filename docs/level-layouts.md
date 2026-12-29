@@ -1,6 +1,6 @@
 # Level layouts
 
-Ten places for the levels, a new one every ten levels, **only in story mode**. Minimal mode keeps today's place for all levels. All of them use the art the game already has.
+Ten places for the levels, a new one every ten levels, **only in story mode**. Minimal mode has [one plain room](#the-plain-room-of-minimal-mode) for all levels. All of them use the art the game already has.
 
 **All ten are built.** They are in `src/game/scenes/level/places/`. The pictures here are from the prototype, so the game differs in details.
 
@@ -32,6 +32,7 @@ The places tell a journey: from the jetty over the island for HTML, then across 
 ## Rules for all of them
 
 - The solution board is always on screen, fully visible, and never covers a tag.
+- **The Solution and Result tabs are always right below the solution board**, in every place and on every screen. `belowBoard()` puts them there, and a test checks it.
 - The Menu button, the tabs, the sign and the trail stay equally big on a computer, whatever the zoom is.
 - Rows are one tile apart. The characters can't jump much higher.
 - The scenery goes on outside the picture, so wide screens show more of it instead of black sides.
@@ -175,17 +176,27 @@ The lines are in `storyLines.ts`, in `src/game/scenes/story`. A test checks that
 
 Sometimes the same tags in another order are also correct HTML and look exactly the same, for example a link around a leaning word, or a leaning word around a link. All such orders win. They are the `alternativeSolutions` in `levels.json`, and a test compares their pictures pixel by pixel. What does not win although it looks the same is HTML that is wrong or makes no sense: empty paragraphs, a paragraph inside `<strong>`, or a list item directly inside another one.
 
+## The plain room of minimal mode
+
+One room for all 100 levels, see `plain.ts`. It is for concentrating, for example in the course:
+
+- A flat wall, a floor and six equally wide platforms. No sky, sea, light, guide, trail or treasure.
+- Everything is in the same spot in all levels and on all screens. Levels with CSS only add a wall in the middle, and the platforms on the other side of it.
+- Nothing moves by itself but the character one plays. The other one stands still until it is their turn (`isCalm` in `LevelPlace`).
+
+One can also choose story or minimal mode in the settings of a level. The platforms are not the same, so the level is built again in the other place. The tags keep their order (`placeTagRows()`), and the active character and the time stay as they were.
+
 ## Building them
 
-- A level reads its place from data: `LevelPlace` has the platforms, the size of the solution page, the scenery, and where everything is on a computer, on a phone on its side and on an upright phone. `createPlace()` chooses the place, `cove.ts` is today's place, the others are the new ones. What they share is in `parts.ts`.
+- A level reads its place from data: `LevelPlace` has the platforms, the size of the solution page, the scenery, and where everything is on a computer, on a phone on its side and on an upright phone. `createPlace()` chooses the place, `plain.ts` is the room of minimal mode, the others are for story mode. What they share is in `parts.ts`.
 - Two platforms in the same row are two entries in `platforms`. Tags are still read from left to right, across the gap.
-- A place whose scenery is not the same on an upright phone changes it in `adapt()`, see `createVariants()`. In the cave, the board hangs in a shaft above the platforms there. On the lookout, the gorge is further right, so that the trail and the tabs are on solid rock.
+- A place whose scenery is not the same on an upright phone changes it in `adapt()`, see `createVariants()`. In the cave, the board hangs in a shaft above the platforms there. On the lookout, the gorge is further right, so that the trail is on solid rock.
 - `createLight()` puts a see-through colour over the sky, for another time of day. The temple uses it for dusk.
 - The places for CSS need two groups of platforms, `css` in `LevelPlace`, and `sides`: the areas one can press to switch to the other character. See `sandbanks.ts`.
 - `createGround()` draws the planks of the ship instead of rock where its second test says so, and `createMast()` makes a thick post. See `deck.ts`.
 - Rooms in the ship have `createShipWall()` behind them. With the two characters on different floors, the floor between them has to be a solid wall, because one can drop through platforms. `createWallsOfFloors()` makes it. See `hold.ts` and `gunDeck.ts`.
 - In the treasure chamber the two sides are next to each other, but on an upright phone one is below the other. `cssShift` in the arrangement moves the platforms, tags and character of the CSS there, together with their walls (`cssWalls`). Turning the phone in the middle of a level keeps every tag where it is on its platform.
-- An area in `sides` can have several parts. In the chamber the board covers a corner of each side.
+- An area in `sides` can have several parts. In the chamber the board covers a corner of each side, and in the deck the tabs are between them. No part may be below a tab.
 - `createCaveRock()` draws rock without grass. The cave and the chamber use it.
 - A new place has to be in `STORY_PLACES` in `index.ts` and in `PLACES` in `tests/game/level/places.spec.ts`.
 

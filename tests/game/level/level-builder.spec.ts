@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Query, Scene, Vector } from '@engine/core';
-import { SpriteMash } from '@engine/elements';
 import { StaticBody } from '@engine/physics';
 import { CaptainClownNose, Platform, Player1, Tag } from '@game/entities';
 import { LEVELS } from '@game/scenes';
@@ -26,12 +25,11 @@ function build(level: LevelData, mode: 'html' | 'css') {
 }
 
 describe('LevelBuilder', () => {
-  it('builds an HTML level: background, 5 walls, 6 platforms, one player', () => {
+  it('builds an HTML level: 4 walls, 6 platforms, one player', () => {
     const { scene, player1, player2, tags } = build(html[0], 'html');
     const platforms = Query.childrenByType(Platform, scene);
-    expect(Query.childrenByType(SpriteMash, scene)).toHaveLength(1);
     expect(platforms).toHaveLength(6);
-    expect(Query.childrenByType(StaticBody, scene)).toHaveLength(6 + 5);
+    expect(Query.childrenByType(StaticBody, scene)).toHaveLength(6 + 4);
     expect(player1).toBeInstanceOf(Player1);
     expect(player2).toBeUndefined();
     expect(scene.children).toContain(player1.ghost);
@@ -44,9 +42,8 @@ describe('LevelBuilder', () => {
 
   it('builds a CSS level: two sides, a wall between, two players', () => {
     const { scene, player2, tags } = build(css[0], 'css');
-    expect(Query.childrenByType(SpriteMash, scene)).toHaveLength(2);
     expect(Query.childrenByType(Platform, scene)).toHaveLength(12);
-    expect(Query.childrenByType(StaticBody, scene)).toHaveLength(12 + 6);
+    expect(Query.childrenByType(StaticBody, scene)).toHaveLength(12 + 5);
     expect(player2).toBeInstanceOf(CaptainClownNose);
     const middle = 11 * 32;
     for (const tag of tags) {

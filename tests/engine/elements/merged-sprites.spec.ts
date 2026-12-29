@@ -1,7 +1,7 @@
 import { beforeAll, expect, it } from 'vitest';
 import { SpriteMash, SpriteMashData } from '@engine/elements';
-import BOARD from '@src/game/scenes/level/Board_Background.json';
-import CSS_BOARD from '@src/game/scenes/level/Board_CSS_BackgroundOverlay.json';
+import BOARD from '@tests/helpers/board-background.json';
+import CSS_BOARD from '@tests/helpers/board-css-overlay.json';
 import { loadGameAssets } from '@tests/helpers/gameAssets';
 import { Stage } from '@tests/helpers/stage';
 

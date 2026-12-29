@@ -13,6 +13,7 @@ import { createDrip, createSparkle } from './life';
 import {
   area,
   type At,
+  belowBoard,
   candle,
   candleLamp,
   CAVE_COLOR,
@@ -61,11 +62,11 @@ const createPlatforms = (long: number, short: number): PlatformConfig => ({
 });
 
 const PAGE = new Vector(300, 260);
-const WIDE_BOARD = [9.65, 4] as const;
-const UPRIGHT_BOARD = [3.7, -1.6] as const;
+const WIDE_BOARD = [9.65, 3.65] as const;
+const UPRIGHT_BOARD = [3.7, -2.45] as const;
 
 /** One chamber for both, with the golden skull on a rock between them */
-const SKULL = { x: 14, y: 13 };
+const SKULL = { x: 14, y: 14 };
 const isAirWide: TileTest = (x, y) =>
   y < FLOOR &&
   x >= HTML.left &&
@@ -227,11 +228,11 @@ function createWalls(
   ];
 }
 
-const WIDE_FOCUS = area(2.4, 3.6, 24.2, 13.8);
+const WIDE_FOCUS = area(2.4, 3.4, 24.2, 14);
 const WIDE: Omit<Arrangement, 'controlScale' | 'menuScale'> = {
   focus: WIDE_FOCUS,
   board: scaled(...WIDE_BOARD),
-  tabs: spot(12.7, 16.75, [0, 0.5]),
+  tabs: belowBoard(scaled(...WIDE_BOARD), PAGE),
   menuButton: spot(25.6, 4.3, [1, 0]),
   levelName: spot(25.9, 17.3, [1, 1]),
   trail: { ...spot(3.4, 17.1, [0, 0.5]), width: 8.7 * TILE },
@@ -242,7 +243,7 @@ const WIDE_GUIDE = {
   y: Math.round(LEDGE.y * TILE) - 1,
   balloon: area(4.95, 4.1, 4.5, 2.75),
 };
-const UPRIGHT_FOCUS = area(0.4, -2.9, 16.2, 32);
+const UPRIGHT_FOCUS = area(0.4, -3.75, 16.2, 32.85);
 /** For the teacher on the board */
 const UPRIGHT_SKY = 1.4;
 
@@ -258,14 +259,14 @@ export function createChamber(): LevelPlace {
     // The board covers the corner between the two parts of each side
     sides: [
       {
-        size: scaled(6.5, 5.2),
+        size: scaled(6.5, 5.8),
         html: scaled(HTML.left, 7.3),
         css: scaled(CSS.right - 6.5, 7.3),
       },
       {
-        size: scaled(HTML.right - HTML.left, 3.5),
-        html: scaled(HTML.left, 12.5),
-        css: scaled(CSS.left, 12.5),
+        size: scaled(HTML.right - HTML.left, 2.9),
+        html: scaled(HTML.left, 13.1),
+        css: scaled(CSS.left, 13.1),
       },
     ],
     page: PAGE,
@@ -290,10 +291,10 @@ export function createChamber(): LevelPlace {
         guide: { ...WIDE_GUIDE, scale: 1.5 },
       },
       upright: {
-        focus: area(0.4, -2.9 - UPRIGHT_SKY, 16.2, 32 + UPRIGHT_SKY),
+        focus: area(0.4, -3.75 - UPRIGHT_SKY, 16.2, 32.85 + UPRIGHT_SKY),
         cssShift: scaled(SHIFT.x, SHIFT.y),
         board: scaled(...UPRIGHT_BOARD),
-        tabs: spot(3.1, 27.65, [0, 0]),
+        tabs: belowBoard(scaled(...UPRIGHT_BOARD), PAGE),
         menuButton: spot(13.95, 27.65, [1, 0]),
         // Beside the short rows, where nobody can be
         levelName: spot(13.9, 8.1, [1, 1]),
@@ -304,7 +305,7 @@ export function createChamber(): LevelPlace {
         guide: {
           x: 4.7 * TILE,
           y: onTopOf(scaled(...UPRIGHT_BOARD)),
-          balloon: area(5.7, -4.2, 8.1, 2.5),
+          balloon: area(5.7, -5.05, 8.1, 2.5),
           // There is no room for the note of the app, which says the same
           tip: 'Turn the phone sideways, and we all grow!',
           scale: 2,

@@ -24,6 +24,9 @@ export default class Character extends CharacterController {
   private activeStanceStartTime = 0;
   private _pointing = Pointing.RIGHT;
   private dialogueAnimation: AnimatedSprite | undefined;
+  /** Stands still while somebody else plays, or nobody */
+  public isCalm = false;
+  private isFrozen = false;
 
   constructor(
     initialPosition: Vector,
@@ -155,6 +158,7 @@ export default class Character extends CharacterController {
       this.ghost.addChild(ghostSprite);
 
       this.gfx.addChild(sprite);
+      this.isFrozen = false;
 
       this.dustGfx.removeAllChildren();
       // Add dust particles for running, jumping, and falling
@@ -185,6 +189,7 @@ export default class Character extends CharacterController {
 
     if (this.gfx.children.length === 1) {
       const sp = this.gfx?.children[0] as AnimatedSprite;
+      this.freeze(sp);
       sp.flipH = this._pointing !== this.spritePointing;
       if (sp.flipH) {
         sp.translation = new Vector(0, -32).add(this.spriteOffset);
@@ -207,6 +212,18 @@ export default class Character extends CharacterController {
       } else {
         ghostSp.translation = new Vector(0, -32).sub(this.spriteOffset);
       }
+    }
+  }
+
+  private freeze(sprite: AnimatedSprite): void {
+    const isFrozen =
+      this.isCalm && !this.enabled && this.activeStance === Stance.IDLE;
+    if (isFrozen === this.isFrozen) return;
+    this.isFrozen = isFrozen;
+    if (isFrozen) {
+      sprite.stop();
+    } else {
+      sprite.play();
     }
   }
 

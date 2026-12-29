@@ -54,13 +54,12 @@ export function createCharacterPicture(type: CharacterType): Node2D {
 }
 
 export interface SettingsOptions {
-  /** In a level, for what cannot change there */
-  isInLevel?: boolean;
   /** There is light that can be switched */
   hasLight?: boolean;
   /** Below each other, for upright phones */
   isNarrow?: boolean;
   onCharacterChange?: () => void;
+  /** Without it there is no such choice */
   onPlayStyleChange?: () => void;
   /** After choosing another style, to choose again */
   isPlayStyleFocused?: boolean;
@@ -68,7 +67,6 @@ export interface SettingsOptions {
 
 /** The settings of this device, for the main menu and for levels */
 export function createSettings({
-  isInLevel = false,
   hasLight = false,
   isNarrow = false,
   onCharacterChange,
@@ -124,13 +122,13 @@ export function createSettings({
     });
     choices.push(['Light', { type: 'custom', element: lightPicker }]);
   }
-  if (!isInLevel) {
+  if (onPlayStyleChange) {
     const stylePicker = new OptionPicker(
       PLAY_STYLES,
       settings.playStyle,
       style => {
         settings.playStyle = style;
-        onPlayStyleChange?.();
+        onPlayStyleChange();
       }
     );
     choices.push([

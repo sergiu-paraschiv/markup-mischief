@@ -42,6 +42,7 @@ if (query.has('seed')) {
 localStorage.clear();
 const settings = DeviceSettings.getInstance();
 settings.hasLight = mode !== 'off';
+if (query.get('style') === 'minimal') settings.playStyle = 'minimal';
 
 const renderer = new CanvasRenderer(canvas, root, 1);
 const engine = new Engine(viewport, renderer, new PhysicsSimulation(), [

@@ -26,10 +26,10 @@ vi.mock('rasterizehtml', () => ({
   drawHTML: vi.fn(async () => ({ image: new Image(), errors: [] })),
 }));
 
-const LEVEL: Rect = { x: 8, y: 4, width: 752, height: 504 };
+const LEVEL: Rect = { x: 24, y: -52, width: 688, height: 544 };
 const ALL = { width: 768, height: 512 };
 const noop = () => undefined;
-/** The only one that is still in the old place */
+/** Its levels are all in the same room, which LEVEL is */
 const useMinimalMode = () => {
   DeviceSettings.getInstance().playStyle = 'minimal';
 };
@@ -155,7 +155,8 @@ describe('fitScreen', () => {
   it('keeps the focus in the middle and pixels lined up', () => {
     const { view } = fitScreen({ width: 1000, height: 300 }, LEVEL);
     expect(Object.values(view).every(Number.isInteger)).toBe(true);
-    expect(Math.abs(view.x + view.width / 2 - 384)).toBeLessThanOrEqual(1);
+    const middle = LEVEL.x + LEVEL.width / 2;
+    expect(Math.abs(view.x + view.width / 2 - middle)).toBeLessThanOrEqual(1);
   });
 });
 
@@ -235,12 +236,11 @@ describe('What a scene needs on screen', () => {
       );
       // The menu, the solution and the current result
       expect(buttons).toHaveLength(3);
-      const sky = 9 * 32 - 20; // Tags stand on platforms below this
-      const rocks = 20 * 32; // Right of the ground
+      const sky = 9 * 32 - 28; // Characters and tags are below this
       for (const button of buttons) {
         const { x, y, width, height } = rectOf(button);
         expect(inside({ x, y, width, height }, LEVEL)).toBe(true);
-        expect(y + height <= sky || x >= rocks).toBe(true);
+        expect(y + height).toBeLessThanOrEqual(sky);
       }
       expect(overlap(rectOf(buttons[0]), rectOf(buttons[1]))).toBe(false);
       expect(Query.childrenByType(Tag, scene).length).toBeGreaterThan(20);
@@ -279,7 +279,7 @@ describe('The menus in a level', () => {
 });
 
 describe('The signs in a level on an upright phone', () => {
-  it('are three times as big, because the level is so small there', async () => {
+  it('are magnified more, because the level is so small there', async () => {
     await loadGameAssets();
     GlobalContext.set('deviceInfo', { isMobile: true });
     vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
@@ -299,7 +299,9 @@ describe('The signs in a level on an upright phone', () => {
       );
       expect(buttons).toHaveLength(count);
       for (const button of buttons) {
-        expect(button.globalScale).toBe(3);
+        // The whole width of the level is on the screen
+        const shown = button.globalScale * (390 / LEVEL.width);
+        expect(shown).toBeGreaterThan(1.55);
         expect(inside(rectOf(button), LEVEL)).toBe(true);
       }
     }

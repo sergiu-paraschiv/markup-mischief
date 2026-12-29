@@ -10,6 +10,7 @@ import { createDust, createSwingingChains } from './life';
 import {
   area,
   type At,
+  belowBoard,
   candle,
   candleLamp,
   createBoardChains,
@@ -53,7 +54,7 @@ const createPlatforms = (floor: number): PlatformConfig => ({
 const PAGE = new Vector(300, 256);
 
 /** The board is next to the platforms, with the teacher below it */
-const WIDE_BOARD = [15.7, 4.5] as const;
+const WIDE_BOARD = [15.7, 4.1] as const;
 const isRoomWide: TileTest = (x, y) =>
   y >= ROOM.ceiling && y < ROOM.css && x >= ROOM.left && x < 26;
 /** The board is above the platforms */
@@ -134,8 +135,8 @@ const WIDE_FOCUS = area(2.4, 3.8, 23.4, 13.9);
 const WIDE: Omit<Arrangement, 'controlScale' | 'menuScale'> = {
   focus: WIDE_FOCUS,
   board: scaled(...WIDE_BOARD),
-  // Both are above the platforms
-  tabs: spot(3.4, 4.7, [0, 0]),
+  tabs: belowBoard(scaled(...WIDE_BOARD), PAGE),
+  // Above the platforms
   menuButton: spot(14.7, 4.6, [1, 0]),
   levelName: spot(25.35, 17.5, [1, 1]),
   trail: { ...spot(3.4, 17.3, [0, 0.5]), width: 13 * TILE },
@@ -144,7 +145,7 @@ const WIDE: Omit<Arrangement, 'controlScale' | 'menuScale'> = {
 const WIDE_GUIDE = {
   x: 16.7 * TILE,
   y: ROOM.css * TILE,
-  balloon: area(17.7, 13.05, 7.6, 2.8),
+  balloon: area(17.7, 13.5, 7.6, 2.35),
 };
 const UPRIGHT_FOCUS = area(2.4, -4.4, 13.2, 24);
 /** For the teacher on the board */
@@ -222,7 +223,7 @@ export function createHold(): LevelPlace {
         focus: area(2.4, -4.4 - UPRIGHT_SKY, 13.2, 24 + UPRIGHT_SKY),
         // Above the platforms
         board: scaled(...UPRIGHT_BOARD),
-        tabs: spot(2.9, 18.1, [0, 0]),
+        tabs: belowBoard(scaled(...UPRIGHT_BOARD), PAGE),
         menuButton: spot(15.1, 17.9, [1, 0]),
         levelName: spot(15.1, -3.1, [1, 1]),
         trail: { ...spot(2.9, 17.6, [0, 0.5]), width: 8 * TILE },

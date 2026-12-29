@@ -10,6 +10,7 @@ import type { Arrangement, LevelPlace } from './LevelPlace';
 import { createGlitter, createGulls } from './life';
 import {
   area,
+  belowBoard,
   createEdges,
   createGround,
   createSky,
@@ -149,8 +150,8 @@ const WIDE_GUIDE = {
   y: NEST,
   balloon: area(3.3, 1.9, 10.9, 3.2),
 };
-const UPRIGHT_FOCUS = area(2.65, -2.55, 11.95, 16.8);
-const UPRIGHT_BOARD = scaled(3.8, -1.55);
+const UPRIGHT_FOCUS = area(2.65, -3.35, 11.95, 17.6);
+const UPRIGHT_BOARD = scaled(3.8, -2.35);
 /** For the captain on the board */
 const UPRIGHT_SKY = 1.15;
 
@@ -205,12 +206,12 @@ export function createLookout(): LevelPlace {
         guide: { ...WIDE_GUIDE, scale: 1.7, cover },
       },
       upright: {
-        focus: area(2.65, -2.55 - UPRIGHT_SKY, 11.95, 16.8 + UPRIGHT_SKY),
+        focus: area(2.65, -3.35 - UPRIGHT_SKY, 11.95, 17.6 + UPRIGHT_SKY),
         // Above the platforms
         board: UPRIGHT_BOARD,
-        tabs: spot(2.9, 13, [0, 0]),
+        tabs: belowBoard(UPRIGHT_BOARD, PAGE),
         menuButton: spot(14.3, 12.7, [1, 0]),
-        levelName: spot(14.3, -1.65, [1, 1]),
+        levelName: spot(14.3, -2.45, [1, 1]),
         trail: { ...spot(2.9, 12.55, [0, 0.5]), width: 7 * TILE },
         controlScale: 1.5,
         menuScale: 1.5,
@@ -218,7 +219,7 @@ export function createLookout(): LevelPlace {
         guide: {
           x: 4.6 * TILE,
           y: onTopOf(UPRIGHT_BOARD),
-          balloon: area(5.35, -3.65, 5.4, 2.05),
+          balloon: area(5.35, -4.45, 5.4, 2.05),
           scale: 1.5,
         },
       },

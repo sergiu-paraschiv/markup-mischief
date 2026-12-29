@@ -7,11 +7,11 @@ import { Vector } from '@engine/core';
  */
 const ROW_TOLERANCE = 15.5;
 
-/** Sorts row by row from the top, and from left to right in each row */
-export function sortInReadingOrder<T>(
+/** Rows from the top, and in each of them from left to right */
+export function groupInRows<T>(
   items: readonly T[],
   getPosition: (item: T) => Vector
-): T[] {
+): T[][] {
   const placed = items
     .map(item => ({ item, position: getPosition(item) }))
     .sort((a, b) => a.position.y - b.position.y || a.position.x - b.position.x);
@@ -26,7 +26,13 @@ export function sortInReadingOrder<T>(
     }
   }
 
-  return rows.flatMap(row =>
+  return rows.map(row =>
     row.sort((a, b) => a.position.x - b.position.x).map(({ item }) => item)
   );
 }
+
+/** Sorts row by row from the top, and from left to right in each row */
+export const sortInReadingOrder = <T>(
+  items: readonly T[],
+  getPosition: (item: T) => Vector
+): T[] => groupInRows(items, getPosition).flat();

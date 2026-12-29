@@ -16,6 +16,7 @@ The choice is in the settings, and a switch on the server decides how the game s
 **Minimal**: distraction-free, for the course.
 
 - Covers both HTML and CSS levels.
+- One plain, still room for all levels: everything is always in the same spot, and only the character one plays moves. _Done._
 - No story, balloons, jokes or decoration.
 - Goes straight from one level to the next.
 

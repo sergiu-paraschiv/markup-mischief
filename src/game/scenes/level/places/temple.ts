@@ -8,6 +8,7 @@ import type { Arrangement, LevelPlace } from './LevelPlace';
 import { createFireflies, createGlitter } from './life';
 import {
   area,
+  belowBoard,
   createEdges,
   createGround,
   createLight,
@@ -104,8 +105,8 @@ const WIDE_GUIDE = {
   y: PILLARS * TILE,
   balloon: area(2.2, 6.7, 12.1, 2.32),
 };
-const UPRIGHT_FOCUS = area(1.9, -0.55, 12.2, 19.5);
-const UPRIGHT_BOARD = scaled(3.2, 0.4);
+const UPRIGHT_FOCUS = area(1.9, -1.25, 12.2, 20.2);
+const UPRIGHT_BOARD = scaled(3.2, -0.3);
 /** For the captain on the board */
 const UPRIGHT_SKY = 1.1;
 
@@ -153,12 +154,12 @@ export function createTemple(): LevelPlace {
         guide: { ...WIDE_GUIDE, scale: 1.7 },
       },
       upright: {
-        focus: area(1.9, -0.55 - UPRIGHT_SKY, 12.2, 19.5 + UPRIGHT_SKY),
+        focus: area(1.9, -1.25 - UPRIGHT_SKY, 12.2, 20.2 + UPRIGHT_SKY),
         // Above the platforms
         board: UPRIGHT_BOARD,
-        tabs: spot(2.2, 17.7, [0, 0]),
+        tabs: belowBoard(UPRIGHT_BOARD, PAGE),
         menuButton: spot(13.8, 17.4, [1, 0]),
-        levelName: spot(13.8, 0.3, [1, 1]),
+        levelName: spot(13.8, -0.4, [1, 1]),
         trail: { ...spot(2.2, 17.25, [0, 0.5]), width: 7 * TILE },
         controlScale: 1.5,
         menuScale: 1.5,
@@ -166,7 +167,7 @@ export function createTemple(): LevelPlace {
         guide: {
           x: 4 * TILE,
           y: onTopOf(UPRIGHT_BOARD),
-          balloon: area(4.75, -1.6, 5.4, 1.95),
+          balloon: area(4.75, -2.3, 5.4, 1.95),
           scale: 1.5,
         },
       },

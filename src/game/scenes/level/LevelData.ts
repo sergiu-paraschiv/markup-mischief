@@ -68,12 +68,12 @@ const SPAWN_OFFSET = 20;
 export const HTML_PLATFORM_CONFIG: PlatformConfig = {
   platforms: [
     // 6 platforms from bottom to top (i = 14 down to 9)
-    { x: 5, y: 14, width: 10 },
-    { x: 5, y: 13, width: 10 },
-    { x: 5, y: 12, width: 10 },
-    { x: 5, y: 11, width: 10 },
-    { x: 5, y: 10, width: 10 },
-    { x: 5, y: 9, width: 10 },
+    { x: 6.5, y: 14, width: 10 },
+    { x: 6.5, y: 13, width: 10 },
+    { x: 6.5, y: 12, width: 10 },
+    { x: 6.5, y: 11, width: 10 },
+    { x: 6.5, y: 10, width: 10 },
+    { x: 6.5, y: 9, width: 10 },
   ],
   gridConfig: {
     xMin: 0,
@@ -115,8 +115,8 @@ export const CSS_LEFT_PLATFORM_CONFIG: PlatformConfig = {
 export const CSS_RIGHT_PLATFORM_CONFIG: PlatformConfig = {
   platforms: [
     // 6 platforms ordered from bottom to top (index 0 = bottom, index 5 = top)
-    { x: 12, y: 14, width: 8 },
-    { x: 12, y: 13, width: 8 },
+    { x: 12, y: 14, width: 10 },
+    { x: 12, y: 13, width: 10 },
     { x: 12, y: 12, width: 10 },
     { x: 12, y: 11, width: 10 },
     { x: 12, y: 10, width: 10 },
@@ -124,7 +124,7 @@ export const CSS_RIGHT_PLATFORM_CONFIG: PlatformConfig = {
   ],
   gridConfig: {
     xMin: 0,
-    xMax: 7, // Up to 8 tiles for shorter platforms, 10 for longer
+    xMax: 9,
     yMin: 0,
     yMax: 5, // 6 platforms (0-5)
     sectionWidth: 32, // 1 tile per section in CSS mode

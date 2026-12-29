@@ -15,6 +15,7 @@ import type { Arrangement, LevelPlace } from './LevelPlace';
 import { createGlitter, createGulls, createShimmer } from './life';
 import {
   area,
+  belowBoard,
   createEdges,
   createGround,
   createHolder,
@@ -165,7 +166,7 @@ export function createJetty(): LevelPlace {
         focus: area(3.7, 6.2 - UPRIGHT_SKY, 11.7, 13 + UPRIGHT_SKY),
         // Above the platforms
         board: UPRIGHT_BOARD,
-        tabs: spot(4, 18, [0, 0]),
+        tabs: belowBoard(UPRIGHT_BOARD, PAGE),
         menuButton: spot(15.2, 17.7, [1, 0]),
         levelName: spot(15.2, 7, [1, 1]),
         trail: { ...spot(4, 17.6, [0, 0.5]), width: 7 * TILE },
