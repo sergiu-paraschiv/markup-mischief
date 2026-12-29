@@ -11,6 +11,7 @@ import type { Texture } from '@engine/loaders';
 import { AnyContext2D, createCanvas } from '@engine/utils';
 import TickEvent from './TickEvent';
 import { globalCanvasPool } from './CanvasPool';
+import EnlargedImages from './EnlargedImages';
 import { globalRenderCache } from './RenderCache';
 
 /** Where a magnified part of the scene starts, and how much bigger it is */
@@ -333,7 +334,8 @@ export default class CanvasRenderer {
     if (image) {
       const { width, height } = image;
       context.globalAlpha = opacity;
-      drawSnapped(context, image, x, y, width, height, space.scale);
+      const size = { width, height };
+      drawSnapped(context, image, size, x, y, width, height, space.scale);
       context.globalAlpha = 1;
     }
   }
@@ -418,6 +420,7 @@ export default class CanvasRenderer {
       drawSnapped(
         context,
         image,
+        texture,
         x,
         y,
         width * scale.x,
@@ -821,6 +824,8 @@ export default class CanvasRenderer {
   }
 }
 
+const enlargedImages = new EnlargedImages();
+
 /**
  * Draws with all edges on whole pixels of the canvas. Where everything is, say,
  * 1.25 times as big, they would be between two pixels and look blurred.
@@ -828,6 +833,7 @@ export default class CanvasRenderer {
 function drawSnapped(
   context: AnyContext2D,
   image: CanvasImageSource,
+  size: { width: number; height: number },
   x: number,
   y: number,
   width: number,
@@ -843,12 +849,17 @@ function drawSnapped(
   const snap = (value: number) => Math.round(value * scale) / scale;
   const snappedLeft = snap(left);
   const snappedTop = snap(top);
+  const snappedWidth = snap(left + width) - snappedLeft;
+  const snappedHeight = snap(top + height) - snappedTop;
+  const newWidth = Math.round(snappedWidth * scale);
+  const newHeight = Math.round(snappedHeight * scale);
+  if (newWidth < 1 || newHeight < 1) return;
   context.drawImage(
-    image,
+    enlargedImages.get(image, size.width, size.height, newWidth, newHeight),
     snappedLeft,
     snappedTop,
-    snap(left + width) - snappedLeft,
-    snap(top + height) - snappedTop
+    snappedWidth,
+    snappedHeight
   );
 }
 
