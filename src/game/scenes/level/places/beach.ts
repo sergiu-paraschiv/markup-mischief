@@ -4,6 +4,7 @@ import { palm, TILE } from '../../menu/island/pieces';
 import type { TileTest } from '../../menu/island/terrain';
 import type { PlatformConfig } from '../LevelData';
 import { makeEdgeWall } from '../walls';
+import type { SunLight } from '@game/light';
 import type { Arrangement, LevelPlace } from './LevelPlace';
 import { createGlitter, createGulls } from './life';
 import {
@@ -47,27 +48,42 @@ const PAGE = new Vector(200, 150);
 const isAir: TileTest = (x, y) =>
   x < 2 ? y < 14 : x < BEACH.right ? y < BEACH.y : y < 10;
 
-function createScenery(holder: Node2D): Node2D {
+/** Above the platforms, and below the board on upright phones */
+const SUN = { x: 528, y: 327 };
+
+function createScenery(holder: Node2D): {
+  scenery: Node2D;
+  light: SunLight;
+} {
   const ground = BEACH.y * TILE;
-  return new Node2D(undefined, [
-    createSky(BEACH.y + 1),
+  const back = layer([
+    ...palm('back', 11, ground, 5, 0.3),
+    ...palm('back', 10.2, ground, 2, 0.35),
+    ...palm('back', 19.6, ground, 5, 0.25),
+    ...palm('back', 0.6, ground, 5, 0.3),
+  ]);
+  const front = layer([
+    ...createGround(isAir),
+    ...palm('front', 2.4, ground, 3, 0.4),
+    new ToyChest(5.8, BEACH.y, true),
+    new ToyShell(10.4, BEACH.y),
+    ...palm('front', 24.6, 10 * TILE, 2, 0.35),
+  ]);
+  const scenery = new Node2D(undefined, [
+    createSky(BEACH.y + 1, SUN),
     ...createGlitter(),
     createGulls(7.5),
-    ...layer([
-      ...palm('back', 11, ground, 5, 0.3),
-      ...palm('back', 10.2, ground, 2, 0.35),
-      ...palm('back', 19.6, ground, 5, 0.25),
-      ...palm('back', 0.6, ground, 5, 0.3),
-    ]),
+    ...back,
     holder,
-    ...layer([
-      ...createGround(isAir),
-      ...palm('front', 2.4, ground, 3, 0.4),
-      new ToyChest(5.8, BEACH.y, true),
-      new ToyShell(10.4, BEACH.y),
-      ...palm('front', 24.6, 10 * TILE, 2, 0.35),
-    ]),
+    ...front,
   ]);
+  const light: SunLight = {
+    kind: 'sun',
+    sun: SUN,
+    bottom: (BEACH.y + 1) * TILE,
+    solid: [...back, holder, ...front],
+  };
+  return { scenery, light };
 }
 
 const WIDE_FOCUS = area(3.4, 7, 18.9, 10.7);
@@ -95,12 +111,14 @@ const UPRIGHT_SKY = 2.2;
 /** More room for tags and for the page than on the jetty */
 export function createBeach(): LevelPlace {
   const holder = createHolder(PAGE, 11);
+  const { scenery, light } = createScenery(holder);
   return {
+    light,
     html: PLATFORMS,
     page: PAGE,
     holder,
     build: (scene: Scene) => {
-      scene.addChild(createScenery(holder));
+      scene.addChild(scenery);
       const { left, right, y } = BEACH;
       createEdges(left, right, y).forEach(edge => scene.addChild(edge));
       scene.addChild(

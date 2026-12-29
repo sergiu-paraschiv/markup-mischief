@@ -60,6 +60,15 @@ export default class Captain extends Node2D {
     this.on(TickEvent, ({ currentTime }) => this.update(currentTime));
   }
 
+  /** Himself, without any dust */
+  get figure(): Node2D {
+    return this.sprites[0];
+  }
+
+  get effects(): Node2D[] {
+    return [this.dust, ...this.sprites.slice(1)];
+  }
+
   get isWalking(): boolean {
     return this.steps.length > 0;
   }

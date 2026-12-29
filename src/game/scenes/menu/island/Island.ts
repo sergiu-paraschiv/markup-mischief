@@ -10,6 +10,7 @@ import {
 import type { AssetsMap } from '@engine/loaders';
 import { TickEvent } from '@engine/renderer';
 import type { GameMode } from '@game/progression';
+import type { LitPlace, LitThings } from '@game/light';
 import { getScreenKind, type Rect, type ScreenKind } from '@game/screen';
 import { DeviceSettings } from '@game/settings';
 import { Balloon, Panel, Ribbon } from '@gui';
@@ -20,7 +21,7 @@ import { CHARACTER_ASSET_MAP } from '../../../entities/characters/Player1';
 import Captain, { type WaitingPlace } from './Captain';
 import Chest from './Chest';
 import { HEIGHTS, type Ground } from './route';
-import { createScenery, HATCH } from './scenery';
+import { createScenery, HATCH, type IslandScenery } from './scenery';
 import { createShelves } from './shelves';
 import Still from './Still';
 
@@ -90,7 +91,12 @@ interface Layout {
   beside: number;
   /** How big the signs usually are. This decides where the camera looks. */
   signs: Record<Place, [width: number, height: number]>;
+  /** Where the sun is, on the way from left to right */
+  sun: Record<'jetty' | 'beach' | 'hill', number>;
 }
+
+/** On the side of the captain, where the sky is free */
+const SUN_BESIDE_SIGNS = { jetty: 447, beach: 906, hill: 1136 };
 
 const LAYOUTS: Record<ScreenKind, Layout> = {
   computer: {
@@ -105,6 +111,7 @@ const LAYOUTS: Record<ScreenKind, Layout> = {
       settings: [242, 174],
       profile: [239, 150],
     },
+    sun: SUN_BESIDE_SIGNS,
   },
   sideways: {
     view: [348, 230],
@@ -118,6 +125,7 @@ const LAYOUTS: Record<ScreenKind, Layout> = {
       settings: [242, 176],
       profile: [240, 152],
     },
+    sun: SUN_BESIDE_SIGNS,
   },
   upright: {
     view: [190, 324],
@@ -131,6 +139,8 @@ const LAYOUTS: Record<ScreenKind, Layout> = {
       settings: [177, 250],
       profile: [181, 146],
     },
+    // Behind them, so that it shines on the sea below
+    sun: { jetty: 350, beach: 830, hill: 1280 },
   },
 };
 /** How much of the ground to show */
@@ -244,9 +254,9 @@ const mix = (from: Vector, to: Vector, t: number) =>
  * the view glides over it to the place of the next menu, which can be used from
  * the first moment. The captain runs there too.
  */
-export default class Island extends Node2D {
+export default class Island extends Node2D implements LitPlace {
   private kind = getScreenKind();
-  private scenery: Node2D | undefined;
+  private outdoors: IslandScenery | undefined;
   private chest: Chest | undefined;
   private readonly closedSigns = new Node2D();
   private readonly characters = new Node2D();
@@ -272,7 +282,7 @@ export default class Island extends Node2D {
   /** The middle of what is visible now. Not known after a level. */
   private camera: Vector | undefined;
   private glide:
-    | { from: Vector; swing: number; start: number | undefined }
+    | { from: Vector; sunFrom: number; swing: number; start?: number }
     | undefined;
   /**
    * The middle of the screen. It is set when a sign opens and stays there if the
@@ -309,13 +319,14 @@ export default class Island extends Node2D {
     this.closeSign(place);
 
     const kind = getScreenKind();
-    if (!this.scenery || kind !== this.kind) {
+    if (!this.outdoors || kind !== this.kind) {
       this.kind = kind;
-      this.scenery?.remove();
-      this.scenery = createScenery(kind, !wantsNoMotion());
+      this.outdoors?.scenery.remove();
+      this.outdoors = createScenery(kind, !wantsNoMotion());
+      const { scenery } = this.outdoors;
       this.chest = new Chest(new Vector(CHEST_X[kind], getHeight('beach')));
-      this.scenery.addChild(this.chest);
-      this.addChild(this.scenery);
+      scenery.addChild(this.chest);
+      this.addChild(scenery);
       this.camera = undefined;
     }
 
@@ -339,7 +350,7 @@ export default class Island extends Node2D {
     const isThere = camera?.x === target.x && camera?.y === target.y;
     if (camera && !isThere && !wantsNoMotion()) {
       const swing = this.getSwing(oldPlace, camera);
-      this.glide = { from: camera, swing, start: undefined };
+      this.glide = { from: camera, sunFrom: this.outdoors!.sun.x, swing };
       this.look(camera);
     } else {
       this.arrive();
@@ -449,13 +460,44 @@ export default class Island extends Node2D {
     this.isSceneryHidden = true;
     this.hush();
     [
-      this.scenery,
+      this.outdoors?.scenery,
       this.closedSigns,
       this.posts,
       this.characters,
       this.shelves,
       this.captain,
     ].forEach(part => part?.remove());
+  }
+
+  /** For the light. Without the scenery there is none. */
+  get litThings(): LitThings {
+    const { outdoors, captain, balloon, sign, leavingSign, shelves } = this;
+    const lights = this.isSceneryHidden ? [] : (outdoors?.lights ?? []);
+    const isThere = (node: Node2D | undefined) => node !== undefined;
+    return {
+      lights,
+      isStill: outdoors?.isStill,
+      shift: this.translation,
+      skies: outdoors ? [outdoors.sky] : [],
+      still: [],
+      drawStill: outdoors?.drawStill,
+      moving: [
+        ...lights.flatMap(({ solid }) => solid),
+        ...[this.chest, this.characters, captain?.figure].filter(isThere),
+      ],
+      // They have words on them, too
+      tags: [
+        this.closedSigns,
+        this.posts,
+        ...[this.leavingPosts, shelves].filter(isThere),
+      ],
+      effects: captain?.effects ?? [],
+      controls: [
+        sign,
+        leavingSign,
+        balloon instanceof Balloon ? balloon : undefined,
+      ].filter(isThere),
+    };
   }
 
   /** What the screen has to show */
@@ -670,10 +712,11 @@ export default class Island extends Node2D {
       this.arrive();
       return;
     }
-    const { from, swing } = this.glide;
+    const { from, sunFrom, swing } = this.glide;
     const done = t * t * (3 - 2 * t);
     const aside = new Vector(swing * 4 * done * (1 - done), 0);
     this.look(mix(from, this.target, done).add(aside));
+    this.outdoors!.sun.x = sunFrom + (this.sunX - sunFrom) * done;
   }
 
   private arrive(): void {
@@ -682,7 +725,16 @@ export default class Island extends Node2D {
     if (this.place) {
       if (!this.isSceneryHidden) this.updateClosedSigns();
       this.look(this.target);
+      if (this.outdoors) this.outdoors.sun.x = this.sunX;
     }
+  }
+
+  /** Beside the sign that is open. It goes along with the view, slower. */
+  private get sunX(): number {
+    const place = this.place!;
+    const sun = this.layout.sun;
+    const isOnHill = place === 'hill' || place === 'profile';
+    return sun[place === 'jetty' ? 'jetty' : isOnHill ? 'hill' : 'beach'];
   }
 
   /** Everything is moved, instead of what the renderer shows of the scene */

@@ -4,19 +4,24 @@ import { piece, TILE } from '../../menu/island/pieces';
 import { type TileTest } from '../../menu/island/terrain';
 import type { PlatformConfig } from '../LevelData';
 import { makeEdgeWall } from '../walls';
+import { Lantern } from './lantern';
 import type { Arrangement, LevelPlace } from './LevelPlace';
 import { createDrip } from './life';
 import {
   area,
   candle,
+  candleLamp,
   CAVE_COLOR,
   chain,
   createBoardChains,
   createCaveRock,
   createEdges,
+  createRoomLight,
   createVariants,
   layer,
+  type LitRoom,
   scaled,
+  SCENERY,
   spot,
   treasure,
 } from './parts';
@@ -73,53 +78,82 @@ const diamond = (color: 'Blue' | 'Green' | 'Red', x: number, y: number) =>
 const WIDE_BOARD = [14.7, 6.9] as const;
 const UPRIGHT_BOARD = [3.15, 2.9] as const;
 
-function createWideScenery(): Node2D {
-  const ground = CAVE.y * TILE;
-  return new Node2D(
-    undefined,
-    layer(
-      [
-        ...createCaveRock(isAirWide, HIGHEST + 1),
-        ...chain(4.5, 8, HIGHEST),
-        ...[7.5, 10, 13].flatMap(x => chain(x, 7, HIGHEST)),
-        ...createBoardChains(PAGE, WIDE_BOARD, 6),
-        new ToyShell(17.4, CAVE.y),
-        piece('roundBarrel', 18.8 * TILE, ground),
-        ...[3.4, 14.6, 21.5].flatMap(x => candle(x, CAVE.y)),
-        diamond('Blue', 3.5, 9.6),
-        diamond('Blue', 3.5, 13.3),
-        diamond('Green', 8.75, 8.4),
-        diamond('Red', 13.9, 9.3),
-        diamond('Blue', 14.1, 12.4),
-        createDrip(8.7, 7, CAVE.y),
-        createDrip(6.1, 7, CAVE.y, 9),
-      ],
-      CAVE_COLOR
-    )
-  );
+/** In a cave there is only a little wind */
+const SWING = 0.4;
+/** Between the rocks there is nothing else that makes light */
+const CANDLE_REACH = 130;
+
+function createRoom(
+  scenery: Node2D[],
+  things: Node2D[],
+  lanterns: Lantern[],
+  candles: number[],
+  top: number
+): LitRoom {
+  return {
+    scenery: new Node2D(undefined, [...scenery, ...lanterns]),
+    solid: layer(things),
+    getLamps: () => [
+      ...lanterns.map(({ lamp }) => lamp),
+      ...candles.map(x => candleLamp(x, CAVE.y, CANDLE_REACH)),
+    ],
+    room: area(SCENERY.left, top, SCENERY.right - SCENERY.left, CAVE.y - top),
+  };
 }
 
-function createUprightScenery(): Node2D {
-  return new Node2D(
-    undefined,
-    layer(
-      [
-        ...createCaveRock(isAirUpright, HIGHEST + 1, { ledge: LEDGE.y }),
-        ...[4.5, 7.5, 10].flatMap(x => chain(x, 1, HIGHEST)),
-        ...chain(13, LEDGE_BOTTOM, HIGHEST),
-        ...createBoardChains(PAGE, UPRIGHT_BOARD, 1),
-        new ToyShell(11.5, CAVE.y),
-        ...[3.4, 13.6].flatMap(x => candle(x, CAVE.y)),
-        diamond('Blue', 3.6, 10.2),
-        diamond('Blue', 3.5, 13.3),
-        diamond('Green', 11.2, 8.4),
-        diamond('Red', 10.5, 5.2),
-        createDrip(8.7, 1, CAVE.y),
-        createDrip(12.6, 1, CAVE.y, 9),
-      ],
-      CAVE_COLOR
-    )
+function createWideScenery(): LitRoom {
+  const ground = CAVE.y * TILE;
+  const things = [
+    new ToyShell(17.4, CAVE.y),
+    piece('roundBarrel', 18.8 * TILE, ground),
+    diamond('Blue', 3.5, 9.6),
+    diamond('Blue', 3.5, 13.3),
+    diamond('Green', 8.75, 8.4),
+    diamond('Red', 13.9, 9.3),
+    diamond('Blue', 14.1, 12.4),
+  ];
+  const candles = [3.4, 14.6, 21.5];
+  const scenery = layer(
+    [
+      ...createCaveRock(isAirWide, HIGHEST + 1),
+      ...chain(4.5, 8, HIGHEST),
+      ...[7.5, 10, 13].flatMap(x => chain(x, 7, HIGHEST)),
+      ...createBoardChains(PAGE, WIDE_BOARD, 6),
+      ...candles.flatMap(x => candle(x, CAVE.y)),
+      ...things,
+      createDrip(8.7, 7, CAVE.y),
+      createDrip(6.1, 7, CAVE.y, 9),
+    ],
+    CAVE_COLOR
   );
+  const lanterns = [Lantern.hanging(6.8, 7, 1.8, SWING)];
+  return createRoom(scenery, things, lanterns, candles, 5);
+}
+
+function createUprightScenery(): LitRoom {
+  const things = [
+    new ToyShell(11.5, CAVE.y),
+    diamond('Blue', 3.6, 10.2),
+    diamond('Blue', 3.5, 13.3),
+    diamond('Green', 11.2, 8.4),
+    diamond('Red', 10.5, 5.2),
+  ];
+  const candles = [3.4, 13.6];
+  const scenery = layer(
+    [
+      ...createCaveRock(isAirUpright, HIGHEST + 1, { ledge: LEDGE.y }),
+      ...[4.5, 7.5, 10].flatMap(x => chain(x, 1, HIGHEST)),
+      ...chain(13, LEDGE_BOTTOM, HIGHEST),
+      ...createBoardChains(PAGE, UPRIGHT_BOARD, 1),
+      ...candles.flatMap(x => candle(x, CAVE.y)),
+      ...things,
+      createDrip(8.7, 1, CAVE.y),
+      createDrip(12.6, 1, CAVE.y, 9),
+    ],
+    CAVE_COLOR
+  );
+  const lanterns = [Lantern.hanging(11.5, 1, 5.6, SWING)];
+  return createRoom(scenery, things, lanterns, candles, -1);
 }
 
 const WIDE_FOCUS = area(2.9, 6.3, 18.9, 11.4);
@@ -143,11 +177,10 @@ const UPRIGHT_FOCUS = area(2.6, 2, 11.8, 17.4);
 
 /** Rows with gaps: a tag that falls through one lands on the next row */
 export function createCave(): LevelPlace {
-  const { scenery, adapt } = createVariants(
-    createWideScenery,
-    createUprightScenery
-  );
+  const variants = createVariants(createWideScenery, createUprightScenery);
+  const { scenery, adapt } = variants;
   return {
+    light: createRoomLight(variants, { darkness: 0.4, warmth: 0.26 }),
     html: PLATFORMS,
     platformLook: 'beam',
     page: PAGE,

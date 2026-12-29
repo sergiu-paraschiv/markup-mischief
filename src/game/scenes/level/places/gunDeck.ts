@@ -4,21 +4,28 @@ import { createPlatformPicture } from '@game/entities';
 import { animation, MERCHANT, piece, TILE } from '../../menu/island/pieces';
 import type { TileTest } from '../../menu/island/terrain';
 import type { PlatformConfig } from '../LevelData';
+import { Lantern } from './lantern';
 import type { Arrangement, LevelPlace } from './LevelPlace';
 import { createDust, createSwingingChains } from './life';
 import {
   area,
+  type At,
   candle,
+  candleLamp,
   createBoardChains,
   createGround,
   createPorthole,
+  createRoomLight,
   createShipWall,
   createSky,
   createVariants,
   createWallsOfFloors,
   layer,
+  type LitRoom,
   onTopOf,
+  portholeLight,
   scaled,
+  SCENERY,
   spot,
 } from './parts';
 import { ToyCannon, type Shot } from './toys';
@@ -82,59 +89,109 @@ const SHOT_AT_WALL: Shot = {
   effect: 'explosion',
 };
 
-function createWideScenery(): Node2D {
+/** Middle of the room, and what is on both sides of the middle floor */
+const PORTHOLES: At[] = [
+  [19.4, 5.6],
+  [19.4, 11.6],
+];
+const CANDLE = [12.3, ROOM.css] as const;
+/** Hangs downstairs, below the floor of the others */
+const createLowLantern = () => Lantern.hanging(15.4, ROOM.html + 0.2, 0.2);
+
+/** @param left Where it starts to get dark, in tiles */
+const createRoom = (left: number, top: number) =>
+  area(left, top, SCENERY.right - left, ROOM.css + 0.2 - top);
+
+function createWideScenery(): LitRoom {
   // Each picture is 3 wide, and its surface is 50 pixels down
   const waves = [-14, -11, -8, -5, -2].map(x =>
     animation(MERCHANT, 'Water', x * TILE, Math.round(17.4 * TILE) - 50, 0.3)
   );
-  return new Node2D(undefined, [
+  const lanterns = [
+    // Between the board and the platforms
+    Lantern.hanging(12.62, ROOM.ceiling, 2.3),
+    Lantern.hanging(22.4, ROOM.ceiling, 0.75),
+    createLowLantern(),
+    // Among the guns
+    Lantern.standing(5.72, ROOM.css),
+  ];
+  const things = [
+    new ToyCannon(2.7, ROOM.css, SHOT_AT_SEA),
+    // Somebody stands in front of this one, so it is not loaded
+    new ToyCannon(7.9, ROOM.css),
+    stand('cannonBall', 4.4, 16.28),
+    stand('cannonBall', 4.88, 16.28),
+    stand('cannonBall', 4.64, 15.87),
+    stand('roundBarrel', 9.9),
+    stand('barrel', 10.9),
+  ];
+  // It starts behind the board
+  const floor = createFloor(12);
+  const scenery = new Node2D(undefined, [
     createSky(SEA_BED + 1),
     ...waves,
     ...layer([
       ...createShipWall(isRoomWide),
       ...createGround(isAirWide, x => x > 0),
       ...createBoardChains(PAGE, WIDE_BOARD, ROOM.ceiling),
-      ...createPorthole(19.4, 5.6),
-      ...createPorthole(19.4, 11.6),
-      createDust(19.4, 5.6),
-      createDust(19.4, 11.6),
-      ...candle(12.3, ROOM.css),
+      ...PORTHOLES.flatMap(at => createPorthole(...at)),
+      ...PORTHOLES.map(at => createDust(...at)),
+      ...candle(...CANDLE),
       ...createSwingingChains(
         ROOM.ceiling,
         [14.3, 'Big'],
         [15, 'Small'],
         [23.6, 'Small']
       ),
-      new ToyCannon(2.7, ROOM.css, SHOT_AT_SEA),
-      // Somebody stands in front of this one, so it is not loaded
-      new ToyCannon(7.9, ROOM.css),
-      stand('cannonBall', 4.4, 16.28),
-      stand('cannonBall', 4.88, 16.28),
-      stand('cannonBall', 4.64, 15.87),
-      stand('roundBarrel', 9.9),
-      stand('barrel', 10.9),
+      ...things,
     ]),
-    // It starts behind the board
-    createFloor(12),
+    floor,
+    ...lanterns,
   ]);
+  return {
+    scenery,
+    getLamps: () => [
+      ...lanterns.map(({ lamp }) => lamp),
+      candleLamp(...CANDLE),
+    ],
+    // The sea on the left stays bright
+    room: createRoom(2.7, ROOM.ceiling - 0.6),
+    solid: [...layer(things), floor],
+  };
 }
 
-function createUprightScenery(): Node2D {
-  return new Node2D(undefined, [
+function createUprightScenery(): LitRoom {
+  const lanterns = [
+    Lantern.hanging(22.9, UPRIGHT_CEILING, 1),
+    // Its chain starts behind the board
+    Lantern.hanging(15.2, 3.4, 0.9),
+    createLowLantern(),
+    Lantern.standing(22.8, ROOM.css),
+  ];
+  const things = [
+    new ToyCannon(14.3, ROOM.css, SHOT_AT_WALL),
+    stand('barrel', 24.2),
+  ];
+  const floor = createFloor(ROOM.left);
+  const scenery = new Node2D(undefined, [
     ...layer([
       ...createShipWall(isRoomUpright),
       ...createGround(isRoomUpright, () => true),
       ...createBoardChains(PAGE, UPRIGHT_BOARD, UPRIGHT_CEILING),
-      ...createPorthole(19.4, 5.6),
-      ...createPorthole(19.4, 11.6),
-      createDust(19.4, 5.6),
-      createDust(19.4, 11.6),
+      ...PORTHOLES.flatMap(at => createPorthole(...at)),
+      ...PORTHOLES.map(at => createDust(...at)),
       ...createSwingingChains(UPRIGHT_CEILING, [13.6, 'Small'], [24.4, 'Big']),
-      new ToyCannon(14.3, ROOM.css, SHOT_AT_WALL),
-      stand('barrel', 24.2),
+      ...things,
     ]),
-    createFloor(ROOM.left),
+    floor,
+    ...lanterns,
   ]);
+  return {
+    scenery,
+    getLamps: () => lanterns.map(({ lamp }) => lamp),
+    room: createRoom(SCENERY.left, UPRIGHT_CEILING - 3),
+    solid: [...layer(things), floor],
+  };
 }
 
 const WIDE_FOCUS = area(0.3, 3.7, 25, 14);
@@ -158,11 +215,12 @@ const UPRIGHT_SKY = 1.1;
 
 /** The last fight before the treasure: two floors with four rows each */
 export function createGunDeck(): LevelPlace {
-  const { scenery, adapt } = createVariants(
-    createWideScenery,
-    createUprightScenery
-  );
+  const variants = createVariants(createWideScenery, createUprightScenery);
+  const { scenery, adapt } = variants;
   return {
+    light: createRoomLight(variants, {
+      portholes: PORTHOLES.map(at => portholeLight(...at)),
+    }),
     html: createPlatforms(ROOM.html, [13, 14, 13, 14]),
     css: createPlatforms(ROOM.css, [14, 13, 14, 13]),
     platformLook: 'beam',

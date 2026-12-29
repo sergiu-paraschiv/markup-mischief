@@ -13,7 +13,7 @@ import { CanvasRenderer } from '@engine/renderer';
 import { DeviceDetection } from '@engine/utils';
 import { GameLevelScene } from '@game/scenes';
 import { fitScreen, getFocus, startsWithTouch } from '@game/screen';
-import { LevelLight } from '@game/light';
+import { GameLight } from '@game/light';
 import { DeviceSettings } from '@game/settings';
 import ASSETS from '@src/assets.json';
 
@@ -50,7 +50,9 @@ const engine = new Engine(viewport, renderer, new PhysicsSimulation(), [
 ]);
 engine.start(60, 60);
 
-const light = new LevelLight(renderer, { isForced: mode === 'force' });
+const level = Number(query.get('level') ?? 1);
+const type = query.get('type') === 'css' ? 'css' : 'html';
+const light = new GameLight(renderer, { isForced: mode === 'force' });
 /** Milliseconds of the processor for each frame of the light */
 const times: number[] = [];
 const draw = renderer.onRendered!;
@@ -83,8 +85,7 @@ function fit(scene: GameLevelScene): void {
   canvas.style.top = `${at.y}px`;
 }
 
-const level = Number(query.get('level') ?? 1);
-const scene = new GameLevelScene('html', level, { finished: level - 1 });
+const scene = new GameLevelScene(type, level, { finished: level - 1 });
 engine.on(SceneLoadedEvent, () => {
   fit(scene);
   light.enter(scene);

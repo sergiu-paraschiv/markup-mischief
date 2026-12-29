@@ -1,4 +1,4 @@
-/** Measures what the light costs: node measure.mjs. Takes about a minute. */
+/** Measures what the light costs: node measure.mjs [html|css] [level]. Takes about a minute. */
 import { chromium } from 'playwright';
 
 const NO_CARD = ['--disable-gpu'];
@@ -14,6 +14,7 @@ const CASES = [
   ['no card, light forced', PRETEND, 'force', 1],
 ];
 const SECONDS = 5;
+const [type = 'html', level = '9'] = process.argv.slice(2);
 
 // One after the other, so that they don't slow each other down
 for (const [name, args, light, throttle] of CASES) {
@@ -21,7 +22,9 @@ for (const [name, args, light, throttle] of CASES) {
   const page = await browser.newPage({
     viewport: { width: 1366, height: 768 },
   });
-  await page.goto(`http://localhost:4312/?level=9&seed=7&light=${light}`);
+  await page.goto(
+    `http://localhost:4312/?type=${type}&level=${level}&seed=7&light=${light}`
+  );
   await page.waitForFunction(() => window.trial?.ready, null, {
     timeout: 30_000,
   });
@@ -58,7 +61,7 @@ for (const [name, args, light, throttle] of CASES) {
       count: frames.length,
       'slowest 5% of frames, ms': at(frames, 0.95),
       'light on the processor, ms': at(trial.times, 0.5),
-      'has light': !!trial.light.overlay && trial.light.strength > 0,
+      'has light': trial.light.place !== undefined && trial.light.strength > 0,
     };
   }, SECONDS);
   const { count, ...rest } = result;

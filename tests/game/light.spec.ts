@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GlobalContext, Query, Scene, Vector } from '@engine/core';
 import type { Node2D } from '@engine/elements';
 import { Platform, SpriteButton, Tag } from '@game/entities';
-import { LevelLight } from '@game/light';
+import { GameLight } from '@game/light';
+import { MAX_LAMPS, MAX_PORTHOLES } from '@src/game/light/lampShader';
 import { LevelProgressionManager, type GameMode } from '@game/progression';
 import { GameLevelScene } from '@game/scenes';
 import { DeviceSettings } from '@game/settings';
@@ -11,9 +12,18 @@ import Sky, { HORIZON } from '@src/game/scenes/menu/island/Sky';
 import { FRAME } from '@tests/helpers/frameClock';
 import { Game } from '@tests/helpers/game';
 import { loadGameAssets } from '@tests/helpers/gameAssets';
-import { copyCanvas, expectGolden } from '@tests/helpers/golden';
+import { expectGolden } from '@tests/helpers/golden';
 import { nameOf } from '@tests/helpers/gui';
-import { pixelAt } from '@tests/helpers/pixels';
+import {
+  ALPHA,
+  average,
+  getLitPicture,
+  middleOf,
+  overlayOf,
+  readLight,
+  readMask,
+  RED,
+} from '@tests/helpers/light';
 import { seedRandom } from '@tests/helpers/random';
 
 vi.mock('rasterizehtml', () => ({
@@ -38,7 +48,7 @@ beforeEach(async () => {
 /** With the light, like the app does it */
 function start(level = 9, { mode = 'html' as GameMode, isForced = true } = {}) {
   const game = new Game();
-  const light = new LevelLight(game.renderer, { isForced });
+  const light = new GameLight(game.renderer, { isForced });
   const enter = (next: number) => {
     const scene = new GameLevelScene(mode, next, { onNext: noop });
     game.load(scene, true);
@@ -59,50 +69,12 @@ const isLit = ({ game }: Started) =>
   game.canvas.nextSibling instanceof HTMLCanvasElement &&
   game.canvas.nextSibling.getContext('webgl') !== null;
 
-/** Reads what lies over a point of the scene, right after drawing it */
-function readLight({ game, light }: Started) {
-  game.step();
-  const copy = copyCanvas(light['overlay']!.canvas);
-  const { x, y } = game.renderer['origin'];
-  return (at: { x: number; y: number }) => pixelAt(copy, at.x - x, at.y - y);
+/** Where it is on the jetty */
+function getSun(scene: GameLevelScene) {
+  const { light } = scene;
+  if (light?.kind !== 'sun') throw new Error('No sun');
+  return light.sun;
 }
-/** The same for the picture that the shader gets */
-function readMask({ game, light }: Started) {
-  game.step();
-  const copy = copyCanvas(light['mask'].canvas);
-  const { x, y } = game.renderer['origin'];
-  return (at: { x: number; y: number }) =>
-    pixelAt(copy, Math.floor(at.x - x), Math.floor(at.y - y))
-      .slice(0, 3)
-      .join();
-}
-const middleOf = ({
-  position,
-  width,
-  height,
-}: {
-  position: Vector;
-  width: number;
-  height: number;
-}) => position.add(new Vector(width / 2, height / 2));
-
-/** Average of an area, because the light has patterns */
-function average(
-  read: (at: { x: number; y: number }) => number[],
-  left: number,
-  top: number,
-  channel: number
-) {
-  let sum = 0;
-  for (let y = 0; y < 12; y += 1) {
-    for (let x = 0; x < 12; x += 1) {
-      sum += read({ x: left + x, y: top + y })[channel];
-    }
-  }
-  return sum / 144;
-}
-const RED = 0;
-const ALPHA = 3;
 
 const findButton = (scene: Scene, name: string) =>
   Query.childrenByType(SpriteButton, scene).find(
@@ -138,7 +110,7 @@ describe('What the light falls on', () => {
     expect(read(middleOf({ position, width, height }))).toBe(THING);
     // On the horizon there are always clouds, and none at the sun
     expect(read({ x: 300, y: HORIZON - 8 })).toBe('115,0,0');
-    expect(read(scene.light!.sun)).toBe(NOTHING);
+    expect(read(getSun(scene))).toBe(NOTHING);
     // One of the posts of the board, below the tabs
     const near = Array.from({ length: 32 }, (_, x) =>
       read({ x: board.position.x + x, y: 412 })
@@ -174,7 +146,7 @@ describe('What the light falls on', () => {
     game.renderer.setViewport(new Vector(300, 200), new Vector(200, 380));
     const read = readMask(started);
     expect(read(middleOf(tag))).toBe('255,255,0');
-    const { canvas } = started.light['overlay']!;
+    const { canvas } = overlayOf(started)!;
     expect([canvas.width, canvas.height]).toEqual([300, 200]);
   });
 
@@ -191,16 +163,13 @@ describe('What the light falls on', () => {
 
 describe('The light', () => {
   it('is drawn as designed', async () => {
-    const { game, light } = start();
-    const picture = copyCanvas(game.canvas);
-    picture.getContext('2d')!.drawImage(light['overlay']!.canvas, 0, 0);
-    await expectGolden(picture, 'game/level-jetty-light');
+    await expectGolden(getLitPicture(start()), 'game/level-jetty-light');
   });
 
   it('is brightest around the sun', () => {
     const started = start();
     const read = readLight(started);
-    const { x, y } = started.scene.light!.sun;
+    const { x, y } = getSun(started.scene);
     expect(average(read, x + 24, y, RED)).toBeGreaterThan(
       average(read, x + 250, y - 40, RED) + 20
     );
@@ -323,15 +292,13 @@ describe('The light', () => {
     expect(row(readLight(started))).not.toBe(before);
   });
 
-  it('is only in the levels that have some', () => {
+  it('is only in story mode, and not in other scenes', () => {
     const started = start(10);
     expect(isLit(started)).toBe(true);
-    const overlay = started.light['overlay'];
-    started.enter(11);
-    expect(isLit(started)).toBe(false);
+    const overlay = overlayOf(started);
     started.enter(3);
     expect(isLit(started)).toBe(true);
-    expect(started.light['overlay']).toBe(overlay);
+    expect(overlayOf(started)).toBe(overlay);
 
     const menu = new Scene();
     started.game.load(menu);
@@ -346,13 +313,13 @@ describe('The light', () => {
 
   it('comes back in the next level after the card was taken away', () => {
     const started = start(1);
-    const lost = started.light['overlay']!;
+    const lost = overlayOf(started)!;
     lost['_isLost'] = true;
     lost.hide();
     started.game.step();
     expect(isLit(started)).toBe(false);
     started.enter(2);
-    expect(started.light['overlay']).not.toBe(lost);
+    expect(overlayOf(started)).not.toBe(lost);
     expect(isLit(started)).toBe(true);
   });
 
@@ -369,8 +336,238 @@ describe('The light', () => {
   });
 });
 
+describe('The lamps in the hold', () => {
+  const startHold = (level = 25) => {
+    const started = start(level, { mode: 'css' });
+    const { light } = started.scene;
+    if (light?.kind !== 'lamps') throw new Error('No lamps');
+    return { ...started, lamps: light };
+  };
+
+  it('are drawn as designed', async () => {
+    await expectGolden(getLitPicture(startHold()), 'game/level-hold-light');
+  });
+
+  it('light the dark room around them', () => {
+    const started = startHold();
+    const read = readLight(started);
+    const [lantern] = started.lamps.lamps;
+    // Beside it, so that it is not the lantern itself
+    const x = Math.round(lantern.x) - 26;
+    const y = lantern.y - 6;
+    expect(average(read, x, y, ALPHA)).toBeLessThan(15);
+    expect(average(read, x, y, RED)).toBeGreaterThan(40);
+    // Below the board, far from all of them
+    expect(average(read, 23.5 * 32, 13 * 32, ALPHA)).toBeGreaterThan(90);
+  });
+
+  it('let day in through the portholes', () => {
+    const started = startHold();
+    const read = readLight(started);
+    expect(started.lamps.portholes).toHaveLength(2);
+    for (const { x, y } of started.lamps.portholes!) {
+      const inBeam = average(read, x - 30, y + 18, ALPHA);
+      // As far away on the other side
+      expect(inBeam).toBeLessThan(average(read, x + 18, y + 18, ALPHA) - 10);
+      expect(read({ x, y })[ALPHA]).toBe(0);
+    }
+  });
+
+  it('make tags only a little darker, and no controls', () => {
+    const started = startHold();
+    const read = readLight(started);
+    const { scene } = started;
+    for (const tag of Query.childrenByType(Tag, scene)) {
+      expect(read(middleOf(tag))[ALPHA]).toBeLessThan(40);
+    }
+    const [board] = Query.childrenByType(SolutionBoard, scene);
+    const menuButton = scene['uiManager']!['menuButton']!.parent as Node2D;
+    for (const control of [board, menuButton]) {
+      expect(read(middleOf(control))).toEqual([0, 0, 0, 0]);
+    }
+  });
+
+  it('sway slowly, a few pixels at most', () => {
+    const { game, lamps } = startHold();
+    const seen = lamps.lamps.map(({ x }) => ({ min: x, max: x, last: x }));
+    // Seven seconds, a bit more than once back and forth
+    for (let i = 0; i < 7 * 60; i += 1) {
+      game.step();
+      lamps.lamps.forEach(({ x }, k) => {
+        const one = seen[k];
+        expect(Math.abs(x - one.last)).toBeLessThan(0.1);
+        one.min = Math.min(one.min, x);
+        one.max = Math.max(one.max, x);
+        one.last = x;
+      });
+    }
+    const [upstairs, downstairs, standing, ...candles] = seen.map(
+      ({ min, max }) => max - min
+    );
+    expect(upstairs).toBeGreaterThan(3);
+    expect(upstairs).toBeLessThan(10);
+    expect(downstairs).toBeGreaterThan(0.5);
+    expect(downstairs).toBeLessThan(upstairs);
+    expect([standing, ...candles]).toEqual([0, 0, 0]);
+  });
+
+  it('hang elsewhere on upright phones', () => {
+    const { scene, lamps } = startHold();
+    const before = lamps.lamps.map(({ y }) => y);
+    scene['place'].adapt!('upright');
+    expect(lamps.lamps).toHaveLength(before.length);
+    // One is above the board, with the teacher
+    expect(Math.min(...lamps.lamps.map(({ y }) => y))).toBeLessThan(0);
+    expect(lamps.room.y).toBeLessThan(-6 * 32);
+    scene['place'].adapt!('computer');
+    expect(Math.min(...lamps.lamps.map(({ y }) => y))).toBeGreaterThan(0);
+  });
+
+  it('are another kind of light, and each kind is made once', () => {
+    const started = startHold(21);
+    const { light } = started;
+    const overlay = overlayOf({ light });
+    const sunny = new GameLevelScene('html', 1, { onNext: noop });
+    started.game.load(sunny, true);
+    light.enter(sunny);
+    started.game.step();
+    expect(isLit(started)).toBe(true);
+    expect(overlayOf({ light })).not.toBe(overlay);
+    expect(overlay!.canvas.isConnected).toBe(false);
+    started.enter(30);
+    expect(overlayOf({ light })).toBe(overlay);
+    expect(isLit(started)).toBe(true);
+  });
+
+  it('light the floor between the two like the platforms', () => {
+    const started = startHold();
+    const read = readMask(started);
+    const [platform] = Query.childrenByType(Platform, started.scene);
+    const inPlatform = platform.position.add(new Vector(40, 4));
+    expect(read(inPlatform)).toBe('255,0,0');
+    expect(read({ x: inPlatform.x, y: 11 * 32 + 4 })).toBe('255,0,0');
+  });
+
+  it('have a setting, too', () => {
+    const started = startHold();
+    openSettings(started);
+    press(started.scene, 'Off');
+    started.game.step(30);
+    expect(isLit(started)).toBe(false);
+    // The lanterns still hang there
+    expect(started.lamps.lamps).toHaveLength(5);
+  });
+});
+
+const SCREENS = {
+  computer: undefined,
+  sideways: [844, 390],
+  upright: [390, 844],
+};
+function useScreen(kind: keyof typeof SCREENS) {
+  const size = SCREENS[kind];
+  GlobalContext.set('deviceInfo', { isMobile: size !== undefined });
+  if (size) {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(size[0]);
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(size[1]);
+  }
+}
+
+/** All that the players see on their way */
+const PLACES = [
+  ['jetty', 'html', 9, 'sun'],
+  ['beach', 'html', 15, 'sun'],
+  ['cave', 'html', 25, 'lamps'],
+  ['lookout', 'html', 35, 'sun'],
+  ['temple', 'html', 45, 'sun'],
+  ['sandbanks', 'css', 5, 'sun'],
+  ['deck', 'css', 15, 'sun'],
+  ['hold', 'css', 25, 'lamps'],
+  ['gun-deck', 'css', 35, 'lamps'],
+  ['chamber', 'css', 45, 'lamps'],
+] as const;
+
+describe.each(PLACES)('The light of the %s', (name, mode, level, kind) => {
+  it('is drawn as designed', async () => {
+    const started = start(level, { mode });
+    expect(isLit(started)).toBe(true);
+    expect(started.scene.light!.kind).toBe(kind);
+    await expectGolden(getLitPicture(started), `game/level-${name}-light`);
+  });
+
+  it.each(['computer', 'sideways', 'upright'] as const)(
+    'is where one can see it: %s',
+    device => {
+      useScreen(device);
+      const started = start(level, { mode });
+      const { scene } = started;
+      const light = scene.light!;
+      const { x, y, width, height } = scene.focus;
+      const isInView = (at: { x: number; y: number }) =>
+        at.x > x && at.x < x + width && at.y > y && at.y < y + height;
+      if (light.kind === 'sun') {
+        const { sun } = light;
+        expect(isInView(sun)).toBe(true);
+        // No board, sign, platform or palm in front of its middle. A tag is
+        // fine, because players take it away.
+        expect(['0,0,0', '115,0,0', '255,255,0']).toContain(
+          readMask(started)(sun)
+        );
+        return;
+      }
+      const { lamps, portholes = [] } = light;
+      expect(lamps.length).toBeLessThanOrEqual(MAX_LAMPS);
+      expect(portholes.length).toBeLessThanOrEqual(MAX_PORTHOLES);
+      expect(lamps.filter(isInView).length).toBeGreaterThanOrEqual(3);
+    }
+  );
+
+  it('leaves the words as they are', () => {
+    const started = start(level, { mode });
+    const { scene } = started;
+    const read = readLight(started);
+    const [board] = Query.childrenByType(SolutionBoard, scene);
+    const menuButton = scene['uiManager']!['menuButton']!.parent as Node2D;
+    for (const control of [board, menuButton]) {
+      expect(read(middleOf(control))).toEqual([0, 0, 0, 0]);
+    }
+    for (const tag of Query.childrenByType(Tag, scene)) {
+      expect(read(middleOf(tag))[ALPHA]).toBeLessThan(40);
+    }
+  });
+});
+
+describe('The sun', () => {
+  const lightOf = (level: number) => {
+    const started = start(level);
+    const { x, y } = getSun(started.scene);
+    // High above it, where nothing else is
+    return average(readLight(started), x + 40, y - 110, ALPHA);
+  };
+
+  it('is lower in the temple, where the rest is darker', () => {
+    expect(lightOf(45)).toBeGreaterThan(lightOf(15) + 10);
+  });
+
+  it('does not shine on what is half see-through on a button', () => {
+    // The ship is behind it, and further back the sea
+    useScreen('upright');
+    const started = start(15, { mode: 'css' });
+    const button = started.scene['uiManager']!['menuButton']!.parent as Node2D;
+    const { x, y } = button.position;
+    const read = readLight(started);
+    // All around it
+    for (let i = -3; i < button.height + 3; i += 1) {
+      for (const left of [x - 1, x, x + 1, x + 2]) {
+        expect(read({ x: left, y: y + i })[RED]).toBeLessThan(80);
+      }
+    }
+  });
+});
+
 describe('The setting for the light', () => {
   it('is only in levels that have some', () => {
+    settings().playStyle = 'minimal';
     const started = start(11);
     openSettings(started);
     expect(findButton(started.scene, 'Off')).toBeUndefined();

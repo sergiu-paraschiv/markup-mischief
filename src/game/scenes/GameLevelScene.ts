@@ -9,6 +9,7 @@ import {
   MouseButtonAction,
   MouseInputEvent,
 } from '@engine/input';
+import type { PlaceLight } from '@game/light';
 import { LevelProgressionManager, type GameMode } from '@game/progression';
 import { getScreenKind, startsWithTouch, type Rect } from '@game/screen';
 import { DeviceSettings } from '@game/settings';
@@ -22,7 +23,7 @@ import { GameUIManager } from './level/GameUIManager';
 import { GUIDE_DEPTH } from './level/constants';
 import { getGuide, GUIDE_LINES } from './level/guideLines';
 import LevelGuide from './level/LevelGuide';
-import { createPlace, type LevelPlace, type PlaceLight } from './level/places';
+import { createPlace, type LevelPlace } from './level/places';
 import { Toy } from './level/places/toys';
 
 export interface LevelOptions {

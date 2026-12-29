@@ -2,6 +2,7 @@ import type { Scene, Vector } from '@engine/core';
 import type { Node2D } from '@engine/elements';
 import type { StaticBody } from '@engine/physics';
 import type { PlatformLook } from '@game/entities';
+import type { PlaceLight } from '@game/light';
 import type { Rect, ScreenKind } from '@game/screen';
 import type { GuideSpot } from '../LevelGuide';
 import type { PlatformConfig } from '../LevelData';
@@ -42,16 +43,6 @@ export interface Arrangement {
   guide?: GuideSpot;
 }
 
-/** Where the light comes from, and what it falls on besides who plays */
-export interface PlaceLight {
-  /** Its middle, in pixels of the scene */
-  sun: { x: number; y: number };
-  /** Water that is so near that one can see into it */
-  pool: Rect;
-  /** Pictures that stand still, and things that move */
-  solid: Node2D[];
-}
-
 /** The scenery of a level, and how everything in it is arranged */
 export interface LevelPlace {
   html: PlatformConfig;
@@ -76,7 +67,7 @@ export interface LevelPlace {
   /** What holds the board. It moves with it, and is behind the ground. */
   holder?: Node2D;
   arrangements: Record<ScreenKind, Arrangement>;
-  /** Without it there is no light, see LevelLight */
+  /** Without it there is no light, see GameLight */
   light?: PlaceLight;
 }
 

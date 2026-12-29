@@ -1,5 +1,6 @@
 import { GlobalContext, Scene, Vector } from '@engine/core';
 import type { Node2D } from '@engine/elements';
+import type { LitPlace } from '@game/light';
 import { focusOnCenter, type Rect } from '@game/screen';
 import { FixedSizeLayoutFlex } from '@gui';
 import type { Island, Place } from './menu/island';
@@ -47,6 +48,11 @@ export default class SignScene extends Scene {
     if (this.island) {
       this.island.visibleArea = area;
     }
+  }
+
+  /** The island, if the sign is there and it has some light */
+  get litPlace(): LitPlace | undefined {
+    return this.island;
   }
 
   /** What has to be visible */

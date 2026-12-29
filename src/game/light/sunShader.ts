@@ -1,35 +1,30 @@
-import { SUN_RADIUS } from '../scenes/menu/island/Sky';
+import type { Rect } from '@game/screen';
+import { HORIZON, SUN_RADIUS } from '../scenes/menu/island/Sky';
+import { SHADER_START, type Uniforms } from './shaderParts';
+import type { SunLight } from './types';
 
 const float = (value: number) => value.toFixed(1);
 
-/**
- * Draws only what the light adds, and a little shade where it is not, never the
- * picture itself. One pixel of it is one pixel of the art. What the colours of
- * its picture mean is in LightMask.ts.
- */
-export const LIGHT_SHADER = `
-precision highp float;
-
-uniform sampler2D picture;
-uniform vec2 size;
-/** The upper left corner of what can be seen. All positions are in the scene. */
-uniform vec2 origin;
+/** A sun over the sea, and a little shade where its light is not */
+export const SUN_SHADER = `
+${SHADER_START}
 uniform vec2 sun;
-uniform float time;
 uniform float horizon;
+/** Where the sea ends */
+uniform float bottom;
 /** Left, top, right, bottom of the water in front */
 uniform vec4 pool;
-/** From 0, nothing at all, to 1 */
-uniform float strength;
+/** Nothing changes in there */
+uniform vec4 indoors[2];
+/** The colour of its light, and how dark the rest is */
+uniform vec4 mood;
 
-const vec3 SUN = vec3(1.0, 0.84, 0.52);
 const vec3 SHADE = vec3(0.23, 0.16, 0.33);
 /** Its edge is half a pixel further in */
 const float RADIUS = ${float(SUN_RADIUS)};
 /** How often it looks for clouds on the way to the sun */
 const int STEPS = 14;
 
-vec4 look(vec2 p) { return texture2D(picture, (p - origin) / size); }
 /** Only clouds stop light. Things have no shadows, see docs/level-layouts.md. */
 float cloud(vec2 p) {
   float red = look(p).r;
@@ -39,12 +34,6 @@ float hash(vec2 p) {
   p = fract(p * vec2(0.1031, 0.1130));
   p += dot(p, p.yx + 33.33);
   return fract((p.x + p.y) * p.x * 7.13);
-}
-/** The usual pattern to make steps between colours look finer, 0 to 1 */
-float bayer2(vec2 a) { a = floor(a); return fract(a.x / 2.0 + a.y * a.y * 0.75); }
-float bayer(vec2 a) { return bayer2(a * 0.5) * 0.25 + bayer2(a); }
-float steps(float value, float count, vec2 p) {
-  return floor(value * count + bayer(p)) / count;
 }
 
 float noise(vec2 p) {
@@ -75,10 +64,15 @@ float slowGlint(vec2 p, float size) {
   return bright * step(away.y, 0.4) * step(away.x, size * (0.3 + 0.7 * bright));
 }
 
+bool isIn(vec2 p, vec4 rect) {
+  return p.x > rect.x && p.x < rect.z && p.y > rect.y && p.y < rect.w;
+}
+
 void main() {
-  vec2 p = floor(vec2(gl_FragCoord.x, size.y - gl_FragCoord.y)) + 0.5 + origin;
+  vec3 sunlight = mood.rgb;
+  vec2 p = getPlace();
   vec4 here = look(p);
-  if (here.b > 0.5) { gl_FragColor = vec4(0.0); return; }
+  if (isIn(p, indoors[0]) || isIn(p, indoors[1]) || here.b > 0.1) { gl_FragColor = vec4(0.0); return; }
   bool isTag = here.g > 0.5;
   bool isThing = here.r > 0.7;
   vec2 way = sun - p;
@@ -95,12 +89,12 @@ void main() {
                        look(p + vec2(0.0, sign(dir.y))).r);
     vec4 next = look(p + dir * 2.0 / max(abs(dir.x), abs(dir.y)));
     float edge = step(0.7, inside) * (1.0 - step(0.5, max(next.r, next.b)));
-    light += SUN * edge * (isTag ? 0.22 : 0.4);
-    if (!isTag) light += SUN * steps(reach, 14.0, p) * 0.08;
+    light += sunlight * edge * (isTag ? 0.22 : 0.4);
+    if (!isTag) light += sunlight * steps(reach, 14.0, p) * 0.08;
   } else {
     // Everything gets darker, so that there is room for the light
     bool isSun = far < RADIUS - 0.5 && here.r < 0.1;
-    shade += isSun ? 0.0 : 0.13;
+    shade += isSun ? 0.0 : mood.a;
     float open = 0.75;
     if (p.y < horizon) {
       // Beams between the clouds. On the sea they would only be stripes.
@@ -111,15 +105,14 @@ void main() {
       }
       open /= float(STEPS);
     }
-    light += SUN * steps(open * open * reach, 14.0, p) * 0.34;
-    // Around the sun
-    float glow = smoothstep(64.0, RADIUS, far) * step(RADIUS - 0.5, far)
-      * (1.0 - here.r);
-    light += SUN * steps(glow * glow, 5.0, p) * 0.34;
+    light += sunlight * steps(open * open * reach, 14.0, p) * 0.34;
+    // Around the sun, and on a cloud in front of it
+    float glow = isSun ? 0.0 : smoothstep(64.0, RADIUS, far) * (1.0 - here.r);
+    light += sunlight * steps(glow * glow, 5.0, p) * 0.34;
   }
 
-  bool isPool = p.x > pool.x && p.x < pool.z && p.y > pool.y && p.y < pool.w;
-  if (!isThing && !isPool && p.y > horizon && p.y < pool.w) {
+  bool isPool = isIn(p, pool);
+  if (!isThing && !isPool && p.y > horizon && p.y < bottom) {
     float down = p.y - horizon;
     // Waves are longer and slower to pass the nearer they are
     float row = floor(down / (1.0 + step(20.0, down) + step(70.0, down)));
@@ -134,10 +127,10 @@ void main() {
     float path = exp(-middle * middle);
     // Beside it there are only a few slow glints: more would distract
     float near = smoothstep(0.04, 0.25, path);
-    light += vec3(1.0, 0.92, 0.7) * step(1.0 - path * 0.62, glint)
+    light += mix(vec3(1.0), sunlight, 0.5) * step(1.0 - path * 0.62, glint)
       * (0.3 + 0.4 * path) * near;
-    light += SUN * steps(path, 6.0, p) * 0.16;
-    light += vec3(1.0, 0.94, 0.8) * slowGlint(vec2(p.x, down), 3.0 + down * 0.04)
+    light += sunlight * steps(path, 6.0, p) * 0.16;
+    light += mix(vec3(1.0), sunlight, 0.4) * slowGlint(vec2(p.x, down), 3.0 + down * 0.04)
       * 0.42 * (1.0 - near);
     float swell = noise(vec2(p.x / (24.0 + down), row * 0.35 - time * 0.35));
     shade += step(0.62, swell) * 0.07 * near;
@@ -154,9 +147,32 @@ void main() {
 
   shade = clamp(shade, 0.0, 0.6);
   // None gets deep into the ground, which goes on below the scenery
-  float deep = steps(smoothstep(8.0, 48.0, p.y - pool.w), 8.0, p);
-  // Light is added, shade covers: both at once, as the page puts this on top
-  gl_FragColor = vec4(SHADE * shade + light * (1.0 - shade), shade)
-    * strength * (1.0 - min(deep, 1.0));
+  float deep = steps(smoothstep(8.0, 48.0, p.y - bottom), 8.0, p);
+  gl_FragColor = mixed(light, SHADE, shade) * (1.0 - min(deep, 1.0));
 }
 `;
+
+const MOODS = {
+  day: [1, 0.84, 0.52, 0.13],
+  dusk: [1, 0.55, 0.36, 0.2],
+};
+const NOWHERE = { x: 0, y: 0, width: 0, height: 0 };
+const toCorners = ({ x, y, width, height }: Rect) => [
+  x,
+  y,
+  x + width,
+  y + height,
+];
+
+export function getSunUniforms(light: SunLight): Uniforms {
+  const { sun, bottom, time = 'day', pool, indoors = [] } = light;
+  return {
+    sun: [sun.x, sun.y],
+    horizon: HORIZON,
+    bottom,
+    pool: toCorners(pool ?? NOWHERE),
+    'indoors[0]': toCorners(indoors[0] ?? NOWHERE),
+    'indoors[1]': toCorners(indoors[1] ?? NOWHERE),
+    mood: MOODS[time],
+  };
+}

@@ -1,6 +1,7 @@
 import { Vector, type Scene } from '@engine/core';
 import { Node2D } from '@engine/elements';
 import { Platform } from '@game/entities';
+import type { SunLight } from '@game/light';
 import {
   animation,
   MERCHANT,
@@ -10,7 +11,7 @@ import {
 } from '../../menu/island/pieces';
 import type { TileTest } from '../../menu/island/terrain';
 import type { PlatformConfig } from '../LevelData';
-import type { Arrangement, LevelPlace, PlaceLight } from './LevelPlace';
+import type { Arrangement, LevelPlace } from './LevelPlace';
 import { createGlitter, createGulls, createShimmer } from './life';
 import {
   area,
@@ -69,7 +70,7 @@ function createWater(): Node2D[] {
 
 function createScenery(holder: Node2D): {
   scenery: Node2D;
-  light: PlaceLight;
+  light: SunLight;
 } {
   const ground = JETTY.y * TILE;
   const back = layer([
@@ -94,8 +95,10 @@ function createScenery(holder: Node2D): {
     ...createShimmer(WATER, 5.5, 9, 12),
     ...front,
   ]);
-  const light = {
+  const light: SunLight = {
+    kind: 'sun',
     sun: SUN,
+    bottom: (SEA_BED + 1) * TILE,
     pool: area(1, WATER, 14, SEA_BED + 1 - WATER),
     solid: [...back, holder, ...front],
   };

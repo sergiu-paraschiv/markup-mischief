@@ -4,20 +4,27 @@ import { createPlatformPicture } from '@game/entities';
 import { TILE } from '../../menu/island/pieces';
 import type { TileTest } from '../../menu/island/terrain';
 import type { PlatformConfig } from '../LevelData';
+import { Lantern } from './lantern';
 import type { Arrangement, LevelPlace } from './LevelPlace';
 import { createDust, createSwingingChains } from './life';
 import {
   area,
+  type At,
   candle,
+  candleLamp,
   createBoardChains,
   createGround,
   createPorthole,
+  createRoomLight,
   createShipWall,
   createVariants,
   createWallsOfFloors,
   layer,
+  type LitRoom,
   onTopOf,
+  portholeLight,
   scaled,
+  SCENERY,
   spot,
 } from './parts';
 import { ToyDoor } from './toys';
@@ -52,36 +59,75 @@ const isRoomWide: TileTest = (x, y) =>
 /** The board is above the platforms */
 const UPRIGHT_BOARD = [4.2, -3] as const;
 const UPRIGHT_CEILING = -6;
+const WIDTH = SCENERY.right - SCENERY.left;
 const isRoomUpright: TileTest = (x, y) =>
   y >= UPRIGHT_CEILING && y < ROOM.css && x >= ROOM.left && x < ROOM.right;
+
+/** On each floor there is one of each */
+const PORTHOLES: At[] = [
+  [9.4, 7.5],
+  [9.4, 12.6],
+];
+const CANDLES: At[] = [
+  [3.5, 8.6],
+  [3.5, 13.6],
+];
+
+/** Hangs downstairs, below the floor of the others */
+const createLowLantern = () => Lantern.hanging(6.4, ROOM.html + 0.2, 0.2);
+const createWideLanterns = () => [
+  Lantern.hanging(11.4, ROOM.ceiling, 1.7),
+  createLowLantern(),
+  // Next to the teacher
+  Lantern.standing(15.6, ROOM.css),
+];
+const createUprightLanterns = () => [
+  // Its chain starts behind the board
+  Lantern.hanging(11.4, 4.4, 1.4),
+  createLowLantern(),
+  Lantern.hanging(3.2, UPRIGHT_CEILING, 2),
+];
+
+/** Between the two. It looks like a platform, but nobody drops through it. */
+function createFloor(): Node2D {
+  const width = (ROOM.right - ROOM.left) * TILE;
+  const floor = createPlatformPicture(width, 'beam');
+  floor.position = scaled(ROOM.left, ROOM.html).sub(new Vector(0, 1));
+  return floor;
+}
 
 function createScenery(
   isRoom: TileTest,
   board: readonly [x: number, y: number],
   ceiling: number,
+  lanterns: Lantern[],
   chains: Parameters<typeof createSwingingChains>[1][]
-): Node2D {
-  const width = (ROOM.right - ROOM.left) * TILE;
-  const floor = createPlatformPicture(width, 'beam');
-  floor.position = scaled(ROOM.left, ROOM.html).sub(new Vector(0, 1));
-  return new Node2D(undefined, [
+): Omit<LitRoom, 'solid'> {
+  const scenery = new Node2D(undefined, [
     ...layer([
       ...createShipWall(isRoom),
       ...createGround(isRoom, () => true),
       ...createBoardChains(PAGE, board, ceiling),
       ...createSwingingChains(ceiling, ...chains),
-      ...createPorthole(9.4, 7.5),
-      ...createPorthole(9.4, 12.6),
+      ...PORTHOLES.flatMap(at => createPorthole(...at)),
       // One on each floor
       new ToyDoor(13.5, ROOM.html),
       new ToyDoor(13.5, ROOM.css),
-      createDust(9.4, 7.5),
-      createDust(9.4, 12.6),
-      ...candle(3.5, 8.6),
-      ...candle(3.5, 13.6),
+      ...PORTHOLES.map(at => createDust(...at)),
+      ...CANDLES.flatMap(at => candle(...at)),
     ]),
-    floor,
+    ...lanterns,
   ]);
+  // The planks around the room get dark, too
+  const top = ceiling === ROOM.ceiling ? ceiling - 0.6 : ceiling - 3;
+  return {
+    scenery,
+    getLamps: () => [
+      ...lanterns.map(({ lamp }) => lamp),
+      ...CANDLES.map(at => candleLamp(...at)),
+    ],
+    room: area(SCENERY.left, top, WIDTH, ROOM.css + 0.2 - top),
+  };
 }
 
 const WIDE_FOCUS = area(2.4, 3.8, 23.4, 13.9);
@@ -106,19 +152,38 @@ const UPRIGHT_SKY = 1.1;
 
 /** Below deck: the two are on different floors, and nobody can leave theirs */
 export function createHold(): LevelPlace {
-  const { scenery, adapt } = createVariants(
-    () =>
-      createScenery(isRoomWide, WIDE_BOARD, ROOM.ceiling, [
-        [5.6, 'Big'],
-        [6.3, 'Small'],
-        [13.4, 'Small'],
-      ]),
-    () =>
-      createScenery(isRoomUpright, UPRIGHT_BOARD, UPRIGHT_CEILING, [
-        [3.6, 'Small'],
-        [14.4, 'Big'],
-      ])
+  const floor = createFloor();
+  const solid = [floor];
+  const variants = createVariants<LitRoom>(
+    () => ({
+      ...createScenery(
+        isRoomWide,
+        WIDE_BOARD,
+        ROOM.ceiling,
+        createWideLanterns(),
+        [
+          [5.6, 'Big'],
+          [6.3, 'Small'],
+          [13.4, 'Small'],
+        ]
+      ),
+      solid,
+    }),
+    () => ({
+      ...createScenery(
+        isRoomUpright,
+        UPRIGHT_BOARD,
+        UPRIGHT_CEILING,
+        createUprightLanterns(),
+        [
+          [3.6, 'Small'],
+          [14.4, 'Big'],
+        ]
+      ),
+      solid,
+    })
   );
+  const { scenery, adapt } = variants;
   return {
     html: createPlatforms(ROOM.html),
     css: createPlatforms(ROOM.css),
@@ -131,9 +196,13 @@ export function createHold(): LevelPlace {
       },
     ],
     page: PAGE,
+    light: createRoomLight(variants, {
+      portholes: PORTHOLES.map(at => portholeLight(...at)),
+    }),
     adapt,
     build: (scene: Scene) => {
       scene.addChild(scenery);
+      scene.addChild(floor);
       createWallsOfFloors(ROOM).forEach(wall => scene.addChild(wall));
     },
     arrangements: {

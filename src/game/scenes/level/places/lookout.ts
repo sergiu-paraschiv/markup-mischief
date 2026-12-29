@@ -15,6 +15,7 @@ import {
   createSky,
   createVariants,
   layer,
+  type Lit,
   onTopOf,
   post,
   scaled,
@@ -45,6 +46,9 @@ const PLATFORMS: PlatformConfig = {
   },
   playerStartGrid: { x: 4, y: 0 },
 };
+
+/** On the left of the platforms, high over the sea */
+const SUN = { x: 158, y: 222 };
 
 const PAGE = new Vector(300, 200);
 /** How wide the board is, with its frame */
@@ -101,32 +105,34 @@ function createScenery(
   board: Vector,
   gulls: number,
   mast = LOOKOUT.y * TILE
-): Node2D {
+): Lit {
   const { y } = LOOKOUT;
   const ground = y * TILE;
   const bridge = createPlatformPicture(3.5 * TILE, 'beam');
   bridge.position = new Vector((gorge - 0.25) * TILE, ground - 1);
   const top = Math.ceil(board.y / TILE) + 1;
   const left = board.x / TILE;
-  return new Node2D(undefined, [
-    createSky(SEA_BED + 1),
+  const front = layer([
+    ...palm('back', -1, ground, 3, 0.3),
+    ...post((MAST.x + MAST.center) / TILE - 0.22, Math.floor(mast / TILE), y),
+    ...post(left + 0.5, top, y),
+    ...post(left + BOARD_WIDTH - 1.1, top, y),
+    ...createGround(createAirTest(gorge)),
+    ...palm('front', 1, ground, 4, 0.4),
+    ...palm('front', 25.2, ground, 3, 0.35),
+    piece('strongBarrel', 16.4 * TILE, ground),
+    new ToyCannon(17.9, y, SHOT),
+    piece('crate', 19.6 * TILE, ground),
+    new ToyFlag(new Vector(Math.floor(MAST.x), mast - MAST.height), y),
+  ]);
+  const scenery = new Node2D(undefined, [
+    createSky(SEA_BED + 1, SUN),
     ...createGlitter(),
     createGulls(gulls),
-    ...layer([
-      ...palm('back', -1, ground, 3, 0.3),
-      ...post((MAST.x + MAST.center) / TILE - 0.22, Math.floor(mast / TILE), y),
-      ...post(left + 0.5, top, y),
-      ...post(left + BOARD_WIDTH - 1.1, top, y),
-      ...createGround(createAirTest(gorge)),
-      ...palm('front', 1, ground, 4, 0.4),
-      ...palm('front', 25.2, ground, 3, 0.35),
-      piece('strongBarrel', 16.4 * TILE, ground),
-      new ToyCannon(17.9, y, SHOT),
-      piece('crate', 19.6 * TILE, ground),
-      new ToyFlag(new Vector(Math.floor(MAST.x), mast - MAST.height), y),
-    ]),
+    ...front,
     bridge,
   ]);
+  return { scenery, solid: [...front, bridge] };
 }
 
 const WIDE_FOCUS = area(3, 1.6, 21.3, 11.2);
@@ -150,7 +156,7 @@ const UPRIGHT_SKY = 1.15;
 
 /** High above the sea. The board is wide, for lines from side to side. */
 export function createLookout(): LevelPlace {
-  const { scenery, adapt } = createVariants(
+  const variants = createVariants(
     () =>
       createScenery(
         8,
@@ -162,7 +168,16 @@ export function createLookout(): LevelPlace {
     () => createScenery(11, UPRIGHT_BOARD, 5)
   );
   const cover = createRim();
+  const { scenery, adapt } = variants;
   return {
+    light: {
+      kind: 'sun',
+      sun: SUN,
+      bottom: SEA_BED * TILE,
+      get solid() {
+        return variants.current.solid;
+      },
+    },
     html: PLATFORMS,
     page: PAGE,
     adapt,

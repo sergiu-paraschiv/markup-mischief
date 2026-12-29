@@ -115,9 +115,13 @@ export class GameMenus {
   private island: Island | undefined;
   private speedCheck = this.createSpeedCheck();
 
-  /** @param load Shows a scene. Only levels need physics. */
+  /**
+   * @param load Shows a scene. Only levels need physics.
+   * @param canHaveLight Whether this computer can show it, on the island
+   */
   constructor(
-    private readonly load: (scene: Scene, enablePhysics?: boolean) => void
+    private readonly load: (scene: Scene, enablePhysics?: boolean) => void,
+    private readonly canHaveLight = () => false
   ) {}
 
   /** Finds out who is here and what the server allows, and shows the start */
@@ -182,9 +186,15 @@ export class GameMenus {
 
   private createIsland(): Island {
     const island = new Island(place => this.visit(place));
-    island.on(TickEvent, ({ currentTime }) =>
-      this.speedCheck.onFrame(currentTime)
-    );
+    island.on(TickEvent, ({ currentTime }) => {
+      // Only the light may be slow. It has its own check, and when that turns
+      // it off, the island is measured without it.
+      if (this.canHaveLight() && DeviceSettings.getInstance().hasLight) {
+        this.speedCheck.pause();
+      } else {
+        this.speedCheck.onFrame(currentTime);
+      }
+    });
     return island;
   }
 
@@ -511,6 +521,7 @@ export class GameMenus {
     const { items, second } = createSettings({
       isNarrow: isUprightPhone(),
       isPlayStyleFocused,
+      hasLight: this.hasScenery && this.canHaveLight(),
       onPlayStyleChange: () => {
         // Whoever asks for the island gets it, even if it was slow before
         DeviceSettings.getInstance().isSceneryTooSlow = false;

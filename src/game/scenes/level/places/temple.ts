@@ -15,6 +15,7 @@ import {
   createSky,
   createVariants,
   layer,
+  type Lit,
   onTopOf,
   post,
   scaled,
@@ -49,6 +50,8 @@ const PAGE = new Vector(300, 260);
 /** How wide the board is, with its frame */
 const BOARD_WIDTH = (PAGE.width + 8) / TILE;
 
+/** Low between the two highest platforms */
+const SUN = { x: 184, y: 338 };
 const DUSK = 'rgba(92, 40, 74, 0.34)';
 
 /** Two pillars, the left one with steps */
@@ -58,29 +61,31 @@ const isAir: TileTest = (x, y) => {
 };
 
 /** @param board The upper left corner of the board */
-function createScenery(board: Vector, isWide: boolean): Node2D {
+function createScenery(board: Vector, isWide: boolean): Lit {
   const top = Math.ceil(board.y / TILE) + 1;
   const left = board.x / TILE;
   const face = new ToyFace(2.5, PILLARS);
-  return new Node2D(undefined, [
-    createSky(TEMPLE.y + 1),
+  const front = layer([
+    ...palm('back', 0.4, 14 * TILE, 3, 0.3),
+    ...palm('back', 24.6, TEMPLE.y * TILE, 4, 0.25),
+    ...(isWide
+      ? [createMast(8, 8.7, TEMPLE.y), new ToyEagle(8, 8.8, PILLARS)]
+      : []),
+    ...post(left + 0.5, top, TEMPLE.y),
+    ...post(left + BOARD_WIDTH - 1.1, top, TEMPLE.y),
+    ...createGround(isAir),
+    face,
+    // On wide screens the captain stands there
+    ...(isWide ? [] : [new ToyTube(13.5, PILLARS, face)]),
+  ]);
+  const scenery = new Node2D(undefined, [
+    createSky(TEMPLE.y + 1, SUN),
     ...createGlitter(),
     createLight(DUSK),
-    ...layer([
-      ...palm('back', 0.4, 14 * TILE, 3, 0.3),
-      ...palm('back', 24.6, TEMPLE.y * TILE, 4, 0.25),
-      ...(isWide
-        ? [createMast(8, 8.7, TEMPLE.y), new ToyEagle(8, 8.8, PILLARS)]
-        : []),
-      ...post(left + 0.5, top, TEMPLE.y),
-      ...post(left + BOARD_WIDTH - 1.1, top, TEMPLE.y),
-      ...createGround(isAir),
-      face,
-      // On wide screens the captain stands there
-      ...(isWide ? [] : [new ToyTube(13.5, PILLARS, face)]),
-      createFireflies(-2, 28, TEMPLE.y),
-    ]),
+    ...front,
+    createFireflies(-2, 28, TEMPLE.y),
   ]);
+  return { scenery, solid: front };
 }
 
 const WIDE_FOCUS = area(1.8, 6.5, 22.4, 11.4);
@@ -106,12 +111,22 @@ const UPRIGHT_SKY = 1.1;
 
 /** The last piece of the map is here: long rows for long levels, at dusk */
 export function createTemple(): LevelPlace {
-  const { scenery, adapt } = createVariants(
+  const variants = createVariants(
     () => createScenery(WIDE.board, true),
     // The board is where the head of the totem pole would be
     () => createScenery(UPRIGHT_BOARD, false)
   );
+  const { scenery, adapt } = variants;
   return {
+    light: {
+      kind: 'sun',
+      sun: SUN,
+      time: 'dusk',
+      bottom: (TEMPLE.y + 1) * TILE,
+      get solid() {
+        return variants.current.solid;
+      },
+    },
     html: PLATFORMS,
     platformLook: 'beam',
     page: PAGE,

@@ -285,7 +285,7 @@ describe('The scenery', () => {
   /** Without merging what stands still */
   const takeApart = () => {
     vi.spyOn(SpriteMash.prototype, 'mergeStaticSprites').mockReturnThis();
-    const scenery = createScenery('computer');
+    const { scenery } = createScenery('computer');
     return {
       still: Query.childrenByType(Sprite, scenery),
       moving: Query.childrenByType(AnimatedSprite, scenery),
@@ -1261,7 +1261,7 @@ describe('Clouds and ships', () => {
 
   it('are behind one single big picture', () => {
     for (const kind of ['computer', 'sideways', 'upright'] as const) {
-      const [sky, mash] = createScenery(kind).children;
+      const [sky, mash] = createScenery(kind).scenery.children;
       expect(sky).toBeInstanceOf(Sky);
       const big = mash.children
         .flatMap(layer => layer.children)
@@ -1474,7 +1474,7 @@ describe('On a slow computer', () => {
     const before = button.getBoundingClientRect();
 
     beSlow(page);
-    expect(page.island!['scenery']!.parent).toBeUndefined();
+    expect(page.island!['outdoors']!.scenery.parent).toBeUndefined();
     expect(page.find('Continue - HTML level 23')).toBe(button);
     expect(document.activeElement).toBe(button);
     expect(button.getBoundingClientRect()).toEqual(before);

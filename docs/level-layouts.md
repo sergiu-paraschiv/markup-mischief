@@ -59,36 +59,47 @@ Tags are 1.5 times as big on phones, see `tagSize.ts`. They can't be bigger: a h
 
 Everything here is behind the tags, and small, slow or rare, so that it doesn't distract. Most of it is in `life.ts`. Minimal mode has none of it.
 
-| Place                                  | What moves there                                                   |
-| -------------------------------------- | ------------------------------------------------------------------ |
-| All places with a view                 | Clouds, ships on the horizon, light on the sea                     |
-| Jetty, beach, lookout, sandbanks, deck | Gulls                                                              |
-| Jetty, sandbanks                       | Waves, and light in the near water                                 |
-| Beach, cave                            | A shell opens now and then                                         |
-| Cave                                   | Water drips from the ceiling, and diamonds turn                    |
-| Temple                                 | Fireflies                                                          |
-| Deck                                   | The ship sails: the light on the sea passes by, and the helm turns |
-| Hold, gun deck                         | Chains swing, and dust floats in the light of the portholes        |
-| Treasure chamber                       | Gold sparkles, and water drips                                     |
+| Place                                  | What moves there                                                                            |
+| -------------------------------------- | ------------------------------------------------------------------------------------------- |
+| All places with a view                 | Clouds, ships on the horizon, light on the sea                                              |
+| Jetty, beach, lookout, sandbanks, deck | Gulls                                                                                       |
+| Jetty, sandbanks                       | Waves, and light in the near water                                                          |
+| Beach, cave                            | A shell opens now and then                                                                  |
+| Cave                                   | Water drips from the ceiling, and diamonds turn                                             |
+| Temple                                 | Fireflies                                                                                   |
+| Deck                                   | The ship sails: the light on the sea passes by, and the helm turns                          |
+| Hold, gun deck                         | Chains swing, and dust floats in the light of the portholes. Lanterns sway on their chains. |
+| Treasure chamber                       | Gold sparkles, and water drips                                                              |
 
 It costs less than 0.1 ms per frame, and a WebKit from January 2021 shows as many frames as before.
 
 ## Light
 
-So far only on the jetty: a sun behind the clouds, beams between the clouds, bright edges on what looks at the sun, a path of glitter below it and livelier near water. It is all in `src/game/light`.
+All ten places and the island behind the menus have it, but not minimal mode. It is all in `src/game/light`.
 
-![The jetty with its light](level-layouts/jetty-light.png)
+**Places with a view** have a sun behind the clouds, beams between the clouds, bright edges on what looks at the sun, and a path of glitter below it. The jetty and the sandbanks also have livelier near water. In the temple it is dusk: the sun is pink, and the rest is darker.
 
-- The game draws itself as always. `LevelLight` puts a see-through canvas over it, which the graphics card draws (`ShaderOverlay`). One of its pixels is one pixel of the art. It is WebGL 1, because Safari 14 has no other.
-- `LightMask` makes a small picture of what is where, and only that goes to the graphics card. `shader.ts` draws what the light adds.
+**Rooms and caves** are dark, with warm light around lanterns and candles. In the ship, day falls in through the portholes. The hanging lanterns sway a few pixels, back and forth in 6 seconds, and their light moves with them. The two caves are brighter than the ship, and their light is warmer.
+
+![All ten places with their light](level-layouts/light.png)
+
+**On the island** the sun shines on the jetty, the beach and the hill, and the ship below has windows, candles and lanterns. The sun moves along when one walks to another sign, so that it is always next to it. On the way down into the ship, both kinds of light can be seen at once.
+
+![The menus with their light](level-layouts/light-menus.png)
+
+- The game draws itself as always. `GameLight` puts a see-through canvas over it, which the graphics card draws (`ShaderOverlay`). One of its pixels is one pixel of the art. It is WebGL 1, because Safari 14 has no other.
+- `LightMask` makes a small picture of what is where, and only that goes to the graphics card. A shader draws what the light adds: `sunShader.ts` or `lampShader.ts`. What both need is in `shaderParts.ts`.
 - Nothing casts a shadow. That was tried and looked wrong: the sea is far behind everything, and even dust had one.
 - Away from the sun the sea has only a few glints. Each comes and goes slowly in its place. Many quick ones looked like lines that dance about.
 - Dust and small bubbles get no light, and dark outlines stay dark: the bright edge is right behind them.
-- No light falls on the solution board, the buttons, balloons and menus, and only a bright edge on the tags, so everything is as easy to read as before.
-- Without a graphics card the level only has the sun, which is part of `Sky`.
-- Where most frames take longer than 1/45 of a second for four seconds, the light goes off by itself. The game remembers that for a week.
-- "Light" in the settings of a level switches it. Who turns it on keeps it, however slow it is. The setting is only there where it does something.
-- Another place gets light with `light` in its `LevelPlace`: where the sun is, what it falls on, and where the near water is. The shader only knows places with a sun and a sea so far.
+- No light falls on the solution board, the buttons, balloons, signs and menus, and only a bright edge on the tags, so everything is as easy to read as before. In a dark room the tags get a little darker, but much less than the wall behind them.
+- Without a graphics card there are only the suns, which are part of `Sky`, and the lanterns: everything is as bright as ever.
+- Where most frames take longer than 1/45 of a second for four seconds, the light goes off by itself. The game remembers that for a week. Levels and menus are measured apart, but it goes off in both. As long as there is light, the island itself is not measured, because the light could be what is slow.
+- On the island the light stands still, like the clouds and the ships, for players whose computer is set to show less motion.
+- "Light" switches it, in the settings of a level and of the main menu. Who turns it on keeps it, however slow it is. The setting is only there where it does something.
+- A place gets light with `light` in its `LevelPlace`. There are two kinds, see `types.ts`. `sun` needs a sky: where the sun is, what it falls on, where the sea ends, and where the near water is. `lamps` is for dark rooms: up to eight lamps, four portholes, and where the room ends. `createRoomLight()` in `parts.ts` makes it from the lamps on each screen. `lantern.ts` has the lanterns, which the art doesn't.
+- The sun has to be in a free piece of sky on every screen, not behind the board or a rock. A test checks that for the levels.
+- Other scenes can have light too: `getLitPlace()` in `LitScene.ts` tells what is in them. The island does it with `litThings`.
 
 How fast it is, and a page to try it without the menus: see the [prototype](../prototypes/light/README.md).
 

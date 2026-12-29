@@ -6,21 +6,28 @@ import { piece, TILE } from '../../menu/island/pieces';
 import type { TileTest } from '../../menu/island/terrain';
 import type { PlatformConfig } from '../LevelData';
 import { makeEdgeWall } from '../walls';
+import type { Lamp } from '@game/light';
+import { Lantern } from './lantern';
 import type { Arrangement, LevelPlace } from './LevelPlace';
 import { createDrip, createSparkle } from './life';
 import {
   area,
+  type At,
   candle,
+  candleLamp,
   CAVE_COLOR,
   chain,
   createBoardChains,
   createCaveRock,
   createEdges,
+  createRoomLight,
   createVariants,
   FLOOR_HEIGHT,
   layer,
+  type LitRoom,
   onTopOf,
   scaled,
+  SCENERY,
   spot,
   treasure,
 } from './parts';
@@ -87,22 +94,48 @@ const createGold = (x: number, y: number) => {
 /** For the teacher, high above the platforms. The chains hold it. */
 const LEDGE = { x: 3, y: 6.6, width: 2.1 };
 
-function createWideScenery(): Node2D {
-  return new Node2D(undefined, [
+/** Nothing burns there, but gold shines */
+const skullLamp = (x: number, y: number): Lamp => ({
+  x: Math.round(x * TILE),
+  y: Math.round(y * TILE) - 8,
+  reach: 90,
+  brightness: 0.6,
+});
+const SWING = 0.4;
+const CANDLE_REACH = 150;
+
+/** @param bottom In tiles, too */
+const createRoom = (top: number, bottom: number) =>
+  area(SCENERY.left, top, SCENERY.right - SCENERY.left, bottom - top);
+
+function createWideScenery(): LitRoom {
+  const skull = [SKULL.x + 0.5, SKULL.y] as const;
+  const things = [
+    treasure('Golden Skull', ...skull),
+    new ToyChest(7, FLOOR, true, 5),
+    createGold(9.6, FLOOR),
+    treasure('Red Potion', 11.6, FLOOR),
+    treasure('Green Bottle', 17.4, FLOOR),
+    new ToyChest(19.6, FLOOR, true, 7),
+    createGold(22.3, FLOOR),
+  ];
+  const candles: At[] = [
+    [10.6, 13.4],
+    [18.4, 13.4],
+  ];
+  const lanterns = [
+    Lantern.hanging(7, 4, 2.6, SWING),
+    Lantern.hanging(23, 4, 1.9, SWING),
+  ];
+  const ledge = createBeam(LEDGE.x, LEDGE.y, LEDGE.width);
+  const scenery = new Node2D(undefined, [
     ...layer(
       [
         ...createCaveRock(isAirWide, 12),
         ...[3.6, 8.4, 20.6, 25.4].flatMap(x => chain(x, 4, 8)),
         ...createBoardChains(PAGE, WIDE_BOARD, 2),
-        treasure('Golden Skull', SKULL.x + 0.5, SKULL.y),
-        new ToyChest(7, FLOOR, true, 5),
-        createGold(9.6, FLOOR),
-        treasure('Red Potion', 11.6, FLOOR),
-        treasure('Green Bottle', 17.4, FLOOR),
-        new ToyChest(19.6, FLOOR, true, 7),
-        createGold(22.3, FLOOR),
-        ...candle(10.6, 13.4),
-        ...candle(18.4, 13.4),
+        ...things,
+        ...candles.flatMap(at => candle(...at)),
         createDrip(4.9, 4, FLOOR, 7),
         createDrip(24, 4, FLOOR, 10),
         createSparkle(9.56, 15.75, 8),
@@ -110,15 +143,48 @@ function createWideScenery(): Node2D {
       ],
       CAVE_COLOR
     ),
-    createBeam(LEDGE.x, LEDGE.y, LEDGE.width),
+    ledge,
+    ...lanterns,
   ]);
+  return {
+    scenery,
+    solid: [...layer(things), ledge],
+    getLamps: () => [
+      ...lanterns.map(({ lamp }) => lamp),
+      ...candles.map(at => candleLamp(...at, CANDLE_REACH)),
+      skullLamp(...skull),
+    ],
+    room: createRoom(1, FLOOR),
+  };
 }
 
-function createUprightScenery(): Node2D {
+function createUprightScenery(): LitRoom {
   const lower = FLOOR + SHIFT.y;
   // Nobody can jump up to it
   const ledge = 20.5;
-  return new Node2D(undefined, [
+  const skull = [5.5, ledge] as const;
+  const things = [
+    treasure('Golden Skull', ...skull),
+    new ToyChest(7, FLOOR, true, 5),
+    createGold(9.6, FLOOR),
+    treasure('Red Potion', 11.6, FLOOR),
+    treasure('Green Bottle', 5.4, lower),
+    new ToyChest(7.6, lower, true, 7),
+    createGold(10.3, lower),
+  ];
+  const flame = [11.7, 10.5] as const;
+  const lanterns = [
+    Lantern.hanging(12.9, UPRIGHT_CEILING, 1.2, SWING),
+    Lantern.standing(13.3, FLOOR),
+    // Below the floor
+    Lantern.hanging(6.3, FLOOR + 0.2, 1.2, SWING),
+    Lantern.standing(12.6, lower),
+  ];
+  const beams = [
+    createBeam(HTML.left, FLOOR, HTML.right - HTML.left),
+    createBeam(3.7, ledge, 3.6),
+  ];
+  const scenery = new Node2D(undefined, [
     ...layer(
       [
         ...createCaveRock(isAirUpright, 20, { bottom: lower + 8 }),
@@ -126,23 +192,27 @@ function createUprightScenery(): Node2D {
         ...[8.6, 13.4].flatMap(x => chain(x, FLOOR, 8 + SHIFT.y)),
         ...[4.2, 6.8].flatMap(x => chain(x, FLOOR, ledge)),
         ...createBoardChains(PAGE, UPRIGHT_BOARD, UPRIGHT_CEILING),
-        treasure('Golden Skull', 5.5, ledge),
-        new ToyChest(7, FLOOR, true, 5),
-        createGold(9.6, FLOOR),
-        treasure('Red Potion', 11.6, FLOOR),
-        treasure('Green Bottle', 5.4, lower),
-        new ToyChest(7.6, lower, true, 7),
-        createGold(10.3, lower),
-        ...candle(11.7, 10.5),
+        ...things,
+        ...candle(...flame),
         createDrip(13.6, UPRIGHT_CEILING, FLOOR, 8),
         createSparkle(9.56, 15.75, 8),
         createSparkle(10.26, lower - 0.25, 6),
       ],
       CAVE_COLOR
     ),
-    createBeam(HTML.left, FLOOR, HTML.right - HTML.left),
-    createBeam(3.7, ledge, 3.6),
+    ...beams,
+    ...lanterns,
   ]);
+  return {
+    scenery,
+    solid: [...layer(things), ...beams],
+    getLamps: () => [
+      ...lanterns.map(({ lamp }) => lamp),
+      candleLamp(...flame, CANDLE_REACH),
+      skullLamp(...skull),
+    ],
+    room: createRoom(UPRIGHT_CEILING - 2, lower),
+  };
 }
 
 /** @param height Of the floor, in pixels */
@@ -178,11 +248,10 @@ const UPRIGHT_SKY = 1.4;
 
 /** The end of the journey: the longest levels, and the golden skull */
 export function createChamber(): LevelPlace {
-  const { scenery, adapt } = createVariants(
-    createWideScenery,
-    createUprightScenery
-  );
+  const variants = createVariants(createWideScenery, createUprightScenery);
+  const { scenery, adapt } = variants;
   return {
+    light: createRoomLight(variants, { darkness: 0.4, warmth: 0.26 }),
     html: createPlatforms(HTML.left, HTML.left),
     css: createPlatforms(CSS.left, 20),
     platformLook: 'beam',

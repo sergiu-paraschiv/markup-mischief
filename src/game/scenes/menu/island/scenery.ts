@@ -1,7 +1,17 @@
 import { Vector } from '@engine/core';
-import { AnimatedSprite, Node2D, SpriteMash } from '@engine/elements';
+import {
+  AnimatedSprite,
+  Node2D,
+  type Sprite,
+  SpriteMash,
+} from '@engine/elements';
+import type { Texture } from '@engine/loaders';
+import type { AnyContext2D } from '@engine/utils';
 import { Platform } from '@game/entities';
+import type { PlaceLight, Point } from '@game/light';
 import type { ScreenKind } from '@game/screen';
+import { createTexture } from '@gui';
+import { Lantern } from '../../level/places/lantern';
 import {
   animation,
   ISLAND,
@@ -36,6 +46,9 @@ const SEA_BED = 20;
 const JETTY = { left: 5.5, right: 17 };
 const CLIFFS = { left: 1, right: 52 };
 
+/** As high as the clouds on the horizon allow. The island says where. */
+const SUN_Y = 330;
+
 /** Rows of rock end here. On upright phones the signs are higher. */
 const ROOMS = {
   computer: { beach: 10, hill: 7, hold: 23 },
@@ -63,7 +76,7 @@ function ceilingAt(x: number, { beach, hill }: Rooms): number {
   return x < 49 ? hill : hill + 2;
 }
 
-function createSky(rooms: Rooms, isMoving: boolean): Sky {
+function createSky(rooms: Rooms, isMoving: boolean, sun: Point): Sky {
   // Also behind the edges of the rock, which are not straight
   const top = Math.min(rooms.beach, rooms.hill);
   const area = {
@@ -72,7 +85,7 @@ function createSky(rooms: Rooms, isMoving: boolean): Sky {
     width: (CLIFFS.right + 1 - CLIFFS.left) * TILE,
     height: (SEA_BED + 1 - top) * TILE,
   };
-  return new Sky(area, isMoving);
+  return new Sky(area, isMoving, undefined, sun);
 }
 
 /** What shines on the far water */
@@ -105,26 +118,27 @@ function createGlitter(): Node2D[] {
 }
 
 /** With the ship that has just arrived */
-function createJetty(): Node2D[] {
+function createJetty(): Record<'back' | 'water', Node2D[]> {
   const seaBed = SEA_BED * TILE;
-  const parts: Node2D[] = [
+  const back: Node2D[] = [
     animation(MERCHANT, 'Ship Idle', 72, 514, 0.2),
     animation(MERCHANT, 'No Wind', 82, 493, 0.4),
   ];
   for (let x = 7; x < JETTY.right; x += 4) {
     for (let y = GROUND.beach; y < seaBed; y += TILE) {
-      parts.push(tile(ISLAND, 'Objects', 10, x * TILE, y));
+      back.push(tile(ISLAND, 'Objects', 10, x * TILE, y));
     }
   }
+  const water: Node2D[] = [];
   for (let x = 2 * TILE; x < JETTY.right * TILE; x += 96) {
-    parts.push(animation(MERCHANT, 'Water', x, seaBed - 95, 0.3));
+    water.push(animation(MERCHANT, 'Water', x, seaBed - 95, 0.3));
   }
-  parts.push(
+  water.push(
     animation(MERCHANT, 'Reflexes 1', 130, seaBed - 100, 0.25),
     animation(MERCHANT, 'Reflexes 2', 330, seaBed - 100, 0.2),
     animation(MERCHANT, 'Reflexes 1', 440, seaBed - 100, 0.15)
   );
-  return parts;
+  return { back, water };
 }
 
 /** The rock, the planks of the ship in it, and the grass on top */
@@ -219,11 +233,36 @@ function createThingsOutside(kind: ScreenKind): Node2D[] {
   return things;
 }
 
+/** In the ship, all in pixels */
+const WINDOWS = [936, 1112, 1440];
+const CANDLES = [
+  [1002, PLANKS[0]],
+  [1046, PLANKS[0]],
+  [626, GROUND.hold - 21],
+  [1546, GROUND.hold - 21],
+] as const;
+/** Next to the signs, or below them on upright phones */
+function createLanterns(kind: ScreenKind, isMoving: boolean): Lantern[] {
+  const hang = (x: number, length: number) =>
+    Lantern.hanging(x, ROOMS[kind].hold, length, isMoving ? 1 : 0);
+  const ground = GROUND.hold / TILE;
+  return kind === 'upright'
+    ? [
+        hang(23.6, 0.3),
+        // On the left of the shelves
+        hang(36.9, 2.6),
+        Lantern.standing(26.7, ground),
+        Lantern.standing(40.7, ground),
+      ]
+    : [hang(21.2, 0.3), hang(35.6, 1.5), hang(47, 1.4)];
+}
+
 function createHold(rooms: Rooms) {
   const { hold } = GROUND;
   const top = rooms.hold * TILE;
   const back: Node2D[] = [];
   const front: Node2D[] = [];
+  const chains: Node2D[] = [];
 
   for (const [x, size] of [
     [622, 'Big'],
@@ -234,11 +273,10 @@ function createHold(rooms: Rooms) {
     [1410, 'Small'],
     [1548, 'Big'],
   ] as const) {
-    // Chains
     const up = size === 'Big' ? 20 : 32;
-    front.push(animation(SHIP, size, x - PIECE.center, top - up, 0.6));
+    chains.push(animation(SHIP, size, x - PIECE.center, top - up, 0.6));
   }
-  for (const x of [936, 1112, 1440]) {
+  for (const x of WINDOWS) {
     const y = hold - 210;
     back.push(
       animation(SHIP, 'Window', x - PIECE.center, y, 0.6),
@@ -249,12 +287,7 @@ function createHold(rooms: Rooms) {
   const door = animation(SHIP, 'Door', 1024 - 48, hold - PIECE.feet);
   door.stop();
   back.push(door);
-  for (const [x, y] of [
-    [1002, PLANKS[0]],
-    [1046, PLANKS[0]],
-    [626, hold - 21],
-    [1546, hold - 21],
-  ]) {
+  for (const [x, y] of CANDLES) {
     const left = x - PIECE.center;
     back.push(animation(SHIP, 'Candle Light', left, y - 63, 0.5));
     front.push(animation(SHIP, 'Candle', left, y - 57, 0.8));
@@ -270,7 +303,7 @@ function createHold(rooms: Rooms) {
     piece('blueBottle', 1472, hold),
     piece('barrel', 1546, hold)
   );
-  return { back, front };
+  return { back, front, chains };
 }
 
 function createPlatforms(): Node2D[] {
@@ -284,12 +317,104 @@ function createPlatforms(): Node2D[] {
   ];
 }
 
+/** Everything the light falls on that stands still, as one picture */
+function createStillDrawer(
+  sprites: Sprite[],
+  up: number
+): (context: AnyContext2D) => void {
+  let picture: Texture | undefined;
+  return context => {
+    // It is big, and only needed where there is light
+    picture ??= createTexture(COLUMNS * TILE, ROWS * TILE + up, big =>
+      sprites.forEach(({ texture, ownPosition: { x, y } }) =>
+        big.drawImage(texture.data, x, y)
+      )
+    );
+    context.drawImage(picture.data, 0, -up);
+  };
+}
+
+/** Day outside, and lamps in the ship */
+function createLights(
+  rooms: Rooms,
+  sun: Point,
+  lanterns: Lantern[],
+  solid: Record<'outside' | 'inside', Node2D[]>
+): PlaceLight[] {
+  const { left, right } = HOLD;
+  const bottom = SEA_BED * TILE;
+  // The surface of the water at the jetty
+  const water = bottom - 45;
+  const top = rooms.hold * TILE;
+  const room = {
+    x: left * TILE,
+    y: top,
+    width: (right + 1 - left) * TILE,
+    height: GROUND.hold - top,
+  };
+  const hatch = {
+    x: HATCH.left * TILE,
+    y: GROUND.beach,
+    width: (HATCH.right + 1 - HATCH.left) * TILE,
+    height: top - GROUND.beach,
+  };
+  const candles = CANDLES.map(([x, y]) => ({
+    x,
+    y: y - 80 + PIECE.feet,
+    reach: 95,
+    brightness: 0.75,
+  }));
+  return [
+    {
+      kind: 'sun',
+      sun,
+      bottom,
+      pool: {
+        x: CLIFFS.left * TILE,
+        y: water,
+        width: (JETTY.right - CLIFFS.left) * TILE,
+        height: bottom - water,
+      },
+      // On upright phones the ship is almost as high as the sea
+      indoors: [room, hatch],
+      solid: solid.outside,
+    },
+    {
+      kind: 'lamps',
+      get lamps() {
+        return [...lanterns.map(({ lamp }) => lamp), ...candles];
+      },
+      portholes: WINDOWS.map(x => ({
+        x: x + 2,
+        y: GROUND.hold - 210 + PIECE.feet - 28,
+      })),
+      room,
+      solid: solid.inside,
+    },
+  ];
+}
+
+export interface IslandScenery {
+  scenery: Node2D;
+  /** Clouds, ships, lanterns and light stay as they are */
+  isStill: boolean;
+  sky: Sky;
+  /** The middle of the sun. It can be moved. */
+  sun: Point;
+  lights: PlaceLight[];
+  /** All that stands still and gets light, in positions on the island */
+  drawStill: (context: AnyContext2D) => void;
+}
+
 /**
  * The island behind the menus: a jetty, a beach, a hill, and below them the
  * inside of a ship. Without signs and characters.
  * @param isMoving Clouds and ships go along
  */
-export function createScenery(kind: ScreenKind, isMoving = true): Node2D {
+export function createScenery(
+  kind: ScreenKind,
+  isMoving = true
+): IslandScenery {
   const rooms = ROOMS[kind];
   const isSky: TileTest = (x, y) =>
     x > CLIFFS.left &&
@@ -298,18 +423,29 @@ export function createScenery(kind: ScreenKind, isMoving = true): Node2D {
     y < floorAt(x);
   const { wall, ground, grass } = createGround(rooms, isSky);
   const palms = createPalms();
+  const jetty = createJetty();
   const hold = createHold(rooms);
-  const parts = [
-    ...createGlitter(),
-    ...createJetty(),
-    ...palms.back,
-    ...wall,
-    ...hold.back,
+  const outside = [
     ...ground,
     ...grass,
     ...palms.front,
     ...createThingsOutside(kind),
+  ];
+  const parts = [
+    ...createGlitter(),
+    ...jetty.back,
+    ...jetty.water,
+    ...palms.back,
+    ...wall,
+    ...hold.back,
+    ...outside,
+    ...hold.chains,
     ...hold.front,
+  ];
+  const lit = [...jetty.back, ...palms.back, ...outside, ...hold.front];
+  const [stillLit, movingLit] = [
+    lit.filter(part => !(part instanceof AnimatedSprite)) as Sprite[],
+    lit.filter(part => part instanceof AnimatedSprite),
   ];
 
   // Everything that stands still is one picture, whatever moves comes on top.
@@ -324,6 +460,20 @@ export function createScenery(kind: ScreenKind, isMoving = true): Node2D {
   }
   mash.mergeStaticSprites(`menu-island:${kind}`);
   mash.position = new Vector(0, -up);
-  const sky = createSky(rooms, isMoving);
-  return new Node2D(undefined, [sky, mash, ...createPlatforms()]);
+  const sun = { x: 0, y: SUN_Y };
+  const lanterns = createLanterns(kind, isMoving);
+  const platforms = createPlatforms();
+  const sky = createSky(rooms, isMoving, sun);
+  const scenery = new Node2D(undefined, [sky, mash, ...platforms, ...lanterns]);
+  return {
+    scenery,
+    isStill: !isMoving,
+    sky,
+    sun,
+    lights: createLights(rooms, sun, lanterns, {
+      outside: [...movingLit, ...platforms],
+      inside: [],
+    }),
+    drawStill: createStillDrawer(stillLit, up),
+  };
 }

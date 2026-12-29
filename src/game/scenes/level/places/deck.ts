@@ -5,6 +5,7 @@ import { animation, MERCHANT, piece, TILE } from '../../menu/island/pieces';
 import type { TileTest } from '../../menu/island/terrain';
 import type { PlatformConfig } from '../LevelData';
 import { makeEdgeWall } from '../walls';
+import type { SunLight } from '@game/light';
 import type { Arrangement, LevelPlace } from './LevelPlace';
 import { createGulls, createPassingGlitter } from './life';
 import {
@@ -104,38 +105,50 @@ const SHOT: Shot = {
   effect: 'splash',
 };
 
+/** To the right of the sail */
+const SUN = { x: 620, y: 306 };
+
 /** Pixels that the far sea moves when somebody turns the wheel */
 const TURN = 90;
 
-function createScenery(): Node2D {
+function createScenery(): { scenery: Node2D; light: SunLight } {
   const deck = DECK * TILE;
   const supports = [3.95, 7.3, 10.65, 14, 17.35, 20.7];
   // The ship sails to the right
   const glitter = createPassingGlitter(9);
-  return new Node2D(undefined, [
-    createSky(SEA_BED + 1),
+  const back = layer([
+    ...supports.flatMap(x => post(x, 14.875, DECK)),
+    ...post(21.33, 11.375, DECK),
+    new ToyFlag(
+      new Vector(Math.round(21.6 * TILE) - 24, Math.round(11.4 * TILE) - 109),
+      DECK
+    ),
+  ]);
+  // It goes on above every screen
+  const sail = [createMast(MAST, SCENERY.top, DECK), ...createYards()];
+  const front = layer([
+    ...createGround(isAir, isShip),
+    new ToyHelm(3.7, DECK, course => (glitter.ahead = course * TURN)),
+    piece('strongBarrel', Math.round(11.2 * TILE), deck),
+    piece('crate', Math.round(13.9 * TILE), deck),
+    new ToyCannon(20.9, DECK, SHOT),
+  ]);
+  const scenery = new Node2D(undefined, [
+    createSky(SEA_BED + 1, SUN),
     glitter,
     createGulls(7.6),
-    ...layer([
-      ...supports.flatMap(x => post(x, 14.875, DECK)),
-      ...post(21.33, 11.375, DECK),
-      new ToyFlag(
-        new Vector(Math.round(21.6 * TILE) - 24, Math.round(11.4 * TILE) - 109),
-        DECK
-      ),
-      ...createWaves(),
-    ]),
-    // It goes on above every screen
-    createMast(MAST, SCENERY.top, DECK),
-    ...createYards(),
-    ...layer([
-      ...createGround(isAir, isShip),
-      new ToyHelm(3.7, DECK, course => (glitter.ahead = course * TURN)),
-      piece('strongBarrel', Math.round(11.2 * TILE), deck),
-      piece('crate', Math.round(13.9 * TILE), deck),
-      new ToyCannon(20.9, DECK, SHOT),
-    ]),
+    ...back,
+    ...createWaves(),
+    ...sail,
+    ...front,
   ]);
+  const light: SunLight = {
+    kind: 'sun',
+    sun: SUN,
+    bottom: SEA_BED * TILE,
+    solid: [...back, ...sail, ...front],
+  };
+  return { scenery, light };
 }
 
 const WIDE_FOCUS = area(2.3, 5.1, 20.2, 12.6);
@@ -158,7 +171,9 @@ const UPRIGHT_SKY = 3;
 
 /** On the way to the treasure: a side of the mast for each of the two */
 export function createDeck(): LevelPlace {
+  const { scenery, light } = createScenery();
   return {
+    light,
     html: HTML_PLATFORMS,
     css: CSS_PLATFORMS,
     sides: [
@@ -170,7 +185,7 @@ export function createDeck(): LevelPlace {
     ],
     page: PAGE,
     build: (scene: Scene) => {
-      scene.addChild(createScenery());
+      scene.addChild(scenery);
       for (const { left, right } of [HTML, CSS]) {
         createEdges(left, right, DECK).forEach(edge => scene.addChild(edge));
       }

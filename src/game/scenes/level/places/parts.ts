@@ -3,6 +3,7 @@ import { AnimatedSprite, Node2D, Sprite } from '@engine/elements';
 import type { Texture } from '@engine/loaders';
 import { StaticBody } from '@engine/physics';
 import type { AnyContext2D } from '@engine/utils';
+import type { Lamp, LampLight, Point, SunLight } from '@game/light';
 import { getScreenKind, type Rect, type ScreenKind } from '@game/screen';
 import { createTexture, crop } from '@gui';
 import {
@@ -18,10 +19,13 @@ import {
 import Sky, { type FarShip } from '../../menu/island/Sky';
 import { getFittingTile, type TileTest } from '../../menu/island/terrain';
 import { makeEdgeWall } from '../walls';
-import type { LevelPlace, PlaceLight, Spot } from './LevelPlace';
+import type { Spot } from './LevelPlace';
 
 /** How far the scenery goes on, for screens of all shapes, in tiles */
 export const SCENERY = { left: -20, right: 44, top: -24, bottom: 21 };
+
+/** In tiles, too */
+export type At = readonly [x: number, y: number];
 
 /** From tiles to pixels */
 export const scaled = (x: number, y: number) =>
@@ -72,8 +76,9 @@ function merge(sprites: Sprite[], color?: string): Sprite {
  */
 export function layer(parts: Node2D[], color?: string): Node2D[] {
   const isStill = (part: Node2D): part is Sprite => part instanceof Sprite;
+  const still = parts.filter(isStill);
   const moving = parts.filter(part => !isStill(part));
-  return [merge(parts.filter(isStill), color), ...moving];
+  return still.length > 0 ? [merge(still, color), ...moving] : moving;
 }
 
 export function post(x: number, from: number, to: number): Sprite[] {
@@ -202,6 +207,14 @@ export function candle(x: number, y: number): AnimatedSprite[] {
   ];
 }
 
+/** What a candle gives. The flame is not where one puts the candle. */
+export const candleLamp = (x: number, y: number, reach = 95): Lamp => ({
+  x: Math.round(x * TILE),
+  y: Math.round(y * TILE) - 37,
+  reach,
+  brightness: 0.75,
+});
+
 /** Below deck: a window, and the light that falls through it */
 export function createPorthole(x: number, y: number): AnimatedSprite[] {
   const at = scaled(x, y).sub(new Vector(PIECE.center, PIECE.feet));
@@ -210,6 +223,12 @@ export function createPorthole(x: number, y: number): AnimatedSprite[] {
     animation(SHIP, 'Window Light', at.x - 29, at.y + 17, 0.5),
   ];
 }
+
+/** The middle of that window, in pixels */
+export const portholeLight = (x: number, y: number): Point => ({
+  x: Math.round(x * TILE) + 2,
+  y: Math.round(y * TILE) - 28,
+});
 
 /** A thick post, made of the thin one. `x` is its middle. */
 export function createMast(x: number, from: number, to: number): Sprite {
@@ -285,7 +304,7 @@ const SHIPS: FarShip[] = [
  * @param bottom Where it ends, in tiles. Something must cover its end.
  * @param sun In pixels. Without it, it is somewhere else.
  */
-export function createSky(bottom: number, sun?: PlaceLight['sun']): Sky {
+export function createSky(bottom: number, sun?: SunLight['sun']): Sky {
   const { left, right, top } = SCENERY;
   const place = area(left, top, right - left, bottom - top);
   return new Sky(place, true, SHIPS, sun);
@@ -327,27 +346,66 @@ export function createHolder(page: Vector, length: number): Node2D {
   return new Node2D(undefined, [posts]);
 }
 
+/** Scenery, and what of it gets some light */
+export interface Lit {
+  scenery: Node2D;
+  /** Not all of it has to be in the scenery just like that */
+  solid: Node2D[];
+}
+/** A dark one */
+export interface LitRoom extends Lit {
+  getLamps(): Lamp[];
+  /** In pixels. Around it nothing gets dark. */
+  room: Rect;
+}
+
+/** The light of a room that is not the same on upright phones */
+export const createRoomLight = (
+  variants: { readonly current: LitRoom },
+  options: Pick<LampLight, 'portholes' | 'darkness' | 'warmth'> = {}
+): LampLight => ({
+  ...options,
+  kind: 'lamps',
+  get lamps() {
+    return variants.current.getLamps();
+  },
+  get room() {
+    return variants.current.room;
+  },
+  get solid() {
+    return variants.current.solid;
+  },
+});
+
 /**
  * Scenery that is not the same on upright phones. Each is a big picture, and
  * most screens never need the other one, so it is made when it is needed.
  */
-export function createVariants(
-  createWide: () => Node2D,
-  createUpright: () => Node2D
-): { scenery: Node2D } & Required<Pick<LevelPlace, 'adapt'>> {
+export function createVariants<T extends Lit>(
+  createWide: () => T,
+  createUpright: () => T
+) {
   const scenery = new Node2D();
-  let wide: Node2D | undefined;
-  let upright: Node2D | undefined;
+  let wide: T | undefined;
+  let upright: T | undefined;
+  let current: T;
   const adapt = (kind: ScreenKind) => {
     [...scenery.children].forEach(child => child.remove());
-    scenery.addChild(
+    current =
       kind === 'upright'
         ? (upright ??= createUpright())
-        : (wide ??= createWide())
-    );
+        : (wide ??= createWide());
+    scenery.addChild(current.scenery);
   };
   adapt(getScreenKind());
-  return { scenery, adapt };
+  return {
+    scenery,
+    adapt,
+    /** The one that is shown */
+    get current(): T {
+      return current;
+    },
+  };
 }
 
 /** Invisible, so that nobody and nothing leaves the place. In tiles. */

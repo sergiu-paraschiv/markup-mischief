@@ -21,6 +21,7 @@ import {
   createSky,
   createVariants,
   layer,
+  type Lit,
   onTopOf,
   post,
   scaled,
@@ -65,6 +66,9 @@ const CSS_PLATFORMS = createPlatforms([
   { x: 15, y: 13, width: 7 },
 ]);
 
+/** On the right of the board */
+const SUN = { x: 628, y: 326 };
+
 const PAGE = new Vector(300, 128);
 
 const isAir: TileTest = (x, y) => {
@@ -87,12 +91,9 @@ function createDesk(): Node2D {
   ]);
 }
 
-function createScenery(isWide: boolean): Node2D {
+function createScenery(isWide: boolean): Lit {
   const ground = GROUND * TILE;
-  return new Node2D(undefined, [
-    createSky(SEA_BED + 1),
-    ...createGlitter(),
-    createGulls(6.8),
+  const back = [
     ...layer([
       ...(isWide
         ? palm('back', 8, ground, 3, 0.3)
@@ -101,26 +102,30 @@ function createScenery(isWide: boolean): Node2D {
       ...post(ROCK.x + 0.3, 8, ROCK.y),
     ]),
     ...(isWide ? [createDesk()] : []),
-    // Its surface is 50 pixels down in the picture
-    animation(
-      MERCHANT,
-      'Water',
-      HTML.right * TILE,
-      Math.round(WATER * TILE) - 50,
-      0.3
-    ),
-    ...createShimmer(WATER, 10.2, 12.4),
-    ...layer([
-      ...createGround(isAir),
-      // One on each side
-      new ToyShell(9.6, GROUND, 11),
-      new ToyShell(15.6, GROUND, 14),
-      // Spears, so that nobody wants to climb over it
-      tile(ISLAND, 'Objects', 5, ROCK.x * TILE, (ROCK.y - 1) * TILE),
-      ...palm('front', -0.8, 13 * TILE, 3, 0.4),
-      ...palm('front', 25.2, 12 * TILE, 3, 0.35),
-    ]),
+  ];
+  // Its surface is 50 pixels down in the picture
+  const top = Math.round(WATER * TILE) - 50;
+  const water = animation(MERCHANT, 'Water', HTML.right * TILE, top, 0.3);
+  const front = layer([
+    ...createGround(isAir),
+    // One on each side
+    new ToyShell(9.6, GROUND, 11),
+    new ToyShell(15.6, GROUND, 14),
+    // Spears, so that nobody wants to climb over it
+    tile(ISLAND, 'Objects', 5, ROCK.x * TILE, (ROCK.y - 1) * TILE),
+    ...palm('front', -0.8, 13 * TILE, 3, 0.4),
+    ...palm('front', 25.2, 12 * TILE, 3, 0.35),
   ]);
+  const scenery = new Node2D(undefined, [
+    createSky(SEA_BED + 1, SUN),
+    ...createGlitter(),
+    createGulls(6.8),
+    ...back,
+    water,
+    ...createShimmer(WATER, 10.2, 12.4),
+    ...front,
+  ]);
+  return { scenery, solid: [...back, ...front] };
 }
 
 const BOARD = scaled(7.7, 6.6);
@@ -145,11 +150,21 @@ const UPRIGHT_SKY = 2.8;
 
 /** The first place for two: everybody has a side, and the board is between */
 export function createSandbanks(): LevelPlace {
-  const { scenery, adapt } = createVariants(
+  const variants = createVariants(
     () => createScenery(true),
     () => createScenery(false)
   );
+  const { scenery, adapt } = variants;
   return {
+    light: {
+      kind: 'sun',
+      sun: SUN,
+      bottom: (SEA_BED + 1) * TILE,
+      pool: area(HTML.right, WATER, CSS.left - HTML.right, SEA_BED + 1 - WATER),
+      get solid() {
+        return variants.current.solid;
+      },
+    },
     html: HTML_PLATFORMS,
     css: CSS_PLATFORMS,
     sides: [

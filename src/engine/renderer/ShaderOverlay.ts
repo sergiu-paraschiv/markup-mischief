@@ -149,7 +149,8 @@ export default class ShaderOverlay {
 
   private cover(below: HTMLCanvasElement): void {
     const { canvas } = this;
-    if (canvas.previousSibling !== below) {
+    // Several of them can be over the same one
+    if (canvas.parentNode !== below.parentNode) {
       below.after(canvas);
     }
     for (const side of ['left', 'top', 'width', 'height'] as const) {

@@ -1,12 +1,7 @@
-import { Query, type Scene, type Vector } from '@engine/core';
-import { type Node2D, Sprite } from '@engine/elements';
+import type { Node2D } from '@engine/elements';
 import type { CanvasRenderer } from '@engine/renderer';
-import { Character, Platform, Tag } from '@game/entities';
-import { Magnifier } from '@gui';
-import LevelGuide from '../scenes/level/LevelGuide';
-import type { PlaceLight } from '../scenes/level/places';
-import SolutionBoard from '../scenes/level/SolutionBoard';
-import Sky from '../scenes/menu/island/Sky';
+import type { LitPlace, LitThings } from './LitScene';
+import type { Point } from './types';
 
 /** The shader tells by them what is where. Only clouds stop light. */
 const COLORS = {
@@ -20,11 +15,12 @@ const COLORS = {
 /** How often the clouds and the controls are drawn again, in seconds */
 const REST = 0.25;
 
-/** What can be seen of the scene */
+/** What can be seen of the place */
 export interface View {
   width: number;
   height: number;
-  origin: Vector;
+  /** Its upper left corner, without the shift of the place */
+  origin: Point;
 }
 
 const LAYERS = [
@@ -41,6 +37,7 @@ function createLayer() {
   const canvas = document.createElement('canvas');
   return { canvas, context: canvas.getContext('2d')! };
 }
+type Draw = (context: CanvasRenderingContext2D) => void;
 
 /** A small picture of what is where, in a few colours */
 export default class LightMask {
@@ -48,7 +45,8 @@ export default class LightMask {
     LAYERS.map(name => [name, createLayer()])
   ) as Record<LayerName, ReturnType<typeof createLayer>>;
   /** Of what the layers show that never change */
-  private view: (View & { scene: Scene }) | undefined;
+  private view: (View & { place: LitPlace }) | undefined;
+  private shift: Point = { x: 0, y: 0 };
   private controls: string | undefined;
   private restedSince = 0;
 
@@ -59,94 +57,82 @@ export default class LightMask {
   }
 
   /** @param now In seconds */
-  update(scene: Scene, light: PlaceLight, view: View, now: number): void {
-    const isNew = this.resize(scene, view);
-    const { origin } = view;
+  update(place: LitPlace, things: LitThings, view: View, now: number): void {
+    this.shift = things.shift;
+    const isNew = this.resize(place, view);
     if (isNew) {
-      const pictures = light.solid.filter(node => node instanceof Sprite);
-      this.paint('still', origin, COLORS.thing, [
-        ...pictures,
-        ...Query.childrenByType(Platform, scene),
-      ]);
+      this.paint('still', COLORS.thing, things.still, things.drawStill);
     }
 
-    const controls: Node2D[] = [
-      ...Query.childrenByType(Magnifier, scene),
-      ...Query.childrenByType(SolutionBoard, scene),
-    ];
+    const { controls } = things;
     // A balloon can come and go at any time
     const summary = controls
       .map(({ position: { x, y }, width, height, isVisible }) =>
         [x, y, width, height, isVisible].join()
       )
       .join(';');
-    const hasRested = now - this.restedSince >= REST;
+    // On the way to another place it is always new, and some time passes
+    const hasRested = now < this.restedSince || now - this.restedSince >= REST;
     if (isNew || hasRested || summary !== this.controls) {
       this.controls = summary;
-      this.paint('controls', origin, COLORS.control, controls);
+      this.paint('controls', COLORS.control, controls);
     }
     if (isNew || hasRested) {
       this.restedSince = now;
-      this.paint('clouds', origin, COLORS.cloud, context =>
-        Query.childrenByType(Sky, scene).forEach(sky => sky.drawClouds(context))
+      this.paint('clouds', COLORS.cloud, [], context =>
+        things.skies.forEach(sky => sky.drawClouds(context))
       );
     }
 
-    const characters = Query.childrenByType(Character, scene);
-    this.paint(
-      'effects',
-      origin,
-      COLORS.control,
-      characters.flatMap(({ effects }) => effects)
-    );
-    this.paint('all', origin, COLORS.thing, [
-      ...light.solid.filter(node => !(node instanceof Sprite)),
-      ...characters.map(({ figure }) => figure),
-      ...Query.childrenByType(LevelGuide, scene).map(({ figure }) => figure),
-    ]);
-    this.paint('tags', origin, COLORS.tag, [
-      ...Query.childrenByType(Tag, scene),
-    ]);
+    this.paint('effects', COLORS.control, things.effects);
+    this.paint('all', COLORS.thing, things.moving);
+    this.paint('tags', COLORS.tag, things.tags);
     this.combine();
   }
 
   /** @returns Whether everything has to be drawn again */
-  private resize(scene: Scene, { width, height, origin }: View): boolean {
-    const { view } = this;
+  private resize(place: LitPlace, view: View): boolean {
+    const { width, height, origin } = view;
+    const old = this.view;
     if (
-      view?.scene === scene &&
-      view.width === width &&
-      view.height === height &&
-      view.origin.x === origin.x &&
-      view.origin.y === origin.y
+      old?.place === place &&
+      old.width === width &&
+      old.height === height &&
+      old.origin.x === origin.x &&
+      old.origin.y === origin.y
     ) {
       return false;
     }
-    this.view = { scene, width, height, origin };
-    for (const name of LAYERS) {
-      const { canvas } = this.layers[name];
-      canvas.width = width;
-      canvas.height = height;
+    if (old?.width !== width || old.height !== height) {
+      for (const name of LAYERS) {
+        const { canvas } = this.layers[name];
+        canvas.width = width;
+        canvas.height = height;
+      }
     }
+    this.view = { place, width, height, origin };
     return true;
   }
 
-  /** Draws in positions of the scene, and then makes all of it one colour */
+  /**
+   * Draws things where they are, and then makes all of it one colour
+   *
+   * @param draw More of them, in positions without the shift
+   */
   private paint(
     name: LayerName,
-    origin: Vector,
     color: string,
-    content: Node2D[] | ((context: CanvasRenderingContext2D) => void)
+    content: readonly Node2D[],
+    draw?: Draw
   ): void {
     const { canvas, context } = this.layers[name];
+    const { origin } = this.view!;
     context.clearRect(0, 0, canvas.width, canvas.height);
     context.save();
     context.translate(-origin.x, -origin.y);
-    if (typeof content === 'function') {
-      content(context);
-    } else {
-      content.forEach(node => this.renderer.drawInPlace(context, node));
-    }
+    draw?.(context);
+    context.translate(-this.shift.x, -this.shift.y);
+    content.forEach(node => this.renderer.drawInPlace(context, node));
     context.restore();
     context.globalCompositeOperation = 'source-in';
     context.fillStyle = color;

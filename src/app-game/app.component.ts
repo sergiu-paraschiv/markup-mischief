@@ -12,7 +12,7 @@ import { CanvasRenderer } from '@engine/renderer';
 import { PhysicsSimulation } from '@engine/physics';
 import { DeviceDetection } from '@engine/utils';
 // import { Debugger } from '@debugger';
-import { LevelLight } from '@game/light';
+import { GameLight } from '@game/light';
 import {
   GameLevelScene,
   GameMenus,
@@ -138,7 +138,7 @@ export class AppComponent implements AfterViewInit, OnDestroy {
 
     this.usesTouch = startsWithTouch();
 
-    const light = new LevelLight(this.renderer);
+    const light = new GameLight(this.renderer);
     engine.on(SceneLoadedEvent, event => {
       if (event instanceof SceneLoadedEvent) {
         this.scene = event.scene;
@@ -159,8 +159,9 @@ export class AppComponent implements AfterViewInit, OnDestroy {
     await loadingScene.run();
     await loadingScene.loadAssets(ASSETS.dynamic, ASSETS.chars);
 
-    const menus = new GameMenus((scene, enablePhysics) =>
-      engine.loadScene(scene, enablePhysics)
+    const menus = new GameMenus(
+      (scene, enablePhysics) => engine.loadScene(scene, enablePhysics),
+      () => light.isPossible
     );
     await menus.start();
   }
